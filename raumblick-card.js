@@ -17,7 +17,7 @@
  *     buro: [switch.xyz]
  *   editor: true               # false: kein Stift zum Bearbeiten
  *   strom: true                # zeigt live, wie viel Strom die messenden Geräte gerade brauchen
- *   stil: neon                 # neon | wohnlich
+ *   stil: neon                 # neon | auto (nach Tageszeit) | wohnlich | hell | modell
  *   ansicht: eigen             # eigen: die 3D-Ansicht dieser Karte | neonplan: die Karte von NeonPlan 3D einbetten
  *   neonplan: { theme: cozy }  # nur bei ansicht: neonplan, weitere Einstellungen wie bei deren Karte
  *   bereiche:                  # Raum im Grundriss (Name) einem Home-Assistant-Bereich zuordnen
@@ -27,7 +27,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "4.2.0";
+  const VERSION = "5.0.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -113,7 +113,10 @@
     input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:11px;background:#fff}
     .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:44px;padding:0 14px;border-radius:12px;background:#24333f;font-size:14px;flex:1 1 auto}
     .note{margin:0;padding:8px 6px;font-size:14px;color:#a9bac8;line-height:1.4}
-    .hint{position:absolute;left:14px;bottom:10px;right:14px;font-size:13px;color:#a9bac8;margin:0;pointer-events:none}.open .hint{display:none}
+    .hint{position:absolute;left:14px;bottom:10px;right:14px;font-size:13px;color:#a9bac8;margin:0;pointer-events:none}.open .hint{display:none}.day .hint{color:#3d4247}
+    .top .whole{width:44px;padding:0;justify-content:center}.top .whole i{display:none}.slim .top{gap:5px}.slim .top button{padding:0 11px}.slim .top .whole,.slim .top .pen{padding:0}
+    .mark.sun{pointer-events:auto;background:#ffd75e;color:#2a1c00;height:32px;padding:0 11px;border-radius:16px;font-size:14px}
+    .hint a{color:inherit;pointer-events:auto}
     .top .pen{margin-left:auto;width:44px;min-height:44px;padding:0;justify-content:center}
     .marks{position:absolute;inset:0;overflow:hidden;pointer-events:none}.has-neo .marks{display:none}
     .mark{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;height:26px;padding:0 5px;border-radius:13px;background:#0c1626e0;color:#a9bac8;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;--mdc-icon-size:16px;transition:opacity .3s,background .2s}
@@ -122,7 +125,9 @@
     .use{display:grid;gap:8px;border-radius:12px;background:#1a2631;padding:12px}.use h3{margin:0;font-size:15px;font-weight:500;display:flex;justify-content:space-between}.use button{display:grid;grid-template-columns:1fr auto;gap:4px 10px;text-align:left;font-size:14px;min-height:34px;align-items:center}.use i{grid-column:1/-1;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--w,#8fd3ff) var(--p,0%),#33444f var(--p,0%))}.use b,.use h3 span{font-weight:500;font-variant-numeric:tabular-nums}
     .open .mark{pointer-events:auto;height:38px;min-width:38px;justify-content:center;padding:0 10px;border-radius:19px;font-size:14px;--mdc-icon-size:21px}.open .mark::after{content:"";position:absolute;inset:-4px}
     @keyframes rb-ping{to{transform:scale(1.7);opacity:0}}
-    .draft{position:absolute;left:0;right:0;bottom:12px;display:flex;gap:8px;justify-content:center;z-index:2}.draft button{min-height:46px;padding:0 18px;border-radius:23px;background:#e8eff5;color:#0c141b;font-size:15px;font-weight:600}.draft .go{background:#ffc871}.open .draft{display:none}
+    .draft{position:absolute;left:0;right:0;bottom:max(12px, var(--rb-safe, 0px));display:flex;gap:8px;justify-content:center;z-index:2}.draft button{min-height:46px;padding:0 18px;border-radius:23px;background:#e8eff5;color:#0c141b;font-size:15px;font-weight:600}.draft .go{background:#ffc871}.open .draft{display:none}
+    ha-card:has(.draft) .hint{display:none}
+    .voll.slim .panel,.voll .panel.u{bottom:max(8px, var(--rb-safe, 0px))}.voll .hint{bottom:max(12px, var(--rb-safe, 0px))}
     .rooms{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     @media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
   `;
@@ -140,6 +145,10 @@
       planks: 0.22, glass: [0.62, 0.8, 0.9, 0.35], lineA: 0.35, tone: { body: "#ece7dd", front: "#f5f1e9", soft: "#7f8790", pale: "#f3efe8", wood: "#a9784a", dark: "#2f2c2a", metal: "#b9bdc1", water: "#a8c8d2" },
     },
   };
+  Object.assign(STYLES.wohnlich, { real: true });
+  STYLES.hell = { ...STYLES.wohnlich, day: true, bg: [0.86, 0.88, 0.89], ambient: 0.95, wall: "#f3efe7", wallOut: "#d5d0c7", wallTop: "#8b857c", top: "#6a645c", line: "#6d655b", lineA: 0.4, floor: { wood: "#c89f70", tiles: "#dcdfdd", carpet: "#b9afa2", outside: "#a9b89d" }, glass: [0.45, 0.68, 0.8, 0.4] };
+  STYLES.modell = { bg: [0.9, 0.89, 0.87], day: true, ambient: 0.92, wall: "#f4f3f0", wallOut: "#dddbd6", wallTop: "#ffffff", line: "#8b8984", top: "#6f6d69", floor: { wood: "#e4e1da", tiles: "#dedcd8", carpet: "#d8d5cf", outside: "#cfd4c8" }, planks: 0.05, glass: [0.6, 0.72, 0.78, 0.35], lineA: 0.55, tone: { body: "#e9e7e2", front: "#f0eeea", soft: "#dcd9d3", pale: "#f6f5f2", wood: "#dfdbd3", dark: "#a5a29c", metal: "#c9c7c2", water: "#c6d6db" } };
+  const STYLE_NAMES = { neon: "Neon", auto: "Wohnlich nach Tageszeit", wohnlich: "Wohnlich am Abend", hell: "Wohnlich bei Tag", modell: "Weißes Modell" };
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
   const VERT = `#version 300 es
@@ -148,7 +157,7 @@
   // c.a kodiert das Material: 0 = glatt, 1 = Holzdielen, 2 = Fliesen
   const FRAG = `#version 300 es
   precision highp float; in vec3 vp; in vec3 vn; in vec4 vc; flat in float vg; out vec4 o;
-  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24];
+  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 paper; uniform vec4 sun; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24];
   float seam(float x,float w){ float d=abs(fract(x/w)-.5)*w*2.; float f=fwidth(x)*1.5; return smoothstep(w-.012-f,w-.004,d); }
   void main(){
     vec3 b=vc.rgb;
@@ -157,9 +166,9 @@
     if(glow>0.){ o=vec4(b,alpha); return; }
     vec3 N=normalize(vn);
     float sky=.72+.2*N.y+.1*N.x+.06*N.z; sky*=mix(.8,1.,clamp(vp.y/.5+max(N.y,0.),0.,1.));
-    vec3 L=vec3(ambient*sky);
+    vec3 L=vec3(ambient*sky)+max(dot(N,sun.xyz),0.)*sun.w*vec3(1.,.95,.86);
     for(int i=0;i<count;i++){ if(abs(lg[i]-vg)>.5) continue; vec3 d=lp[i]-vp; float q=dot(d,d); float w=.3+.7*max(dot(N,normalize(d)),0.); L+=lc[i]*w/(1.+.42*q); }
-    vec3 e=b*L*dim; o=vec4(1.-exp(-e*1.35),alpha);
+    vec3 e=b*L; if(paper.r<0.) e*=dim; vec3 q=1.-exp(-e*1.35); if(paper.r>=0.) q=mix(paper,q,dim); o=vec4(q,alpha);
   }`;
 
   class Scene {
@@ -171,7 +180,7 @@
       const prog = (this.prog = gl.createProgram());
       gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      this.u = Object.fromEntries(["m", "alpha", "dim", "ambient", "planks", "glow", "count", "lp", "lc", "lg"].map((n) => [n, gl.getUniformLocation(prog, n)]));
+      this.u = Object.fromEntries(["m", "alpha", "dim", "ambient", "planks", "glow", "paper", "sun", "count", "lp", "lc", "lg"].map((n) => [n, gl.getUniformLocation(prog, n)]));
       this.a = ["p", "n", "c", "g"].map((n) => gl.getAttribLocation(prog, n));
       this.buf = gl.createBuffer();
       this.vao = gl.createVertexArray();
@@ -407,7 +416,7 @@
           const mid = at(e, (t0 + t1) / 2);
           if (done.some((q) => Math.hypot(q.mid[0] - mid[0], q.mid[1] - mid[1]) < 0.15 && Math.abs(q.u[0] * e.u[1] - q.u[1] * e.u[0]) < 0.1)) continue;
           done.push({ mid, u: e.u });
-          const H = e.h == null ? WALL_H : Array.isArray(e.h) ? Math.max(...e.h.map((v) => v ?? WALL_H)) : Math.min(e.h, WALL_H);
+          const full = this.wallTo ?? WALL_H, H = e.h == null ? full : Array.isArray(e.h) ? Math.max(...e.h.map((v) => v ?? full)) : Math.min(e.h, full);
           if (H > 0) this.segment(e, t0, t1, H, at, who, st);
         }
       }
@@ -420,7 +429,7 @@
       const P = (t, y, s) => { const p = at(e, t); return [p[0] + n[0] * half * s, y, p[1] + n[1] * half * s]; };
       const slab = (a, b, lo, hi) => {
         if (b - a < 0.005 || hi - lo < 0.005) return;
-        for (const [s, r] of [[1, A], [-1, B]]) { this.group = r?.group ?? -1; this.quad(P(a, lo, s), P(b, lo, s), P(b, hi, s), P(a, hi, s), [n[0] * s, 0, n[1] * s], hex(r ? (st === STYLES.wohnlich && r.wand) || st.wall : st.wallOut)); }
+        for (const [s, r] of [[1, A], [-1, B]]) { this.group = r?.group ?? -1; this.quad(P(a, lo, s), P(b, lo, s), P(b, hi, s), P(a, hi, s), [n[0] * s, 0, n[1] * s], hex(r ? (st.real && r.wand) || st.wall : st.wallOut)); }
         this.group = (A ?? B)?.group ?? -1;
         this.quad(P(a, hi, 1), P(b, hi, 1), P(b, hi, -1), P(a, hi, -1), [0, 1, 0], hi >= H - 0.01 ? cap : hex(st.wall));
         if (lo > 0.02) this.quad(P(a, lo, 1), P(b, lo, 1), P(b, lo, -1), P(a, lo, -1), [0, -1, 0], hex(st.wall));
@@ -498,7 +507,7 @@
 
     /* ---- Zeichnen ---- */
 
-    draw({ matrix, lights, toCam, focus, vis }) {
+    draw({ matrix, lights, toCam, focus, vis, lit, sun }) {
       const { gl, u, st } = this;
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       gl.clearColor(...st.bg, 1);
@@ -508,7 +517,7 @@
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
       gl.useProgram(this.prog); gl.bindVertexArray(this.vao);
       gl.uniformMatrix4fv(u.m, false, matrix);
-      gl.uniform1f(u.ambient, st.ambient); gl.uniform1f(u.planks, st.planks);
+      gl.uniform1f(u.ambient, st.ambient * (sun ? (st.day ? 1.02 : 1.05) : 1)); gl.uniform4fv(u.sun, sun ?? [0, 1, 0, 0]); gl.uniform1f(u.planks, st.planks); gl.uniform3fv(u.paper, st.day ? st.bg : [-1, 0, 0]);
       const on = lights.slice(0, 24);
       gl.uniform1i(u.count, on.length);
       if (on.length) { gl.uniform3fv(u.lp, on.flatMap((l) => l.p)); gl.uniform3fv(u.lc, on.flatMap((l) => l.c)); gl.uniform1fv(u.lg, on.map((l) => l.g)); }
@@ -516,6 +525,7 @@
       const mid = focus?.mid, depth = (p) => p[0] * toCam[0] + p[1] * toCam[1];
       const ease1 = (p, goal) => { p.a = Math.abs(goal - p.a) < 0.02 ? goal : p.a + (goal - p.a) * 0.18; if (p.a !== goal) moving = true; };
       for (const p of this.parts) {
+        if (p.outside) { p.a = 1; continue; }
         if (p.kind === "wall") {
           // Wände, hinter denen man etwas sehen will, werden durchsichtig
           const s = p.n[0] * toCam[0] + p.n[1] * toCam[1] > 0, front = s ? p.A : p.B, back = s ? p.B : p.A;
@@ -541,7 +551,8 @@
       gl.uniform1f(u.glow, 0);
       clear.forEach((p) => show(p, false, p.a));
       gl.uniform1f(u.glow, 1);
-      for (const p of this.parts) if (p.kind === "glass") show(p, false, st.glass[3] * (0.35 + 0.65 * p.wall.a));
+      for (const p of this.parts) if (p.kind === "glass" && p.outside) { const q = p.wall, on = lit?.(q.A) || lit?.(q.B); this.tint(on ? [1, 0.8, 0.46] : st.glass.slice(0, 3)); show(p, false, on ? 0.95 : 0.75); this.tint(null); }
+      for (const p of this.parts) if (p.kind === "glass" && !p.outside) show(p, false, st.glass[3] * (0.35 + 0.65 * p.wall.a));
       clear.forEach((p) => p.ln && show(p, true, st.lineA * Math.min(1, 0.18 + p.a * 1.1)));
       gl.depthMask(true);
       return moving;
@@ -721,8 +732,8 @@
   /** Bringt einen Plan (eigener oder aus NeonPlan) auf das, was Raumblick braucht. */
   function tidyPlan(b) {
     const used = new Set((b?.floors ?? []).flatMap((f) => (f.furniture ?? []).map((m) => m.modell))), modelle = Object.fromEntries(Object.entries(b?.modelle ?? {}).filter(([k]) => used.has(k)));
-    return { ...(b?.strom !== undefined ? { strom: !!b.strom } : {}), ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
-      ...pick(f, ["id", "name", "height"]), id: f.id ?? uid(),
+    return { ...(b?.stil ? { stil: b.stil } : {}), ...houseOf(b), ...(b?.strom !== undefined ? { strom: !!b.strom } : {}), ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
+      ...pick(f, ["id", "name", "height", "elevation"]), id: f.id ?? uid(),
       rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand"]) })),
       openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style"]) })),
       furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = Object.values(m).find((v) => typeof v === "string" && /^light\./.test(v)); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "mount_y", "name", "farbe", "foto", "modell", "strom"]), ...(light ? { entity: light } : {}) }; }),
@@ -838,11 +849,292 @@
     return out;
   }
 
+  /* ================= Außenansicht: Dach, Photovoltaik, Nachbarschaft und Gelände ================= */
+
+  const SITE_COLORS = {
+    neon: { ground: "#142036", green: "#12382f", wood: "#0f2f2a", water: "#14507a", road: "#26324e", path: "#202a44", rail: "#3a3350", house: "#223056", roofN: "#2b3c6b", roof: "#26386c", edge: "#5b78ee", tree: "#1c5a4b", contour: "#2f5f8c", pv: "#0a1330", pvEdge: "#6f8bff" },
+    wohnlich: { ground: "#4c5145", green: "#4b6240", wood: "#38502f", water: "#3d6d86", road: "#5d5b58", path: "#7a7263", rail: "#56504a", house: "#b9b0a2", roofN: "#8a5444", roof: "#7d4a3b", edge: "#3b3530", tree: "#3c5a34", contour: "#646a58", pv: "#10141c", pvEdge: "#5a6472" },
+    hell: { ground: "#b9bf9c", green: "#94b46f", wood: "#769a5b", water: "#74b0cf", road: "#a5a29d", path: "#d1c7b2", rail: "#a39a90", house: "#ece6da", roofN: "#b9694f", roof: "#a85a44", edge: "#7a736a", tree: "#6f9458", contour: "#a4a88f", pv: "#1a2230", pvEdge: "#76808f" },
+    modell: { ground: "#e3e1dc", green: "#d6dccb", wood: "#c6d0b8", water: "#c3d6de", road: "#cfccc6", path: "#dad7d0", rail: "#c4c0b9", house: "#f3f2ef", roofN: "#e2dfd9", roof: "#d3cfc8", edge: "#8b8984", tree: "#b9c7a8", contour: "#c2bfb8", pv: "#4b5058", pvEdge: "#9a9da2" },
+  };
+  const PV_W = 1.13, PV_H = 1.72, PV_GAP = 0.025;
+  const ROOFS = { gable: "Satteldach", hip: "Walmdach", pent: "Pultdach", flat: "Flachdach", none: "ohne Dach" };
+
+  /** Bringt Dach und Umgebung aus NeonPlan auf das eigene Format; eigene Daten bleiben, wie sie sind. */
+  function houseOf(b) {
+    const s = b?.settings ?? {}, r = s.roof, u = s.surroundings, out = {};
+    if (b?.dach) out.dach = copy(b.dach);
+    else if (r) out.dach = {
+      type: ROOFS[r.type] ? r.type : "gable", pitch: r.pitch ?? 30, overhang: r.overhang ?? 0.5, ...(r.ridge === "short" ? { quer: true } : {}),
+      pv: (r.solar ?? []).filter((f) => /:(a|b|top)$/.test(f.face)).map((f) => ({ id: f.id, face: f.face.split(":").pop(), u: f.u, v: f.v, rows: f.rows, cols: f.cols, hoch: f.portrait !== false, ...(f.skip?.length ? { skip: f.skip } : {}) })),
+      ...((r.solar ?? []).find((f) => f.entity)?.entity ? { sensor: r.solar.find((f) => f.entity).entity } : {}),
+    };
+    const d1 = (p) => p.map((q) => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]);
+    if (b?.umgebung) out.umgebung = copy(b.umgebung);
+    else if (u?.buildings) out.umgebung = {
+      lat: u.lat, lon: u.lon, nord: s.north ?? 0, x: u.x, z: u.z, radius: u.radius ?? 250, ...(u.own != null ? { own: u.own } : {}), ...(u.hide?.length ? { hide: u.hide } : {}),
+      buildings: u.buildings.map((q) => ({ p: d1(q.p), h: q.h })), ways: u.ways.map((q) => ({ p: d1(q.p), w: q.w, k: q.k })), areas: u.areas.map((q) => ({ p: d1(q.p), k: q.k })), trees: d1(u.trees ?? []),
+    };
+    return out;
+  }
+
+  /** Grundfläche des Hauses: die oberste Etage, auf der das Dach liegt. */
+  function footprint(floors) {
+    const top = [...floors].reverse().find((f) => f.rooms.some((r) => r.walls)), pts = top?.rooms.filter((r) => r.walls).flatMap((r) => r.pts) ?? [];
+    if (!pts.length) return null;
+    const x = pts.map((p) => p[0]), z = pts.map((p) => p[1]);
+    return { top, x0: Math.min(...x) - 0.11, x1: Math.max(...x) + 0.11, z0: Math.min(...z) - 0.11, z1: Math.max(...z) + 0.11, y: top.elevation + top.height };
+  }
+
+  /** Dachflächen: Ecken, Traufe (o, Richtung e, Länge) und Neigung (Richtung s, Länge). */
+  function roofFaces(f, d) {
+    const o = d.type === "flat" ? Math.min(d.overhang, 0.3) : d.overhang, X0 = f.x0 - o, X1 = f.x1 + o, Z0 = f.z0 - o, Z1 = f.z1 + o, t = Math.tan((clamp(d.pitch, 0, 70) * Math.PI) / 180);
+    const alongX = (X1 - X0 >= Z1 - Z0) !== !!d.quer, faces = [];
+    // im Dachsystem läuft p entlang der Traufe und q quer dazu; `at` rechnet in den Plan zurück
+    const [P0, P1, Q0, Q1] = alongX ? [X0, X1, Z0, Z1] : [Z0, Z1, X0, X1], at = (p, q, y) => (alongX ? [p, y, q] : [q, y, p]);
+    const face = (key, pts) => { const [a, b, c] = pts, u = [0, 1, 2].map((i) => b[i] - a[i]), v = [0, 1, 2].map((i) => c[i] - b[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1, k = n[1] < 0 ? -1 : 1; faces.push({ key, pts, n: n.map((w) => (w / l) * k) }); return faces.at(-1); };
+    const eave = f.y - o * t, w = Q1 - Q0;
+    if (d.type === "flat") { const q = face("top", [at(P0, Q0, f.y + 0.22), at(P1, Q0, f.y + 0.22), at(P1, Q1, f.y + 0.22), at(P0, Q1, f.y + 0.22)]); Object.assign(q, { o: at(P0, Q1, f.y + 0.22), e: at(1, 0, 0), s: at(0, -1, 0), lu: P1 - P0, ls: w }); return { faces, ridge: f.y + 0.22, alongX, eave: f.y, gables: [] }; }
+    if (d.type === "pent") {
+      const high = eave + w * t, q = face("b", [at(P0, Q1, eave), at(P1, Q1, eave), at(P1, Q0, high), at(P0, Q0, high)]), c = Math.hypot(1, t);
+      Object.assign(q, { o: at(P1, Q1, eave), e: at(-1, 0, 0), s: at(0, -1 / c, t / c), lu: P1 - P0, ls: w * c });
+      const wall = (p) => [at(p, f[alongX ? "z0" : "x0"], f.y), at(p, f[alongX ? "z1" : "x1"], f.y), at(p, f[alongX ? "z0" : "x0"], f.y + (w - 2 * o) * t)];
+      const [a, b] = alongX ? [f.x0, f.x1] : [f.z0, f.z1], q0 = alongX ? f.z0 : f.x0, back = [at(a, q0, f.y), at(b, q0, f.y), at(b, q0, f.y + (w - 2 * o) * t), at(a, q0, f.y + (w - 2 * o) * t)];
+      return { faces, ridge: high, alongX, eave, gables: [wall(a), wall(b), back] };
+    }
+    const mid = (Q0 + Q1) / 2, rise = (w / 2) * t, ridge = eave + rise, c = Math.hypot(1, t), cut = d.type === "hip" ? Math.min(w / 2, (P1 - P0) / 2) : 0;
+    Object.assign(face("a", [at(P0, Q0, eave), at(P1, Q0, eave), at(P1 - cut, mid, ridge), at(P0 + cut, mid, ridge)]), { o: at(P0, Q0, eave), e: at(1, 0, 0), s: at(0, 1 / c, t / c), lu: P1 - P0, ls: (w / 2) * c });
+    Object.assign(face("b", [at(P1, Q1, eave), at(P0, Q1, eave), at(P0 + cut, mid, ridge), at(P1 - cut, mid, ridge)]), { o: at(P1, Q1, eave), e: at(-1, 0, 0), s: at(0, -1 / c, t / c), lu: P1 - P0, ls: (w / 2) * c });
+    if (cut) { face("c", [at(P0, Q1, eave), at(P0, Q0, eave), at(P0 + cut, mid, ridge)]); face("d", [at(P1, Q0, eave), at(P1, Q1, eave), at(P1 - cut, mid, ridge)]); }
+    const [a, b, q0, q1] = alongX ? [f.x0, f.x1, f.z0, f.z1] : [f.z0, f.z1, f.x0, f.x1];
+    return { faces, ridge, alongX, eave, gables: cut ? [] : [a, b].map((p) => [at(p, q0, f.y), at(p, q1, f.y), at(p, mid, f.y + ((q1 - q0) / 2) * t)]) };
+  }
+
+  /** Kartenmeter (Ost, Nord) -> Plan. */
+  function mapper(u) { const a = ((u.nord ?? 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return ([e, n]) => [u.x + e * c + n * s, u.z + e * s - n * c]; }
+
+  /** Geländehöhe über dem Hausboden an einer Stelle der Karte (Meter), rund ums Haus eingeebnet. */
+  function groundAt(u, level = -0.2) {
+    const r = u?.relief;
+    if (!r) return () => level;
+    const N = r.n, R = r.r, h = r.h, k = r.stark ?? 1;
+    return (e, n) => {
+      const x = clamp(((e + R) / (2 * R)) * (N - 1), 0, N - 1.001), y = clamp(((R - n) / (2 * R)) * (N - 1), 0, N - 1.001), i = x | 0, j = y | 0, fx = x - i, fy = y - j, a = j * N + i;
+      const v = (h[a] * (1 - fx) + h[a + 1] * fx) * (1 - fy) + (h[a + N] * (1 - fx) + h[a + N + 1] * fx) * fy, d = clamp((Math.hypot(e, n) - 11) / 16, 0, 1);
+      return level + v * k * d * d * (3 - 2 * d);
+    };
+  }
+
+  Object.assign(Scene.prototype, {
+    /** Eine Fläche mit eigener Farbe, auch als Vieleck. */
+    poly(pts, n, col) { for (let i = 1; i + 1 < pts.length; i++) for (const p of [pts[0], pts[i], pts[i + 1]]) this.now.t.push(...p, ...n, ...col, 0, this.group); },
+
+    buildHouse(house, styleName) {
+      const st = (this.st = STYLES[styleName] ?? STYLES.neon), pal = Object.fromEntries(Object.entries(SITE_COLORS[styleName] ?? SITE_COLORS.neon).map(([k, v]) => [k, hex(v)]));
+      this.parts = []; this.floor = { boxes: [] }; this.group = -1; this.o = { x: 0, y: 0, z: 0, rot: 0 }; this.own = this.skin = null;
+      const { floors, dach, umgebung: u } = house, base = footprint(floors);
+      const ground = groundAt(u);
+      for (const f of floors) {
+        const from = this.parts.length, rooms = f.rooms.filter((r) => r.walls), up = floors.slice(floors.indexOf(f) + 1).flatMap((x) => x.rooms.filter((r) => r.walls));
+        rooms.forEach((r, i) => { r.group = 1000 + i; });
+        this.part({ kind: "site" });
+        for (const r of rooms) for (const t of triangles(r.pts)) for (const [x, z] of t) this.now.t.push(x, 0, z, 0, 1, 0, ...hex(st.floor.wood), 0, -1);
+        this.wallTo = f.height;
+        this.walls(rooms, st);
+        this.wallTo = null;
+        // Anbauten ohne Etage darüber (Carport, Lager) bekommen ein flaches Dach
+        this.group = -1;
+        if (dach?.type !== "none" && f !== base?.top) for (const r of rooms) if (!up.some((q) => inside(centroid(r.pts), q.pts))) {
+          this.part({ kind: "site" });
+          const c = centroid(r.pts), out = r.pts.map(([x, z]) => [x + Math.sign(x - c[0]) * 0.25, z + Math.sign(z - c[1]) * 0.25]), y0 = f.height, y1 = y0 + 0.18;
+          for (const t of triangles(out)) this.poly(t.map(([x, z]) => [x, y1, z]), [0, 1, 0], pal.roof);
+          for (const t of triangles(out)) this.poly(t.map(([x, z]) => [x, y0, z]), [0, -1, 0], pal.roof);
+          out.forEach((p, i) => { const q = out[(i + 1) % out.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, m = [(q[1] - p[1]) / l, 0, -(q[0] - p[0]) / l], s = m[0] * (p[0] - c[0]) + m[2] * (p[1] - c[1]) < 0 ? -1 : 1; this.quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], m.map((v) => v * s), pal.roof); this.line([p[0], y1, p[1]], [q[0], y1, q[1]], hex(st.top)); });
+        }
+        for (const p of this.parts.slice(from)) { p.outside = true; for (const l of [p.t, p.l]) for (let i = 1; i < l.length; i += 11) l[i] += f.elevation; }
+      }
+      if (base && dach && dach.type !== "none") this.roof(base, dach, pal, st);
+      if (u) this.surroundings(u, ground, pal, st, floors);
+      else { this.part({ kind: "site" }); const y = -0.2, R = 26, cx = base ? (base.x0 + base.x1) / 2 : 0, cz = base ? (base.z0 + base.z1) / 2 : 0, ring = Array.from({ length: 64 }, (_, i) => [cx + Math.cos((i / 32) * Math.PI) * R, y, cz + Math.sin((i / 32) * Math.PI) * R]); this.poly(ring, [0, 1, 0], pal.green); ring.forEach((p, i) => this.line(p, ring[(i + 1) % 64], pal.contour)); }
+      this.upload();
+    },
+
+    roof(base, d, pal, st) {
+      const { faces, gables } = roofFaces(base, d), lc = hex(st.top), up = (p, n, k) => [p[0] + n[0] * k, p[1] + n[1] * k, p[2] + n[2] * k];
+      this.part({ kind: "site" });
+      for (const f of faces) {
+        this.poly(f.pts.map((p) => up(p, f.n, 0.16)), f.n, pal.roof); this.poly(f.pts, f.n.map((v) => -v), pal.roof.map((v) => v * 0.7));
+        f.pts.forEach((p, i) => { const q = f.pts[(i + 1) % f.pts.length], a = up(p, f.n, 0.16), b = up(q, f.n, 0.16); this.quad(p, q, b, a, [0, 0, 0.01], pal.roof.map((v) => v * 0.8)); this.line(a, b, lc); });
+      }
+      this.part({ kind: "site" });
+      for (const g of gables) { const [a, b, c] = g, n = Math.abs(a[0] - b[0]) < 1e-6 ? [Math.sign(a[0] - (base.x0 + base.x1) / 2), 0, 0] : [0, 0, Math.sign(a[2] - (base.z0 + base.z1) / 2)]; this.poly(g, n, hex(st.wallOut)); g.forEach((p, i) => this.line(p, g[(i + 1) % g.length], hex(st.line))); void b; void c; }
+      // Photovoltaik: Reihen ab der Traufe, u entlang der Traufe, v die Schräge hinauf
+      this.part({ kind: "site" });
+      for (const pv of d.pv ?? []) {
+        const f = faces.find((x) => x.key === pv.face && x.o);
+        if (!f) continue;
+        const [w, h] = pv.hoch === false ? [PV_H, PV_W] : [PV_W, PV_H], at = (a, b, k) => [0, 1, 2].map((i) => f.o[i] + f.e[i] * a + f.s[i] * b + f.n[i] * k);
+        for (let r = 0; r < pv.rows; r++) for (let c = 0; c < pv.cols; c++) {
+          if (pv.skip?.includes(`${r}:${c}`)) continue;
+          const a = pv.u + c * (w + PV_GAP), b = pv.v + r * (h + PV_GAP), q = [at(a, b, 0.27), at(a + w, b, 0.27), at(a + w, b + h, 0.27), at(a, b + h, 0.27)], low = [at(a, b, 0.2), at(a + w, b, 0.2)];
+          this.poly(q, f.n, pal.pv); this.quad(low[0], low[1], q[1], q[0], f.s.map((v) => -v), pal.pv);
+          q.forEach((p, i) => this.line(p, q[(i + 1) % 4], pal.pvEdge));
+          this.line(at(a + w / 2, b, 0.272), at(a + w / 2, b + h, 0.272), pal.pvEdge.map((v, i) => v * 0.45 + pal.pv[i] * 0.55));
+        }
+      }
+    },
+
+    surroundings(u, ground, pal, st, floors) {
+      const to = mapper(u), R = u.radius ?? 250, P = (e, n, y) => { const [x, z] = to([e, n]); return [x, y, z]; }, UP = [0, 1, 0];
+      const rooms = floors.flatMap((f) => f.rooms.filter((r) => r.walls)), relief = !!u.relief;
+      const kinds = u.areas.map((a) => ({ ...a, x0: Math.min(...a.p.map((q) => q[0])), x1: Math.max(...a.p.map((q) => q[0])), y0: Math.min(...a.p.map((q) => q[1])), y1: Math.max(...a.p.map((q) => q[1])) }));
+      const slope = (e, n) => { if (!relief) return [0, 1, 0]; const d = 3, gx = (ground(e + d, n) - ground(e - d, n)) / (2 * d), gy = (ground(e, n + d) - ground(e, n - d)) / (2 * d), a = to([-gx, -gy]), o = to([0, 0]), l = Math.hypot(gx, gy, 1); return [(a[0] - o[0]) / l, 1 / l, (a[1] - o[1]) / l]; };
+      const vert = (p, up, col) => this.now.t.push(...P(p[0], p[1], ground(p[0], p[1]) + up), ...slope(p[0], p[1]), ...col, 0, -1);
+      // Boden als runde Scheibe, innen fein und außen gröber
+      const RI = 56, SE = 144, rad = (i) => R * (i / RI) ** 1.25, pts = Array.from({ length: RI + 1 }, (_, i) => Array.from({ length: SE }, (_, j) => { const a = (j / SE) * Math.PI * 2, e = Math.cos(a) * rad(i), n = Math.sin(a) * rad(i); return { e, n, y: ground(e, n) }; }));
+      const step = relief ? (() => { const y = pts.flat().map((p) => p.y), span = Math.max(...y) - Math.min(...y); return span > 80 ? 10 : span > 30 ? 5 : span > 8 ? 2 : 1; })() : 0;
+      this.part({ kind: "site" });
+      const tri = (a, b, c) => {
+        const [A, B, C] = [a, b, c].map((p) => P(p.e, p.n, p.y));
+        for (const p of [a, b, c]) vert([p.e, p.n], 0, pal.ground);
+        if (step) for (let q = Math.ceil(Math.min(a.y, b.y, c.y) / step) * step; q <= Math.max(a.y, b.y, c.y); q += step) {
+          const cut = [[A, B], [B, C], [C, A]].filter(([g, h]) => g[1] !== h[1] && (g[1] - q) * (h[1] - q) <= 0).map(([g, h]) => { const t = (q - g[1]) / (h[1] - g[1]); return [g[0] + (h[0] - g[0]) * t, q + 0.08, g[2] + (h[2] - g[2]) * t]; });
+          if (cut.length >= 2) this.line(cut[0], cut[1], pal.contour);
+        }
+      };
+      for (let i = 0; i < RI; i++) for (let j = 0; j < SE; j++) { const [a, b, c, d] = [pts[i][j], pts[i + 1][j], pts[i + 1][(j + 1) % SE], pts[i][(j + 1) % SE]]; tri(a, b, c); if (i) tri(a, c, d); }
+      // Rand der Scheibe nach unten
+      const low = Math.min(...pts[RI].map((p) => p.y)) - 6;
+      pts[RI].forEach((p, j) => { const q = pts[RI][(j + 1) % SE], a = P(p.e, p.n, p.y), b = P(q.e, q.n, q.y), [cx, , cz] = P(0, 0, 0), n = [(a[0] - cx) / R, 0, (a[2] - cz) / R]; this.quad([a[0], low, a[2]], [b[0], low, b[2]], b, a, n, pal.ground.map((v) => v * 0.72)); this.line(a, b, pal.contour); });
+      // Wiesen, Wälder, Gewässer: in kleine Dreiecke zerlegt, damit sie dem Gelände folgen
+      for (const [kind, up] of relief ? [["green", 0.3], ["wood", 0.34], ["water", 0.38]] : [["green", 0.07], ["wood", 0.1], ["water", 0.13]]) {
+        this.part({ kind: "site" });
+        const cut = (a, b, c, deep) => {
+          const l = [[a, b, c], [b, c, a], [c, a, b]].map(([p, q, r]) => [Math.hypot(p[0] - q[0], p[1] - q[1]), p, q, r]).sort((x, y) => y[0] - x[0])[0];
+          if (Math.min(Math.hypot(...a), Math.hypot(...b), Math.hypot(...c)) > R && l[0] < 14) return;
+          if (l[0] > (relief ? 5.5 : 14) && deep < 17) { const [, p, q, r] = l, m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; cut(p, m, r, deep + 1); cut(m, q, r, deep + 1); return; }
+          for (const p of [a, b, c]) { const d = Math.hypot(...p), k = d > R ? R / d : 1; vert([p[0] * k, p[1] * k], up, pal[kind]); }
+        };
+        for (const a of kinds) if (a.k === kind && a.p.length > 2) for (const t of triangles(a.p)) if (t.length === 3) cut(...t, 0);
+      }
+      // Straßen, Wege, Bäche: Bänder, die dem Gelände folgen
+      this.part({ kind: "site" });
+      const lift = relief ? { path: 0.44, road: 0.5, rail: 0.54, water: 0.42 } : { path: 0.16, road: 0.22, rail: 0.26, water: 0.14 };
+      for (const w of u.ways) {
+        const line = [];
+        for (let i = 0; i + 1 < w.p.length; i++) { const [a, b] = [w.p[i], w.p[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(len / 4)); for (let j = i ? 1 : 0; j <= k; j++) line.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]); }
+        const side = line.map((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; return [1, -1].map((s) => { const e = p[0] + (n[0] * s * w.w) / 2, m = p[1] + (n[1] * s * w.w) / 2; return P(e, m, Math.max(ground(e, m), ground(p[0], p[1])) + lift[w.k]); }); });
+        for (let i = 0; i + 1 < side.length; i++) if (Math.hypot(...line[i]) < R && Math.hypot(...line[i + 1]) < R) this.quad(side[i][0], side[i + 1][0], side[i + 1][1], side[i][1], relief ? slope(...line[i]) : UP, pal[w.k]);
+      }
+      // Nachbarhäuser
+      this.part({ kind: "site" });
+      const hide = new Set([...(u.hide ?? []), ...(u.own != null ? [u.own] : [])]);
+      u.buildings.forEach((b, i) => {
+        const mid = b.p.reduce((s, q) => [s[0] + q[0] / b.p.length, s[1] + q[1] / b.p.length], [0, 0]);
+        if (hide.has(i) || b.p.length < 3 || Math.hypot(...mid) > R || rooms.some((r) => inside(to(mid), r.pts))) return;
+        const ys = b.p.map((q) => ground(q[0], q[1])), foot = Math.min(...ys) - 0.4, base = ys.reduce((s, v) => s + v, 0) / ys.length;
+        const area = Math.abs(b.p.reduce((s, q, j) => { const w = b.p[(j + 1) % b.p.length]; return s + q[0] * w[1] - w[0] * q[1]; }, 0)) / 2;
+        // einfache Häuser bekommen ein Satteldach über ihrem längeren Maß
+        let best = [0, 1, 0]; b.p.forEach((q, j) => { const w = b.p[(j + 1) % b.p.length], l = Math.hypot(w[0] - q[0], w[1] - q[1]); if (l > best[2]) best = [(w[0] - q[0]) / l, (w[1] - q[1]) / l, l]; });
+        let [ux, uy] = best; const spanOf = (x, y) => { const v = b.p.map((q) => q[0] * x + q[1] * y); return [Math.min(...v), Math.max(...v)]; };
+        let A = spanOf(ux, uy), B = spanOf(-uy, ux);
+        if (A[1] - A[0] < B[1] - B[0]) { [ux, uy] = [-uy, ux]; A = spanOf(ux, uy); B = spanOf(-uy, ux); }
+        const wide = B[1] - B[0], pitched = b.h >= 5 && area < 420 && area > 0.68 * (A[1] - A[0]) * wide, rise = pitched ? Math.min(wide * 0.36, b.h * 0.45) : 0, top = base + b.h - rise;
+        const ring = b.p.map((q) => P(q[0], q[1], 0)), c = P(mid[0], mid[1], 0);
+        ring.forEach((p, j) => { const q = ring[(j + 1) % ring.length], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, n = [(q[2] - p[2]) / l, 0, -(q[0] - p[0]) / l], s = n[0] * ((p[0] + q[0]) / 2 - c[0]) + n[2] * ((p[2] + q[2]) / 2 - c[2]) < 0 ? -1 : 1; this.quad([p[0], foot, p[2]], [q[0], foot, q[2]], [q[0], top, q[2]], [p[0], top, p[2]], n.map((v) => v * s), pal.house); this.line([p[0], top, p[2]], [q[0], top, q[2]], pal.edge); this.line([p[0], ys[j], p[2]], [p[0], top, p[2]], pal.edge); });
+        if (!pitched) { for (const t of triangles(b.p)) this.poly(t.map((q) => P(q[0], q[1], top)), [0, 1, 0], pal.roofN); return; }
+        const M = (a, v, y) => P(ux * a - uy * v, uy * a + ux * v, y), m = (B[0] + B[1]) / 2, o = 0.35, q = [M(A[0] - o, B[0] - o, top), M(A[1] + o, B[0] - o, top), M(A[1] + o, m, top + rise), M(A[0] - o, m, top + rise), M(A[1] + o, B[1] + o, top), M(A[0] - o, B[1] + o, top)];
+        const slope = (a, k) => { const d = M(0, k, 0), z = M(0, 0, 0), l = Math.hypot(d[0] - z[0], d[2] - z[2]) || 1, t = rise / (wide / 2); return [((d[0] - z[0]) / l) * t, 1, ((d[2] - z[2]) / l) * t].map((v) => v / Math.hypot(1, t)); };
+        this.poly([q[0], q[1], q[2], q[3]], slope(0, -1), pal.roofN); this.poly([q[5], q[4], q[2], q[3]], slope(0, 1), pal.roofN);
+        for (const [g, a] of [[[q[0], q[5], q[3]], -1], [[q[1], q[4], q[2]], 1]]) { const d = M(a, 0, 0), z = M(0, 0, 0); this.poly(g, [d[0] - z[0], 0, d[2] - z[2]], pal.house); }
+        for (const [a, d] of [[0, 1], [1, 2], [2, 3], [3, 0], [2, 4], [4, 5], [5, 3]]) this.line(q[a], q[d], pal.edge);
+      });
+      // Bäume: einzelne aus der Karte, in Wäldern gestreut
+      this.part({ kind: "site" });
+      let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const trees = u.trees.map((t) => [...t, 6 + rnd() * 3]), woods = kinds.filter((a) => a.k === "wood");
+      for (const a of woods) { const n = Math.min(260, ((a.x1 - a.x0) * (a.y1 - a.y0)) / 70); for (let i = 0; i < n; i++) { const e = a.x0 + rnd() * (a.x1 - a.x0), m = a.y0 + rnd() * (a.y1 - a.y0); if (Math.hypot(e, m) < R - 3 && Math.hypot(e, m) > 14 && inside([e, m], a.p)) trees.push([e, m, 9 + rnd() * 8]); } }
+      for (const [e, n, h] of trees.slice(0, 900)) {
+        if (Math.hypot(e, n) > R) continue;
+        const [x, y, z] = P(e, n, ground(e, n)), r = h * 0.2, k = 0.85 + rnd() * 0.3, col = pal.tree.map((v) => Math.min(1, v * k)), tip = [x, y + h, z];
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, b = ((i + 1) / 6) * Math.PI * 2, m = (a + b) / 2, p = [x + Math.cos(a) * r, y + h * 0.14, z + Math.sin(a) * r], q = [x + Math.cos(b) * r, y + h * 0.14, z + Math.sin(b) * r]; this.poly([p, q, tip], [Math.cos(m) * 0.9, 0.35, Math.sin(m) * 0.9], col); if (st === STYLES.neon) this.line(p, tip, pal.contour); }
+      }
+    },
+  });
+
+  /* ---- Karte und Höhen aus dem Netz ---- */
+
+  const metres = (lat0, lon0, lat, lon) => { const k = Math.PI / 180; return [Math.round((lon - lon0) * k * 6378137 * Math.cos(lat0 * k) * 10) / 10, Math.round((lat - lat0) * k * 6378137 * 10) / 10]; };
+
+  /** Holt Häuser, Straßen, Wasser und Grün aus OpenStreetMap. */
+  async function loadMap(lat, lon, R) {
+    const k = Math.PI / 180, dy = R / (6378137 * k), dx = dy / Math.cos(lat * k), box = [lat - dy, lon - dx, lat + dy, lon + dx].map((v) => v.toFixed(6)).join(",");
+    const q = `[out:json][timeout:60][bbox:${box}];(way["building"];way["highway"];way["railway"~"^(rail|light_rail|tram|narrow_gauge)$"];way["waterway"~"^(river|stream|canal|ditch)$"];way["natural"~"^(water|wood)$"];way["landuse"~"^(forest|grass|meadow|orchard|recreation_ground|village_green|basin)$"];way["leisure"~"^(park|garden|pitch|playground)$"];node["natural"="tree"];);out tags geom;`;
+    let data = null;
+    for (const url of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) { try { const r = await fetch(url, { method: "POST", body: new URLSearchParams({ data: q }) }); if (r.ok) { data = await r.json(); break; } } catch { /* nächster Server */ } }
+    if (!data) throw new Error("Die Kartenserver sind gerade überlastet. Versuche es in ein paar Minuten noch einmal.");
+    const out = { buildings: [], ways: [], areas: [], trees: [] }, num = (v) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return n > 0 ? n : null; };
+    const ROAD = { motorway: 14, trunk: 12, primary: 10, secondary: 8, tertiary: 7, residential: 6, unclassified: 5.5, living_street: 5, service: 3.5, pedestrian: 4 };
+    for (const e of data.elements ?? []) {
+      const t = e.tags ?? {};
+      if (e.type === "node") { const p = metres(lat, lon, e.lat, e.lon); if (Math.hypot(...p) < R) out.trees.push(p); continue; }
+      const p = (e.geometry ?? []).filter(Boolean).map((g) => metres(lat, lon, g.lat, g.lon));
+      if (p.length < 2) continue;
+      const closed = p.length > 3 && Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]) < 0.2;
+      if (t.building) { if (closed) { const small = /garage|carport|shed|hut|roof|greenhouse|cabin/.test(t.building), h = num(t.height) ?? (num(t["building:levels"]) ? num(t["building:levels"]) * 3 + 2 : small ? 3 : /apartments|hotel/.test(t.building) ? 13 : /church|chapel/.test(t.building) ? 15 : 7.5); out.buildings.push({ p: p.slice(0, -1), h: Math.min(120, h) }); } continue; }
+      if (t.highway) { if (t.area === "yes" || (t.tunnel && t.tunnel !== "no") || /proposed|construction/.test(t.highway)) continue; const path = /footway|path|cycleway|steps|track|bridleway/.test(t.highway); out.ways.push({ p, w: Math.min(20, num(t.width) ?? (path ? (t.highway === "track" ? 3 : 1.8) : ROAD[t.highway] ?? 5)), k: path ? "path" : "road" }); continue; }
+      if (t.railway) { if (!t.tunnel || t.tunnel === "no") out.ways.push({ p, w: 3, k: "rail" }); continue; }
+      if (t.waterway) { out.ways.push({ p, w: Math.min(60, num(t.width) ?? { river: 10, canal: 8, stream: 2 }[t.waterway] ?? 1.2), k: "water" }); continue; }
+      if (closed) out.areas.push({ p: p.slice(0, -1), k: t.natural === "water" || t.landuse === "basin" ? "water" : t.natural === "wood" || t.landuse === "forest" ? "wood" : "green" });
+    }
+    return out;
+  }
+
+  /** Geländehöhen rund ums Haus als Raster, bezogen auf den Standort (Terrarium-Kacheln, sonst Open-Meteo). */
+  async function loadRelief(lat, lon, R) {
+    const n = 41, k = Math.PI / 180, spot = (i, j) => { const e = -R + (2 * R * i) / (n - 1), m = R - (2 * R * j) / (n - 1); return [lat + m / (6378137 * k), lon + e / (6378137 * k * Math.cos(lat * k))]; };
+    let h = null;
+    try {
+      const z = 15, size = 256 * 2 ** z, tiles = new Map(), pixel = ([la, lo]) => [((lo + 180) / 360) * size, ((1 - Math.asinh(Math.tan(la * k)) / Math.PI) / 2) * size];
+      const tile = (x, y) => { const key = `${x}/${y}`; if (!tiles.has(key)) tiles.set(key, (async () => { const r = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${key}.png`); if (!r.ok) throw new Error("Kachel fehlt"); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }), c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.drawImage(b, 0, 0); return g.getImageData(0, 0, 256, 256).data; })()); return tiles.get(key); };
+      const read = async (x, y) => { const d = await tile(x >> 8, y >> 8), i = ((y & 255) * 256 + (x & 255)) * 4; return d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768; };
+      h = [];
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [x, y] = pixel(spot(i, j)), X = Math.floor(x - 0.5), Y = Math.floor(y - 0.5), fx = x - 0.5 - X, fy = y - 0.5 - Y, [a, b, c, d] = await Promise.all([read(X, Y), read(X + 1, Y), read(X, Y + 1), read(X + 1, Y + 1)]); h.push((a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy); }
+      if (h.some((v) => !Number.isFinite(v) || v < -500 || v > 9000)) throw new Error("unbrauchbare Höhen");
+    } catch {
+      const m = 10, at = Array.from({ length: m * m }, (_, q) => spot(((q % m) / (m - 1)) * (n - 1), (Math.floor(q / m) / (m - 1)) * (n - 1)));
+      let r;
+      try { r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${at.map((p) => p[0].toFixed(5)).join()}&longitude=${at.map((p) => p[1].toFixed(5)).join()}`); if (!r.ok) throw 0; } catch { throw new Error("Die Geländehöhen sind gerade nicht erreichbar."); }
+      const v = (await r.json()).elevation;
+      h = Array.from({ length: n * n }, (_, q) => { const x = clamp(((q % n) / (n - 1)) * (m - 1), 0, m - 1.001), y = clamp((Math.floor(q / n) / (n - 1)) * (m - 1), 0, m - 1.001), i = x | 0, j = y | 0, a = j * m + i, fx = x - i, fy = y - j; return (v[a] * (1 - fx) + v[a + 1] * fx) * (1 - fy) + (v[a + m] * (1 - fx) + v[a + m + 1] * fx) * fy; });
+    }
+    // Stufen der Messdaten glätten, dann auf die Höhe am Haus beziehen
+    for (let pass = 0; pass < 2; pass++) h = h.map((v, q) => { const i = q % n, j = Math.floor(q / n); let s = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, y = j + b, w = a || b ? (a && b ? 1 : 2) : 4; if (x >= 0 && y >= 0 && x < n && y < n) { s += h[y * n + x] * w; c += w; } } return s / c; });
+    const zero = h[(n * n - 1) / 2];
+    return { n, r: R, meer: Math.round(zero), h: h.map((v) => Math.round((v - zero) * 10) / 10) };
+  }
+
+  /** Legt die Karte so unter den Plan, dass das Haus der Karte und die Räume übereinstimmen. */
+  function alignMap(u, floors) {
+    const f = footprint(floors), to0 = (b) => b.p.reduce((s, q) => [s[0] + q[0] / b.p.length, s[1] + q[1] / b.p.length], [0, 0]), dist = (b) => (inside([0, 0], b.p) ? 0 : Math.min(...b.p.map((q) => Math.hypot(...q))));
+    const own = u.buildings.map((b, i) => [dist(b), i]).sort((a, b) => a[0] - b[0])[0];
+    u.nord = 0; u.x = f ? (f.x0 + f.x1) / 2 : 0; u.z = f ? (f.z0 + f.z1) / 2 : 0;
+    if (!f || !own || own[0] > 30) return false;
+    u.own = own[1];
+    const p = u.buildings[own[1]].p, s = p.reduce((q, a, i) => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); return [q[0] + l * Math.cos(4 * t), q[1] + l * Math.sin(4 * t)]; }, [0, 0]), turn = (-Math.atan2(s[1], s[0]) / 4) * (180 / Math.PI);
+    const want = (f.x1 - f.x0) / (f.z1 - f.z0);
+    let best = null;
+    for (const add of [0, 90, 180, 270]) { u.nord = (((turn + add) % 360) + 360) % 360; const q = p.map(mapper({ ...u, x: 0, z: 0 })), x = q.map((a) => a[0]), z = q.map((a) => a[1]), r = (Math.max(...x) - Math.min(...x)) / (Math.max(...z) - Math.min(...z)), tilt = Math.min(u.nord, 360 - u.nord), cost = Math.abs(Math.log(r / want)) * 100 + tilt * 0.05; if (!best || cost < best.cost) best = { cost, nord: u.nord, x: u.x - (Math.min(...x) + Math.max(...x)) / 2, z: u.z - (Math.min(...z) + Math.max(...z)) / 2 }; }
+    u.nord = Math.round(best.nord * 10) / 10; u.x = cm(best.x); u.z = cm(best.z); void to0;
+    return true;
+  }
+
   class Editor {
     constructor(card, plan) {
       this.card = card;
       this.doc = tidyPlan(plan);
       if (card._strom) this.doc.strom = true;
+      this.doc.stil = card._config.stil ?? card._raw?.stil ?? "neon";
       if (!this.doc.floors.length) this.doc.floors.push(this.emptyFloor("Erdgeschoss"));
       this.at = Math.max(0, this.doc.floors.findIndex((f) => f.id === card._floor?.id));
       this.hist = [copy(this.doc)]; this.pos = 0; this.sel = null; this.mode = null; this.view = null; this.fingers = new Map();
@@ -854,7 +1146,7 @@
       const icon = (a, i) => d.querySelector(`[data-a=${a}]`).append(card._icon(i));
       icon("close", "mdi:close"); icon("undo", "mdi:undo"); icon("redo", "mdi:redo");
       this.cv = d.querySelector("canvas"); this.g = this.cv.getContext("2d"); this.sheet = d.querySelector(".sheet"); this.say = d.querySelector(".say"); this.tools = d.querySelector(".down");
-      for (const [key, i, label] of [["room", "mdi:floor-plan", "Raum"], ["door", "mdi:door", "Tür"], ["window", "mdi:window-closed-variant", "Fenster"], ["stuff", "mdi:sofa", "Möbel"], ["lamp", "mdi:lightbulb", "Lampe"], ["device", "mdi:motion-sensor", "Gerät"], ["scan", "mdi:cube-scan", "LiDAR-Scan"], ["look", "mdi:rotate-3d", "In 3D ansehen"], ["more", "mdi:dots-horizontal", "Mehr"]]) {
+      for (const [key, i, label] of [["room", "mdi:floor-plan", "Raum"], ["door", "mdi:door", "Tür"], ["window", "mdi:window-closed-variant", "Fenster"], ["stuff", "mdi:sofa", "Möbel"], ["lamp", "mdi:lightbulb", "Lampe"], ["device", "mdi:motion-sensor", "Gerät"], ["scan", "mdi:cube-scan", "LiDAR-Scan"], ["house", "mdi:home-roof", "Haus und Umgebung"], ["look", "mdi:rotate-3d", "In 3D ansehen"], ["more", "mdi:dots-horizontal", "Mehr"]]) {
         const b = document.createElement("button");
         b.className = "b"; b.dataset.a = key; b.append(card._icon(i), label);
         this.tools.append(b);
@@ -900,7 +1192,8 @@
         if (this.dirty && !this.asked) { this.asked = true; return this.tell("Du hast ungespeicherte Änderungen. Tippe noch einmal auf ×, um sie zu verwerfen.", 5000); }
         this.end(); return this.card._load();
       }
-      if (a === "look") { this.hide(); return this.card._preview(this.doc, this.floor.id); }
+      if (a === "look") { this.hide(); return this.card._preview(this.doc, this.outside ? "#haus" : this.floor.id); }
+      this.outside = a === "house";
       this.choose(null);
       this.mode = ["room", "door", "window"].includes(a) ? a : null;
       this.bars();
@@ -910,6 +1203,7 @@
       if (a === "lamp") this.showLamps();
       if (a === "device") this.showDevices();
       if (a === "scan") this.showScan();
+      if (a === "house") this.showHouse();
       if (a === "floors") this.showFloors();
       if (a === "more") this.showMore();
     }
@@ -1092,13 +1386,56 @@
       input.oninput = show; show();
       this.fill(this.head("Gerät platzieren"), this.el("label", { className: "f" }, "Suchen", input), this.el("div", { className: "wrap" }, power), list);
     }
+    /** Dach, Photovoltaik, Nachbarschaft und Gelände. */
+    showHouse() {
+      const d = (this.doc.dach ??= { type: "gable", pitch: 30, overhang: 0.5, pv: [] }), u = this.doc.umgebung, grid = (...x) => this.el("div", { className: "grid" }, ...x), wrap = (...x) => this.el("div", { className: "wrap" }, ...x), again = () => { this.done(); this.showHouse(); };
+      const plan = { floors: this.card._withHouse(this.card._fromNeonPlan(copy(this.doc)), true, this.doc).filter((f) => !f.outside) }, base = plan.floors.length ? footprint([...plan.floors].sort((a, b) => a.elevation - b.elevation)) : null, info = base && d.type !== "none" ? roofFaces(base, d) : null;
+      const compass = (f) => { const v = Math.atan2(f.n[0], -f.n[2]) * (180 / Math.PI) - (u?.nord ?? 0); return ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"][Math.round((((v % 360) + 360) % 360) / 45) % 8]; };
+      const sides = (info?.faces ?? []).filter((f) => f.o).map((f) => [f.key, f.key === "top" ? "Flachdach" : `Seite ${compass(f)}`]);
+      const fields = (d.pv ??= []).flatMap((p, i) => { const [w, h] = p.hoch === false ? [PV_H, PV_W] : [PV_W, PV_H]; void w; void h; return [this.el("h4", {}, `Modulfeld ${i + 1}: ${p.rows * p.cols - (p.skip?.length ?? 0)} Module`), grid(
+        this.select("Dachseite", sides, () => p.face, (v) => (p.face = v)), this.num("Reihen", () => p.rows, (v) => { p.rows = Math.round(v); delete p.skip; }, { min: 1, max: 12, unit: "Anzahl", f: 1 }), this.num("Module je Reihe", () => p.cols, (v) => { p.cols = Math.round(v); delete p.skip; }, { min: 1, max: 40, unit: "Anzahl", f: 1 }),
+        this.num("Abstand seitlich", () => p.u, (v) => (p.u = v)), this.num("Abstand zur Traufe", () => p.v, (v) => (p.v = v)), this.select("Ausrichtung", [["1", "hochkant"], ["0", "quer"]], () => (p.hoch === false ? "0" : "1"), (v) => (p.hoch = v !== "0"))), wrap(this.btn("Modulfeld löschen", () => { d.pv.splice(i, 1); again(); }, "bad", "mdi:delete"))]; });
+      const watts = Object.values(this.card._hass.states).filter((s) => s.entity_id.startsWith("sensor.") && s.attributes.device_class === "power").map((s) => [s.entity_id, s.attributes.friendly_name ?? s.entity_id]).sort((a, b) => /pv|solar/i.test(b[1]) - /pv|solar/i.test(a[1]) || a[1].localeCompare(b[1], "de"));
+      this.fill(this.head("Haus und Umgebung"), this.btn("Haus von außen ansehen", () => { this.outside = true; this.act("look"); }, "go", "mdi:rotate-3d"),
+        this.el("h4", {}, "Dach"), grid(this.select("Dachform", Object.entries(ROOFS), () => d.type, (v) => { d.type = v; setTimeout(() => this.showHouse()); }), d.type !== "flat" && d.type !== "none" && this.num("Neigung", () => d.pitch, (v) => (d.pitch = v), { min: 3, max: 65, unit: "Grad", f: 1 }), d.type !== "none" && this.num("Überstand", () => d.overhang, (v) => (d.overhang = v), { max: 200 }),
+          d.type !== "flat" && d.type !== "none" && this.select("First", [["", "längs"], ["1", "quer"]], () => (d.quer ? "1" : ""), (v) => { d.quer = !!v; setTimeout(() => this.showHouse()); })),
+        this.el("h4", {}, "Photovoltaik"), ...fields, wrap(this.btn("Modulfeld hinzufügen", () => { const all = info?.faces.filter((x) => x.o).sort((a, b) => b.n[2] - a.n[2]) ?? [], from = (x) => d.pv.filter((p) => p.face === x.key).reduce((m, p) => Math.max(m, p.v + p.rows * ((p.hoch === false ? PV_W : PV_H) + PV_GAP) + 0.05), 0.4), f = all.find((x) => from(x) + PV_H <= x.ls - 0.1); if (!f) return this.tell(all.length ? "Auf dem Dach ist kein Platz mehr für ein Modulfeld." : "Wähle zuerst eine Dachform.", 4000); const v0 = cm(from(f)); const cols = Math.max(1, Math.floor((f.lu - 1) / (PV_W + PV_GAP))); d.pv.push({ id: uid(), face: f.key, u: cm((f.lu - cols * (PV_W + PV_GAP)) / 2), v: v0, rows: Math.max(1, Math.min(2, Math.floor((f.ls - v0 - 0.1) / (PV_H + PV_GAP)))), cols, hoch: true }); again(); }, "", "mdi:solar-panel-large")),
+        this.select("Aktuelle Leistung anzeigen von", [["", "nicht anzeigen"], ...watts], () => d.sensor, (v) => (v ? (d.sensor = v) : delete d.sensor), true),
+        this.el("h4", {}, "Nachbarschaft und Gelände"),
+        u ? this.el("p", {}, `${u.buildings.length} Gebäude im Umkreis von ${u.radius} m. ${u.relief ? `Das Gelände ist geladen, dein Haus liegt auf etwa ${u.relief.meer} m.` : "Das Gelände fehlt noch, die Karte ist flach."}`) : this.el("p", {}, "Zeigt die Häuser, Straßen und Bäume um dein Haus und das echte Gelände. Dafür wird der Standort aus Home Assistant einmal an OpenStreetMap und den Höhendienst geschickt."),
+        wrap(this.btn(u ? "Karte neu laden" : "Umgebung laden", () => this.fetchSite(true), u ? "" : "go", "mdi:map"), u && this.btn(u.relief ? "Gelände neu laden" : "Gelände laden", () => this.fetchSite(false), u.relief ? "" : "go", "mdi:terrain"), u && this.btn("Entfernen", () => { delete this.doc.umgebung; again(); }, "bad", "mdi:delete")),
+        u && grid(this.num("Drehung zur Nordrichtung", () => u.nord ?? 0, (v) => (u.nord = v), { max: 360, unit: "Grad", f: 1 }), this.num("Karte nach rechts", () => u.x, (v) => (u.x = v), { min: -5000, max: 9000 }), this.num("Karte nach unten", () => u.z, (v) => (u.z = v), { min: -5000, max: 9000 }), u.relief && this.select("Gelände", [["1", "echte Höhen"], ["1.5", "1,5-fach überhöht"], ["2", "2-fach überhöht"], ["0", "flach"]], () => String(u.relief.stark ?? 1), (v) => (u.relief.stark = parseFloat(v)))),
+        u && this.el("p", {}, "Passt die Karte nicht unter dein Haus, drehe oder verschiebe sie. Auf dem Plan siehst du die Gebäude als Umrisse."));
+    }
+    async fetchSite(map) {
+      if (this.busy) return;
+      const c = this.card._hass.config ?? {}, lat = this.doc.umgebung?.lat ?? c.latitude, lon = this.doc.umgebung?.lon ?? c.longitude, R = this.doc.umgebung?.radius ?? 250;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return this.tell("In Home Assistant ist kein Standort eingestellt (Einstellungen, System, Allgemein).", 8000);
+      this.busy = true;
+      this.tell(map ? "Karte und Gelände werden geladen. Das dauert bis zu einer Minute." : "Gelände wird geladen …");
+      try {
+        let text = "", u = this.doc.umgebung;
+        if (map) {
+          u = { lat, lon, radius: R, nord: 0, x: 0, z: 0, ...(await loadMap(lat, lon, R)) };
+          const fl = this.card._withHouse(this.card._fromNeonPlan(copy(this.doc)), true, this.doc).filter((f) => !f.outside).sort((a, b) => a.elevation - b.elevation), old = this.doc.umgebung;
+          if (old) Object.assign(u, { nord: old.nord, x: old.x, z: old.z }, old.own != null ? { own: u.buildings.findIndex((b) => inside([0, 0], b.p)) } : {});
+          else if (!alignMap(u, fl)) text = " Dein Haus habe ich auf der Karte nicht gefunden, richte sie von Hand aus.";
+          if (u.own === -1) delete u.own;
+          if (old?.relief) u.relief = old.relief;
+        }
+        if (!map || !u.relief) { try { u.relief = { ...(await loadRelief(lat, lon, R)), ...(u.relief?.stark !== undefined ? { stark: u.relief.stark } : {}) }; } catch (err) { if (!map) throw err; text += ` ${err.message}`; } }
+        this.doc.umgebung = u; this.done(); this.showHouse();
+        this.tell(`Geladen.${text} Schau es dir von außen an.`, 7000);
+      } catch (err) { this.tell(err.message ?? "Das Laden hat nicht geklappt.", 9000); }
+      finally { this.busy = false; }
+    }
     showFloors() {
       const list = this.doc.floors.map((f, i) => this.el("div", { className: "top3" }, this.btn("Zeigen", () => { this.at = i; this.view = null; this.choose(null); this.resize(); this.showFloors(); }, i === this.at ? "go" : ""), this.el("div", { className: "grow" }, this.text("Name der Etage", () => f.name, (v) => (f.name = v))),
         this.doc.floors.length > 1 ? (() => { let sure = false; const b = this.btn("", () => { if (!sure) { sure = true; return this.tell(`Noch einmal tippen löscht „${f.name}“ mit allem darin.`, 4000); } this.doc.floors.splice(i, 1); this.at = 0; this.view = null; this.done(); this.showFloors(); }, "sq bad", "mdi:delete"); b.setAttribute("aria-label", `${f.name} löschen`); return b; })() : null));
       this.fill(this.head("Etagen"), ...list, this.btn("Etage hinzufügen", () => { this.doc.floors.push(this.emptyFloor("Neue Etage")); this.at = this.doc.floors.length - 1; this.view = null; this.done(); this.showFloors(); }, "", "mdi:plus"));
     }
     showMore() {
-      this.fill(this.head("Mehr"), this.el("label", { className: "ck" }, this.el("input", { type: "checkbox", checked: !!this.doc.strom, onchange: (e) => { this.doc.strom = e.target.checked; this.done(); } }), "Stromverbrauch live anzeigen"), this.btn("Plandatei laden", () => this.file(".json,application/json", async (f) => {
+      this.fill(this.head("Mehr"), this.el("h4", {}, "Stil der 3D-Ansicht"), this.el("div", { className: "wrap" }, ...Object.entries(STYLE_NAMES).map(([k, t]) => { const b = this.btn(t, () => { this.doc.stil = k; this.done(); this.showMore(); this.tell("Tippe auf „In 3D ansehen“, um den Stil zu prüfen. „Speichern“ übernimmt ihn.", 6000); }); b.setAttribute("aria-pressed", String(k === (this.doc.stil ?? "neon"))); return b; })), this.el("label", { className: "ck" }, this.el("input", { type: "checkbox", checked: !!this.doc.strom, onchange: (e) => { this.doc.strom = e.target.checked; this.done(); } }), "Stromverbrauch live anzeigen"), this.btn("Plandatei laden", () => this.file(".json,application/json", async (f) => {
         const d = JSON.parse(await f.text()), b = d.building ?? d.haus ?? d;
         if (!Array.isArray(b.floors)) throw new Error("Das ist keine Plandatei von Raumblick oder NeonPlan.");
         this.doc = tidyPlan(b); this.at = 0; this.view = null; this.done(); this.choose(null); this.resize(); this.tell("Plan geladen. Mit „Rückgängig“ kommst du zurück.", 5000);
@@ -1265,6 +1602,7 @@
       g.stroke();
       const f = this.floor, it = this.item();
       for (const r of [...f.outdoor.map((o) => ({ ...o, out: true })), ...f.rooms]) { path(r.points); g.closePath(); g.fillStyle = r.out ? "#13211c" : r === it ? "#2b4560" : "#1b2b3a"; g.fill(); }
+      if (this.outside && this.doc.umgebung) { const u = this.doc.umgebung, to = mapper(u); u.buildings.forEach((b, i) => { path(b.p.map(to)); g.closePath(); g.lineWidth = i === u.own ? 2.5 : 1; g.setLineDash(i === u.own ? [7, 5] : []); g.strokeStyle = i === u.own ? "#ffc871" : "#4d6376"; g.stroke(); }); g.setLineDash([]); }
       const wall = clamp(view.s * 0.12, 2, 12);
       for (const r of f.rooms) for (const e of this.edges(r)) { path([e.a, e.b]); g.setLineDash(r.wall_heights?.[e.i] === 0 ? [6, 6] : []); g.lineWidth = r.wall_heights?.[e.i] === 0 ? 1.5 : wall; g.lineCap = "round"; g.strokeStyle = r === it ? "#8fd3ff" : "#7d93a6"; g.stroke(); }
       g.setLineDash([]);
@@ -1459,7 +1797,7 @@
         schema: [
           { name: "hoehe", selector: { number: { min: 260, max: 1400, step: 10, mode: "box", unit_of_measurement: "px" } } },
           { name: "voll", selector: { boolean: {} } },
-          { name: "stil", selector: { select: { mode: "dropdown", options: [{ value: "neon", label: "Neon" }, { value: "wohnlich", label: "Wohnlich" }] } } },
+          { name: "stil", selector: { select: { mode: "dropdown", options: Object.entries(STYLE_NAMES).map(([value, label]) => ({ value, label })) } } },
           { name: "strom", selector: { boolean: {} } },
           { name: "ecke", selector: { select: { mode: "dropdown", options: [
             { value: "rechts-oben", label: "Rechts oben" }, { value: "rechts-unten", label: "Rechts unten" },
@@ -1499,10 +1837,15 @@
       this._ro ??= new ResizeObserver(() => this._resize());
       this._ro.observe(this);
       if (this._hass && !this._unsub) this._subscribe();
+      // Die App legt Kopfzeile und Ränder manchmal erst kurz nach dem Öffnen fest
+      this._onWin ??= () => this._resize();
+      window.addEventListener("resize", this._onWin);
+      for (const ms of [100, 600, 1500]) setTimeout(this._onWin, ms);
     }
 
     disconnectedCallback() {
       this._ro?.disconnect();
+      window.removeEventListener("resize", this._onWin);
       cancelAnimationFrame(this._raf);
       this._raf = 0;
       clearTimeout(this._idle);
@@ -1533,8 +1876,33 @@
       this._side = side === "links" ? "l" : "r";
       this._panel.className = `panel ${this._side} ${edge === "unten" ? "u" : "o"}`;
       this._card.classList.toggle("voll", !!this._config.voll);
+      this._full = null;
       this._card.style.setProperty("--rb-h", this._config.voll ? "calc(100dvh - var(--header-height,56px) - 16px)" : `${this._config.hoehe ?? 480}px`);
     }
+
+    /** Stellt die Außenansicht mit Dach und Umgebung vor die Etagen. */
+    _withHouse(floors, real, raw = this._raw) {
+      if (!real || !floors.length) return floors;
+      let y = 0;
+      for (const f of floors) { f.elevation ??= y; y = f.elevation + f.height; }
+      const data = { floors: [...floors].sort((a, b) => a.elevation - b.elevation), dach: { type: "gable", pitch: 30, overhang: 0.5, pv: [] }, ...houseOf(raw) }, base = footprint(data.floors);
+      if (!base) return floors;
+      const roof = data.dach && data.dach.type !== "none" ? roofFaces(base, data.dach) : null, z = (base.z0 + base.z1) / 2;
+      const marks = [];
+      if (data.dach?.sensor) marks.push({ id: data.dach.sensor, power: data.dach.sensor, sun: true, name: "Photovoltaik", x: (base.x0 + base.x1) / 2, y: (roof?.ridge ?? base.y) + 1.4, z });
+      const house = { id: "#haus", name: "Haus", outside: true, data, base, rooms: [], spots: [], boxes: [], free: [], marks, top: roof?.ridge ?? base.y };
+      return [house, ...floors];
+    }
+
+    /** Punkte, die im Bild sein sollen: die Räume der Etage oder das Haus mit etwas Garten. */
+    _extent() { const b = this._floor.base; return b ? [[b.x0 - 5, b.z0 - 5], [b.x1 + 5, b.z0 - 5], [b.x1 + 5, b.z1 + 5], [b.x0 - 5, b.z1 + 5]] : this._floor.rooms.flatMap((r) => r.pts); }
+    /** Richtung zur Sonne im Plan und ihre Stärke; nachts leuchtet der Mond schwach von Südosten. */
+    _sun() {
+      const a = this._hass?.states["sun.sun"]?.attributes ?? {}, day = !!STYLES[this._style()].day, up = typeof a.elevation === "number" && a.elevation > 0;
+      const az = ((up && day ? a.azimuth : 140) * Math.PI) / 180, el = ((up && day ? clamp(a.elevation, 22, 65) : 45) * Math.PI) / 180, u = this._floor.data?.umgebung, to = mapper({ nord: u?.nord, x: 0, z: 0 }), [x, z] = to([Math.sin(az), Math.cos(az)]);
+      return [x * Math.cos(el), Math.sin(el), z * Math.cos(el), day ? 0.8 : this._style() === "neon" ? 0.45 : 0.5];
+    }
+    _home() { return this._floor?.outside ? { yaw: -0.55, pitch: 0.5 } : HOME; }
 
     async _load() {
       const job = (this._job = {});
@@ -1552,11 +1920,13 @@
         if (!floors?.length) { floors = this._fromAreas(); source = "raster"; this._raw = null; }
       }
       if (job !== this._job || this._editor?.showing) return;
-      this._floors = floors.length ? floors : this._fromAreas();
+      this._loads = (this._loads ?? 0) + 1;
+      this._floors = this._withHouse(floors.length ? floors : this._fromAreas(), source === "haus" || (source === "plan" && this._config.ansicht !== "neonplan"));
       this._source = source;
       const want = String(this._config.etage ?? "").toLowerCase();
       const keep = this._floors.find((f) => f.id === this._floor?.id);
       this._floor = keep ?? this._floors.find((f) => f.name.toLowerCase() === want || f.id === want) ?? this._floors.find((f) => f.rooms.some((r) => r.walls)) ?? this._floors[0];
+      if (this._floor?.outside && !keep) this._cam = { ...this._cam, ...this._home() };
       this._room = this._floor?.rooms.find((r) => r.id === this._room?.id) ?? null;
       this._link();
       this._tabs();
@@ -1570,15 +1940,22 @@
     _edit() {
       const plan = this._raw ?? { floors: this._floors.map((f) => ({ id: f.id, name: f.name, rooms: f.rooms.map((r) => ({ id: r.id, name: r.label, area_id: r.area, points: r.pts })) })) };
       this._leave();
-      this._editor = new Editor(this, plan);
-      this._editor.open();
+      const ed = (this._editor = new Editor(this, plan));
+      ed.open();
+      if (this._source === "haus" && !this._raw.umgebung && !this._raw.dach) this._hass.callWS({ type: "neonplan3d/building/get" }).then(({ building }) => {
+        const h = houseOf(building);
+        if (this._editor !== ed || ed.doc.umgebung || (!h.umgebung && !h.dach)) return;
+        ed.doc.dach = h.dach ?? ed.doc.dach; if (h.umgebung) ed.doc.umgebung = h.umgebung;
+        ed.done(); ed.tell("Dach und Nachbarschaft habe ich aus NeonPlan übernommen. Mit „Speichern“ bleiben sie.", 8000);
+      }).catch(() => {});
     }
 
     /** Zeigt den Entwurf in 3D, ohne zu speichern. */
     _preview(doc, id) {
       const ed = this._editor;
       ed.showing = true;
-      this._floors = this._fromNeonPlan(copy(doc));
+      this._loads = (this._loads ?? 0) + 1;
+      this._floors = this._withHouse(this._fromNeonPlan(copy(doc)), true, doc);
       if (!this._floors.length) { ed.showing = false; ed.dlg.showModal(); return ed.tell("Zeichne zuerst einen Raum.", 3000); }
       this._floor = this._floors.find((f) => f.id === id) ?? this._floors[0];
       this._room = null;
@@ -1604,10 +1981,12 @@
       const plain = (c) => JSON.stringify({ ...c, haus: null }), mine = found.find((c) => plain(c) === plain(this._config)) ?? (found.length === 1 ? found[0] : null);
       if (!mine) throw new Error("Die Karte wurde im Dashboard nicht gefunden. Lade die Seite neu oder sichere den Plan unter „Mehr“ als Datei.");
       mine.haus = haus;
-      if (haus.strom !== undefined) delete mine.strom; // der Schalter im Editor gilt
+      if (haus.strom !== undefined) delete mine.strom; // was im Editor eingestellt ist, gilt
+      if (haus.stil) delete mine.stil;
       try { await this._hass.callWS({ type: "lovelace/config/save", url_path, config }); } catch (err) { throw new Error(`Home Assistant hat das Speichern abgelehnt: ${err.message ?? err.code ?? "unbekannter Grund"}`); }
       this._config = { ...this._config, haus };
       if (haus.strom !== undefined) delete this._config.strom;
+      if (haus.stil) delete this._config.stil;
       this._editor = null;
       this._unsub?.then((stop) => stop?.()).catch(() => {});
       this._unsub = null;
@@ -1699,6 +2078,7 @@
         return {
           id: f.id,
           name: f.name || "Etage",
+          elevation: f.elevation, height: f.height ?? 2.6,
           rooms: [...rooms, ...outside],
           free: (f.walls ?? []).filter((w) => w.a && w.b).map((w) => ({ a: w.a, b: w.b, h: Math.min(w.height ?? 2.5, 2.5), t: w.thickness ?? 0.1 })),
           spots: [
@@ -1778,13 +2158,13 @@
         if (e.device_id && domainOf(e.entity_id) === "switch" && states[e.entity_id]?.attributes.device_class === "outlet") plugs.add(e.device_id);
         if (area && e.platform === "hue" && domainOf(e.entity_id) === "light") mains.add(area);
       }
-      this._watch = this._floors.flatMap((f) => (f.marks ?? []).map((m) => m.id));
+      this._watch = this._floors.flatMap((f) => (f.marks ?? []).map((m) => m.id)).filter(Boolean).concat("sun.sun");
       this._linked = (this._linked ?? 0) + 1;
       const meters = (this._meters = findMeters(this._hass)), powerOf = (id) => (id && states[id]?.attributes.device_class === "power" ? id : meters.get(entities[id]?.device_id)?.power ?? null), meterName = new Map([...meters.values()].map((m) => [m.power, m.name]));
       this._strom = this._editor?.showing ? !!this._editor.doc.strom : (this._config.strom ?? this._raw?.strom ?? false);
       // Ein platziertes Messgerät zählt in dem Raum, in dem es steht
       const metered = new Map();
-      for (const f of this._floors) for (const m of f.marks ?? []) { m.power = m.strom ?? powerOf(m.id); if (m.power && m.room) metered.set(m.power, m.room); }
+      for (const f of this._floors) for (const m of f.marks ?? []) { if (m.sun) continue; m.power = m.strom ?? powerOf(m.id); if (m.power && m.room) metered.set(m.power, m.room); }
       const given = Object.entries(this._config.bereiche ?? {}).map(([k, v]) => [k.toLowerCase(), v]);
       const areaOf = (room) => {
         const name = (room.name ?? "").toLowerCase();
@@ -1917,7 +2297,7 @@
       this._card.classList.remove("open");
       this._cam.yaw = ((this._cam.yaw + Math.PI) % (2 * Math.PI)) - Math.PI;
       this._refresh();
-      this._fly({ yaw: HOME.yaw, pitch: HOME.pitch });
+      this._fly(this._home());
     }
 
     _tabs() {
@@ -1932,7 +2312,8 @@
         const b = document.createElement("button"), n = document.createElement("i");
         b.className = "floor";
         b.append(f.name, n);
-        b.onclick = () => { this._floor = f; this._room = null; this._card.classList.remove("open"); this._roomNav(); this._refresh(); this._fly(HOME, true); };
+        b.onclick = () => { this._floor = f; this._room = null; this._card.classList.remove("open"); this._roomNav(); this._refresh(); this._fly(this._home(), true); };
+        if (f.outside) { b.classList.add("whole"); b.setAttribute("aria-label", "Haus von außen"); b.replaceChildren(this._icon("mdi:home"), n); }
         top.append(b);
         return { f, b, n };
       });
@@ -1946,7 +2327,7 @@
       }
       this.shadowRoot.querySelector(".hint").textContent = this._source === "raster"
         ? "Vorläufiges Raster aus deinen Bereichen. Mit dem Stift zeichnest du deinen Grundriss."
-        : "Raum antippen, seitlich wischen zum Drehen";
+        : "Raum antippen, wischen zum Drehen, mit zwei Fingern schieben und zoomen";
       this._roomNav();
     }
 
@@ -2100,7 +2481,12 @@
         n.title = `${on} Lampen an`;
       }
       this._markStates();
-      if (this._source !== "raster" && this._strom) { const w = this._watts(this._floors.flatMap((f) => f.rooms)); this.shadowRoot.querySelector(".hint").textContent = w === null ? "Kein Gerät meldet gerade seinen Verbrauch." : `Gemessene Geräte im Haus: ${wattText(w)}`; }
+      const hint = this.shadowRoot.querySelector(".hint"), u = this._floor.data?.umgebung;
+      if (this._floor.outside) {
+        const link = document.createElement("a"); Object.assign(link, { href: "https://www.openstreetmap.org/copyright", target: "_blank", rel: "noopener", textContent: "© OpenStreetMap" });
+        hint.replaceChildren(...(u ? ["Karte: ", link, u.relief ? ", Höhen: Mapzen Terrain Tiles" : ""] : ["Haus antippen öffnet die Etage"]));
+      } else if (!this._strom && this._source !== "raster") hint.textContent = "Raum antippen, wischen zum Drehen, mit zwei Fingern schieben und zoomen";
+      else if (this._source !== "raster" && this._strom) { const w = this._watts(this._floors.flatMap((f) => f.rooms)); this.shadowRoot.querySelector(".hint").textContent = w === null ? "Kein Gerät meldet gerade seinen Verbrauch." : `Gemessene Geräte im Haus: ${wattText(w)}`; }
       if (this._room) {
         this.shadowRoot.querySelector(".head span").textContent = this._temp(this._room) ?? "";
         this._rows.forEach((f) => f());
@@ -2117,6 +2503,7 @@
         box.replaceChildren(...this._marks.map((x) => x.b));
       }
       for (const { m, b, i, t } of this._marks) {
+        if (m.sun) { b.className = "mark sun"; i.setAttribute("icon", "mdi:solar-power"); t.hidden = false; t.textContent = wattText(wattOf(this._hass, m.id)); b.setAttribute("aria-label", `Photovoltaik: ${t.textContent}`); continue; }
         const s = this._hass.states[m.id], d = domainOf(m.id), gone = !s || ["unavailable", "unknown"].includes(s.state), on = !gone && ["on", "open", "unlocked", "playing", "opening", "heat", "cleaning", "triggered"].includes(s.state);
         const word = gone ? "nicht erreichbar" : this._hass.formatEntityState?.(s) ?? s.state, n = parseFloat(s?.state);
         i.setAttribute("icon", markIcon(s));
@@ -2134,13 +2521,14 @@
       for (const { m, b } of this._marks ?? []) {
         const [x, y] = this._pt(m.x, m.y ?? markHeight(this._hass, m.id), m.z), away = this._room && m.room !== this._room;
         b.hidden = away || (m.thing && !this._strom) || x < -40 || y < -40 || x > this._w + 40 || y > this._h + 40;
-        b.tabIndex = this._room ? 0 : -1;
-        if (!b.hidden) b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+        b.tabIndex = this._room || m.sun ? 0 : -1;
+        const x0 = (this._marks.find((q) => q.b === b).at = b.hidden ? null : { x, y });
+        if (x0) b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
       }
     }
 
     /** Summe der Verbraucher in Watt; null, wenn in den Räumen nichts misst. */
-    _watts(rooms) { const v = rooms.flatMap((r) => [...(r.power?.keys() ?? [])]).filter((id, i, all) => all.indexOf(id) === i).map((id) => wattOf(this._hass, id)).filter((w) => w !== null); return v.length ? v.reduce((a, b) => a + b, 0) : null; }
+    _watts(rooms, skip = null) { const v = rooms.flatMap((r) => [...(r.power?.keys() ?? [])]).filter((id, i, all) => all.indexOf(id) === i && !skip?.has(id)).map((id) => wattOf(this._hass, id)).filter((w) => w !== null); return v.length ? v.reduce((a, b) => a + b, 0) : null; }
 
     _temp(room) {
       const v = parseFloat(this._hass.states[room.temp]?.state);
@@ -2149,8 +2537,23 @@
 
     /* ---------- Kamera ---------- */
 
+    /** Füllt die Karte bis zum unteren Rand: Gemessen wird, wo sie wirklich beginnt (Kopfzeile, Kamera-Aussparung). */
+    _fillScreen() {
+      if (!this._config?.voll || !this._card || !this.isConnected) return;
+      const page = document.scrollingElement ?? document.documentElement, top = Math.max(0, Math.round(this._card.getBoundingClientRect().top + page.scrollTop));
+      if (top > window.innerHeight * 0.6) return;
+      const set = () => { const h = `max(260px, calc(100dvh - ${top + (this._pad ?? 0)}px))`; if (this._full !== h) { this._full = h; this._card.style.setProperty("--rb-h", h); } };
+      if (this._padFor !== window.innerHeight) { this._padFor = window.innerHeight; this._pad = 0; }
+      set();
+      // Unter der Karte lässt Home Assistant am iPhone einen Rand; ohne Abzug ließe sich die Seite ein Stück scrollen
+      const over = page.scrollHeight - window.innerHeight;
+      if (over > 0 && over < 160 && (this._pad ?? 0) + over < 200) { this._pad = (this._pad ?? 0) + over; set(); }
+      this._card.style.setProperty("--rb-safe", (this._pad ?? 0) >= 16 ? "0px" : "max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))");
+    }
+
     _resize() {
       if (!this._cv) return;
+      this._fillScreen();
       const w = this._card.clientWidth, h = this._card.clientHeight, r = Math.min(window.devicePixelRatio || 1, 2);
       if (!w || !h) return;
       for (const c of [this._cv, this._gl]) if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
@@ -2173,12 +2576,12 @@
     _view(over = {}) {
       const open = !!this._room, slim = this._w < 620;
       const cam = { yaw: this._cam.yaw, pitch: this._cam.pitch, ...over, ox: 0, oy: 0 };
-      const pts = open ? this._room.pts : this._floor.rooms.flatMap((r) => r.pts), tops = this._floor.rooms.some((r) => r.walls) ? WALL_H : 0.5;
+      const pts = open ? this._room.pts : this._extent(), tops = this._floor.outside ? this._floor.top : this._floor.rooms.some((r) => r.walls) ? WALL_H : 0.5;
       const box = { l: 14, t: 62, r: 14, b: open ? 24 : 34 };
       if (open && slim) box.b = Math.min(this._h * 0.52, this._panel.offsetHeight || this._h * 0.45) + 14;
       else if (open) box[this._side] += 312;
       const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
-      cam.x = (Math.min(...xs) + Math.max(...xs)) / 2; cam.z = (Math.min(...zs) + Math.max(...zs)) / 2; cam.y = open ? 0.9 : 1;
+      cam.x = (Math.min(...xs) + Math.max(...xs)) / 2; cam.z = (Math.min(...zs) + Math.max(...zs)) / 2; cam.y = open ? 0.9 : this._floor.outside ? 3 : 1;
       const aw = Math.max(60, this._w - box.l - box.r), ah = Math.max(60, this._h - box.t - box.b);
       const frame = (dist) => { cam.dist = dist; const ax = this._axes(cam), q = pts.flatMap(([x, z]) => [this._project(ax, cam, x, 0, z), this._project(ax, cam, x, tops, z)]), X = q.map((p) => p[0]), Y = q.map((p) => p[1]); return { x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) }; };
       const reach = Math.max(...xs) - Math.min(...xs) + Math.max(...zs) - Math.min(...zs);
@@ -2228,10 +2631,10 @@
 
     _pt(x, y, z) { return this._project(this._axes(), this._cam, x, y, z); }
 
-    _ground(px, py) {
+    _ground(px, py, y = 0) {
       const ax = this._axes(), a = (px - this._cam.ox) / ax.F, b = -(py - this._cam.oy) / ax.F, d = [0, 1, 2].map((i) => ax.f[i] + ax.r[i] * a + ax.u[i] * b);
       if (d[1] >= -1e-4) return [1e6, 1e6];
-      const t = -ax.at[1] / d[1];
+      const t = (y - ax.at[1]) / d[1];
       return [ax.at[0] + d[0] * t, ax.at[2] + d[2] * t];
     }
 
@@ -2239,17 +2642,29 @@
 
     /* ---------- Zeichnen ---------- */
 
-    _style() { return STYLES[this._config.stil] ? this._config.stil : "neon"; }
+    _style() { const s = this._editor?.showing ? this._editor.doc.stil : this._config.stil ?? this._raw?.stil; return s === "auto" ? (this._isDay() ? "hell" : "wohnlich") : STYLES[s] ? s : "neon"; }
+    /** Tag ist von kurz vor Sonnenaufgang bis kurz nach Sonnenuntergang (bürgerliche Dämmerung). */
+    _isDay() { const s = this._hass?.states["sun.sun"], e = s?.attributes.elevation, h = new Date().getHours(); return typeof e === "number" ? e > -4 : s ? s.state === "above_horizon" : h >= 7 && h < 19; }
+
+    /** Hebt die Kamera an, wenn ein Hang zwischen ihr und dem Haus liegt. */
+    _overHill() {
+      const u = this._floor.data?.umgebung, c = this._cam;
+      if (!u?.relief) return;
+      const y = (this._land?.of === u.relief && this._land.k === u.relief.stark ? this._land : (this._land = { of: u.relief, k: u.relief.stark, at: groundAt(u) })).at, a = ((u.nord ?? 0) * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
+      const free = () => { const p = this._axes().at; for (let k = 0.35; k <= 1.001; k += 0.13) { const X = c.x + (p[0] - c.x) * k - u.x, Z = c.z + (p[2] - c.z) * k - u.z, e = X * cs + Z * sn, n = X * sn - Z * cs; if (Math.hypot(e, n) < u.radius && y(e, n) + 5 * k > c.y + (p[1] - c.y) * k) return false; } return true; };
+      while (c.pitch < 1.45 && !free()) c.pitch = Math.min(1.45, c.pitch + 0.03);
+    }
 
     _draw() {
+      if (this._floor.outside) this._overHill();
       try { if (!this._scene) { this._scene = new Scene(this._gl); this._scene.onphoto = () => this._frame(); } }
       catch (err) {
         if (!this._noGl) { this._noGl = true; console.warn("Raumblick:", err); const h = this.shadowRoot.querySelector(".hint"); h.textContent = "Dieses Gerät kann die 3D-Ansicht nicht zeigen."; }
         return false;
       }
-      const key = this._floor.id + this._style() + this._linked;
-      if (this._built !== key) { this._built = key; this._scene.build(this._floor, this._style()); }
-      const c = this._cam, ax = this._axes(), { _w: w, _h: h } = this, near = 0.1, far = c.dist * 3 + 60;
+      const key = this._floor.id + this._style() + (this._floor.outside ? this._loads : this._linked);
+      if (this._built !== key) { this._built = key; this._floor.outside ? this._scene.buildHouse(this._floor.data, this._style()) : this._scene.build(this._floor, this._style()); this._card.classList.toggle("day", !!STYLES[this._style()].day); }
+      const c = this._cam, ax = this._axes(), { _w: w, _h: h } = this, near = this._floor.outside ? Math.max(0.3, c.dist * 0.03) : 0.1, far = c.dist * 3 + (this._floor.outside ? 900 : 60);
       const row = (v) => [v[0], v[1], v[2], -(v[0] * ax.at[0] + v[1] * ax.at[1] + v[2] * ax.at[2])], R = row(ax.r), U = row(ax.u), Z = row(ax.f);
       const X = R.map((v, i) => (2 * ax.F * v) / w + ((2 * c.ox) / w - 1) * Z[i]), Y = U.map((v, i) => (2 * ax.F * v) / h + (1 - (2 * c.oy) / h) * Z[i]);
       const D = Z.map((v, i) => ((far + near) / (far - near)) * v - (i === 3 ? (2 * far * near) / (far - near) : 0));
@@ -2266,28 +2681,34 @@
         halos.push({ x, y, v: v * (0.25 + 0.75 * (r.vis ?? 1)), c: col });
       }
       lights.sort((a, b) => b.own - a.own);
-      const more = this._scene.draw({ matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1) });
+      const more = this._scene.draw({ matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1), lit: (r) => !!r?.lights && this._lampsOn(r).length > 0, sun: this._floor.outside ? this._sun() : null });
       const g = this._ctx, rad = clamp((ax.F / c.dist) * 0.55, 14, 90);
       g.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
       g.clearRect(0, 0, w, h);
       for (const { x, y, v, c: col } of halos) { const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, rgba(col, 0.5 * v)); q.addColorStop(0.35, rgba(col, 0.16 * v)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
-      this._labels();
       this._markPlaces();
+      this._labels();
       return more;
     }
 
     _labels() {
       const g = this._ctx, light = this._style() !== "neon";
       g.textAlign = "center"; g.textBaseline = "middle";
-      const used = [];
+      // Was ein eigenes Symbol im Plan hat, steht nicht noch einmal unter dem Raumnamen
+      const placed = new Set((this._marks ?? []).map((q) => q.m.power).filter(Boolean));
+      // Raumnamen weichen den Gerätesymbolen aus
+      const used = (this._marks ?? []).filter((q) => q.at).map(({ at, b }) => { const w = (b.offsetWidth || 26) + 4; return { x: at.x - w / 2, y: at.y - 15, w, h: 30 }; });
       for (const r of this._room ? [] : [...this._floor.rooms].sort((a, b) => this._depth(...b.mid) - this._depth(...a.mid))) {
         const [x, y] = this._pt(r.mid[0], 0.05, r.mid[1]), size = this._w < 620 ? 12.5 : 14.5;
         g.font = `600 ${size}px Roboto,system-ui,sans-serif`;
-        const use = this._strom ? this._watts([r]) : null, temp = [this._temp(r), use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), words = r.label.split(/ |(?<=\/)/);
+        const use = this._strom ? this._watts([r], placed) : null, temp = [this._temp(r), use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), words = r.label.split(/ |(?<=\/)/);
         const lines = g.measureText(r.label).width > 92 && words.length > 1 ? [words.slice(0, -1).join(" "), words.at(-1)] : [r.label];
         const w = Math.max(...lines.map((t) => g.measureText(t).width), temp ? g.measureText(temp).width * 0.93 : 0) + 16, h = lines.length * (size + 3) + (temp ? size + 2 : 0) + 8;
         const box = { x: clamp(x - w / 2, 4, this._w - w - 4), y: y - h / 2, w, h };
-        for (let i = 0; i < 40 && used.some((u) => box.x < u.x + u.w + 2 && u.x < box.x + box.w + 2 && box.y < u.y + u.h + 2 && u.y < box.y + box.h + 2); i++) box.y -= 4;
+        // nächste freie Stelle rund um die Raummitte
+        const bx = box.x, by = box.y, free = () => !used.some((u) => box.x < u.x + u.w + 2 && u.x < box.x + box.w + 2 && box.y < u.y + u.h + 2 && u.y < box.y + box.h + 2);
+        search: for (let d = 0; d <= 90; d += 5) for (const [kx, ky] of d ? [[0, 1], [0, -1], [1, 0], [-1, 0], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8]] : [[0, 0]]) { box.x = clamp(bx + kx * d, 4, this._w - w - 4); box.y = by + ky * d; if (free()) break search; }
+        if (!free()) { box.x = bx; box.y = by; }
         used.push(box);
         g.globalAlpha = r.vis ?? 1;
         g.fillStyle = light ? "rgba(28,25,23,.78)" : "rgba(9,15,32,.78)";
@@ -2306,22 +2727,31 @@
     _bindCanvas() {
       const cv = this._cv, at = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
       const spread = () => { const [a, b] = [...this._pointers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+      const middle = () => { const [a, b] = [...this._pointers.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+      // Hält den Punkt `g` auf dem Boden unter dem Finger fest; so schieben und zoomen zwei Finger zugleich
+      const hold = (g, p) => {
+        const q = this._ground(...p), far = this._floor.outside ? (this._floor.data.umgebung?.radius ?? 20) : 0, pts = far ? this._extent().map(([x, z]) => [x, z]).concat([[this._floor.base.x0 - far, this._floor.base.z0 - far], [this._floor.base.x1 + far, this._floor.base.z1 + far]]) : this._extent();
+        if (Math.abs(q[0]) > 1e5 || Math.abs(g[0]) > 1e5) return;
+        ["x", "z"].forEach((k, i) => { const v = pts.map((t) => t[i]); this._cam[k] = clamp(this._cam[k] + g[i] - q[i], Math.min(...v) - 2, Math.max(...v) + 2); });
+      };
+      cv.addEventListener("contextmenu", (e) => e.preventDefault());
       cv.addEventListener("pointerdown", (e) => {
         this._pointers.set(e.pointerId, at(e));
         try { cv.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
-        if (this._pointers.size === 1) this._down = { p: at(e), moved: false, yaw: this._cam.yaw, pitch: this._cam.pitch };
-        else if (this._pointers.size === 2) { this._down = { moved: true }; this._pinch = { d: spread(), s: this._cam.dist }; }
+        if (this._pointers.size === 1) this._down = { p: at(e), pan: e.pointerType === "mouse" && (e.button === 2 || e.shiftKey) ? this._ground(...at(e)) : null, moved: false, yaw: this._cam.yaw, pitch: this._cam.pitch };
+        else if (this._pointers.size === 2) { this._down = { moved: true }; this._trip = null; this._pinch = { d: spread(), s: this._cam.dist, g: this._ground(...middle()) }; }
       });
       cv.addEventListener("pointermove", (e) => {
         if (!this._pointers.has(e.pointerId)) return;
         const p = at(e), d = this._down;
         this._pointers.set(e.pointerId, p);
-        if (this._pinch && this._pointers.size === 2) { this._trip = null; this._cam.dist = clamp((this._pinch.s * this._pinch.d) / spread(), 4, 90); return this._frame(); }
+        if (this._pinch && this._pointers.size === 2) { this._trip = null; this._cam.dist = clamp((this._pinch.s * this._pinch.d) / spread(), 4, this._floor.outside ? 700 : 90); hold(this._pinch.g, middle()); return this._frame(); }
         if (!d?.p) return;
         const dx = p[0] - d.p[0], dy = p[1] - d.p[1];
         if (!d.moved && Math.hypot(dx, dy) < 8) return;
         d.moved = true;
         this._trip = null;
+        if (d.pan) { hold(d.pan, p); return this._frame(); }
         this._cam.yaw = d.yaw - dx * 0.007;
         this._cam.pitch = clamp(d.pitch + (e.pointerType === "mouse" || this._config.voll ? dy * 0.005 : 0), 0.3, 1.5);
         this._frame();
@@ -2337,7 +2767,7 @@
         if (!this._config.voll && !e.ctrlKey) return;
         e.preventDefault();
         this._trip = null;
-        this._cam.dist = clamp(this._cam.dist * Math.exp(e.deltaY * 0.001), 4, 90);
+        this._cam.dist = clamp(this._cam.dist * Math.exp(e.deltaY * 0.001), 4, this._floor.outside ? 700 : 90);
         this._frame();
       }, { passive: false });
       cv.addEventListener("pointerup", up);
@@ -2346,6 +2776,15 @@
 
     _tap(p) {
       if (!this._floor) return;
+      if (this._floor.outside) {
+        // Tipp aufs Haus öffnet die getroffene Etage; das Dach gehört zur obersten
+        const { floors } = this._floor.data, { base, top } = this._floor;
+        for (let y = top; y >= 0; y -= 0.1) {
+          const q = this._ground(...p, y), f = [...floors].reverse().find((x) => x.elevation <= y + 0.01), roof = q[0] > base.x0 && q[0] < base.x1 && q[1] > base.z0 && q[1] < base.z1;
+          if (f && (y > base.y ? roof : y < f.elevation + f.height && f.rooms.some((r) => r.walls && inside(q, r.pts)))) return this._floorTabs.find((t) => t.f === f)?.b.click();
+        }
+        return;
+      }
       if (this._room) {
         const near = this._room.lamps.map((l) => ({ l, d: l.hit ? Math.hypot(l.hit[0] - p[0], l.hit[1] - p[1]) : 99 })).sort((a, b) => a.d - b.d)[0];
         if (near && near.d < 24) return this._toggle(near.l.id);

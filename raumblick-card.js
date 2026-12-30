@@ -16,6 +16,7 @@
  *   zusatz:                    # Geräte, die zusätzlich in einem Raum erscheinen (z. B. Steckdosen)
  *     buro: [switch.xyz]
  *   editor: true               # false: kein Stift zum Bearbeiten
+ *   strom: true                # zeigt live, wie viel Strom die messenden Geräte gerade brauchen
  *   stil: neon                 # neon | wohnlich
  *   ansicht: eigen             # eigen: die 3D-Ansicht dieser Karte | neonplan: die Karte von NeonPlan 3D einbetten
  *   neonplan: { theme: cozy }  # nur bei ansicht: neonplan, weitere Einstellungen wie bei deren Karte
@@ -26,7 +27,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "4.0.0";
+  const VERSION = "4.2.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -114,9 +115,16 @@
     .note{margin:0;padding:8px 6px;font-size:14px;color:#a9bac8;line-height:1.4}
     .hint{position:absolute;left:14px;bottom:10px;right:14px;font-size:13px;color:#a9bac8;margin:0;pointer-events:none}.open .hint{display:none}
     .top .pen{margin-left:auto;width:44px;min-height:44px;padding:0;justify-content:center}
+    .marks{position:absolute;inset:0;overflow:hidden;pointer-events:none}.has-neo .marks{display:none}
+    .mark{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;height:26px;padding:0 5px;border-radius:13px;background:#0c1626e0;color:#a9bac8;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;--mdc-icon-size:16px;transition:opacity .3s,background .2s}
+    .mark[hidden]{display:none}.mark.on{background:#ffc871;color:#281800}.mark.off{opacity:.45}.mark.move::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid #ffc871;animation:rb-ping 1.6s ease-out infinite}
+    .mark.w1{background:#c9e6fb;color:#0b2233}.mark.w2{background:#ffc871;color:#281800}.mark.w3{background:#ff7f5c;color:#2b0a00}
+    .use{display:grid;gap:8px;border-radius:12px;background:#1a2631;padding:12px}.use h3{margin:0;font-size:15px;font-weight:500;display:flex;justify-content:space-between}.use button{display:grid;grid-template-columns:1fr auto;gap:4px 10px;text-align:left;font-size:14px;min-height:34px;align-items:center}.use i{grid-column:1/-1;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--w,#8fd3ff) var(--p,0%),#33444f var(--p,0%))}.use b,.use h3 span{font-weight:500;font-variant-numeric:tabular-nums}
+    .open .mark{pointer-events:auto;height:38px;min-width:38px;justify-content:center;padding:0 10px;border-radius:19px;font-size:14px;--mdc-icon-size:21px}.open .mark::after{content:"";position:absolute;inset:-4px}
+    @keyframes rb-ping{to{transform:scale(1.7);opacity:0}}
     .draft{position:absolute;left:0;right:0;bottom:12px;display:flex;gap:8px;justify-content:center;z-index:2}.draft button{min-height:46px;padding:0 18px;border-radius:23px;background:#e8eff5;color:#0c141b;font-size:15px;font-weight:600}.draft .go{background:#ffc871}.open .draft{display:none}
     .rooms{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-    @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+    @media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
   `;
 
   /* ================= 3D-Szene: baut aus einer Etage Dreiecke und Linien und zeichnet sie mit WebGL ================= */
@@ -713,12 +721,12 @@
   /** Bringt einen Plan (eigener oder aus NeonPlan) auf das, was Raumblick braucht. */
   function tidyPlan(b) {
     const used = new Set((b?.floors ?? []).flatMap((f) => (f.furniture ?? []).map((m) => m.modell))), modelle = Object.fromEntries(Object.entries(b?.modelle ?? {}).filter(([k]) => used.has(k)));
-    return { ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
+    return { ...(b?.strom !== undefined ? { strom: !!b.strom } : {}), ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
       ...pick(f, ["id", "name", "height"]), id: f.id ?? uid(),
       rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand"]) })),
       openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style"]) })),
-      furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = Object.values(m).find((v) => typeof v === "string" && /^light\./.test(v)); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "mount_y", "name", "farbe", "foto", "modell"]), ...(light ? { entity: light } : {}) }; }),
-      placements: (f.placements ?? []).map((p) => ({ id: uid(), ...pick(p, ["id", "entity_id", "x", "z", "y", "mount"]) })),
+      furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = Object.values(m).find((v) => typeof v === "string" && /^light\./.test(v)); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "mount_y", "name", "farbe", "foto", "modell", "strom"]), ...(light ? { entity: light } : {}) }; }),
+      placements: (f.placements ?? []).map((p) => ({ id: uid(), ...pick(p, ["id", "entity_id", "x", "z", "y", "mount", "name", "strom"]) })),
       walls: (f.walls ?? []).map((w) => ({ id: uid(), ...pick(w, ["id", "a", "b", "thickness", "height"]) })),
       outdoor: (f.outdoor ?? []).filter((o) => o.area_id).map((o) => pick(o, ["id", "name", "area_id", "points"])),
     })) };
@@ -783,16 +791,58 @@
     .ed .sheet h3{margin:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}.ed .sheet h4{margin:4px 0 -4px;font-size:14px;font-weight:500;color:#a9bac8}.ed .sheet p{margin:0;font-size:14.5px;line-height:1.45;color:#c3d2de}
     .ed .top3{display:flex;align-items:center;gap:8px}.ed .top3 h3{flex:1}.ed .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.ed .wrap{display:flex;flex-wrap:wrap;gap:8px}
     .ed label.f{display:grid;gap:4px;font-size:13px;color:#a9bac8}.ed label.f.wide{grid-column:1/-1}.ed .f input,.ed .f select{font:16px Roboto,system-ui,sans-serif;color:#e8eff5;background:#1f2d3a;border:1px solid #33444f;border-radius:10px;min-height:44px;padding:0 10px;width:100%;min-width:0}.ed .f input[type=color]{padding:4px}
-    .ed .pics{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.ed .pic{flex-direction:column;height:auto;padding:8px;white-space:normal;font-size:13px;line-height:1.25;gap:4px}.ed .pic img{width:88px;height:88px;object-fit:contain}.ed .pic small{color:#a9bac8}.ed a{color:#8fd3ff}
+    .ed .pics{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.ed .pic{flex-direction:column;height:auto;padding:8px;white-space:normal;font-size:13px;line-height:1.25;gap:4px}.ed .pic img{width:88px;height:88px;object-fit:contain}.ed .pic small{color:#a9bac8}.ed a{color:#8fd3ff}.ed .devs{display:grid;gap:6px}.ed .dev{justify-content:flex-start;text-align:left;white-space:normal;padding:6px 12px;min-height:50px}.ed .dev span{display:grid;line-height:1.25}.ed .dev small{color:#a9bac8;font-size:13px}
     .ed .ck{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px}.ed .ck input{width:22px;height:22px;accent-color:#ffc871;flex:none}
     @media(min-width:820px){.ed .mid{display:flex;flex:1;min-height:0}.ed .sheet{width:350px;max-height:none;border-radius:0;align-content:start;order:2}}
     @media(max-width:819.9px){.ed .mid{display:flex;flex-direction:column;flex:1;min-height:0}}
   `;
 
+  /** Geräte, die als Symbol im Plan stehen können (Lampen haben ihr eigenes Werkzeug). */
+  const MARK_CLASS = { binary_sensor: ["motion", "occupancy", "presence", "door", "window", "opening", "garage_door", "smoke", "moisture", "gas", "carbon_monoxide", "vibration", "sound", "plug"], sensor: ["temperature", "humidity", "carbon_dioxide", "illuminance", "power", "pm25", "volatile_organic_compounds"], switch: null, cover: null, climate: null, media_player: null, lock: null, camera: null, fan: null, vacuum: null, humidifier: null, alarm_control_panel: null, input_boolean: null };
+  const canMark = (s) => { const d = domainOf(s.entity_id), c = MARK_CLASS[d]; if (d === "switch" && /Internetzugang|Kindersicherung|WLAN/i.test(s.attributes.friendly_name ?? "")) return false; return c !== undefined && (c === null || c.includes(s.attributes.device_class)); };
+  const markHeight = (hass, id) => { const c = hass.states[id]?.attributes.device_class, d = domainOf(id); return ["motion", "occupancy", "presence", "smoke", "carbon_monoxide"].includes(c) || d === "camera" ? 2.1 : c === "moisture" || c === "power" || d === "switch" || d === "vacuum" ? 0.3 : 1.3; };
+  function markIcon(s) {
+    const c = s?.attributes.device_class, d = domainOf(s?.entity_id ?? ""), on = s?.state === "on" || s?.state === "open" || s?.state === "unlocked";
+    if (s?.attributes.icon) return s.attributes.icon;
+    const byClass = { motion: on ? "mdi:motion-sensor" : "mdi:motion-sensor-off", occupancy: "mdi:account", presence: "mdi:account", door: on ? "mdi:door-open" : "mdi:door-closed", window: on ? "mdi:window-open-variant" : "mdi:window-closed-variant", opening: "mdi:square-outline", garage_door: "mdi:garage", smoke: "mdi:smoke-detector", moisture: "mdi:water", gas: "mdi:gas-cylinder", carbon_monoxide: "mdi:molecule-co", temperature: "mdi:thermometer", humidity: "mdi:water-percent", carbon_dioxide: "mdi:molecule-co2", illuminance: "mdi:brightness-5", power: "mdi:flash" };
+    return byClass[c] ?? { cover: "mdi:window-shutter", climate: "mdi:thermostat", media_player: "mdi:speaker", lock: on ? "mdi:lock-open-variant" : "mdi:lock", camera: "mdi:cctv", fan: "mdi:fan", vacuum: "mdi:robot-vacuum", switch: "mdi:power-socket-de", alarm_control_panel: "mdi:shield-home" }[d] ?? "mdi:eye";
+  }
+
+  /* ---- Strom ---- */
+
+  /** Leistung eines Messfühlers in Watt; null, wenn er nichts meldet. */
+  const wattOf = (hass, id) => { const s = hass.states[id], v = parseFloat(s?.state); return Number.isFinite(v) ? v * ({ kW: 1000, MW: 1e6, mW: 0.001 }[s.attributes.unit_of_measurement] ?? 1) : null; };
+  const wattText = (w) => (w === null ? "–" : Math.abs(w) >= 1000 ? `${(w / 1000).toLocaleString("de-DE", { maximumFractionDigits: 2 })} kW` : `${w.toLocaleString("de-DE", { maximumFractionDigits: Math.abs(w) < 10 ? 1 : 0 })} W`);
+  const wattClass = (w) => (w === null ? "" : w >= 1500 ? " w3" : w >= 200 ? " w2" : w >= 1 ? " w1" : " w0");
+
+  /** Welche Geräte ihren Verbrauch messen: Gerät -> { power, name, outlet, area }. */
+  function findMeters(hass) {
+    const { states, entities = {}, devices = {} } = hass, dev = new Map();
+    for (const e of Object.values(entities)) {
+      const st = states[e.entity_id];
+      if (!e.device_id || !st) continue;
+      const d = dev.get(e.device_id) ?? { power: [], energy: false, outlet: null, area: devices[e.device_id]?.area_id ?? null }, c = st.attributes.device_class, k = domainOf(e.entity_id);
+      if (k === "sensor" && c === "power" && !e.entity_category) { d.power.push(e.entity_id); d.area ??= e.area_id ?? null; if (e.area_id) d.area = e.area_id; }
+      if (k === "sensor" && c === "energy") d.energy = true;
+      if (k === "switch" && c === "outlet") d.outlet = e.entity_id;
+      dev.set(e.device_id, d);
+    }
+    const out = new Map();
+    for (const [id, d] of dev) {
+      // Wechselrichter und Zähler haben viele Leistungswerte, die Wärmepumpe meldet Wärme: beides ist kein Verbrauch
+      const names = new Set(d.power.map((p) => states[p].attributes.friendly_name));
+      if (!d.power.length || names.size > 1 || (!d.energy && !d.outlet) || /wärme|solar|pv|erzeug|einspeis|batter/i.test([...names][0] ?? "")) continue;
+      const power = d.power.find((p) => wattOf(hass, p) !== null) ?? d.power[0];
+      out.set(id, { ...d, power, name: (devices[id]?.name_by_user ?? devices[id]?.name) || states[power].attributes.friendly_name.replace(/ (Leistung|Power)$/i, "") });
+    }
+    return out;
+  }
+
   class Editor {
     constructor(card, plan) {
       this.card = card;
       this.doc = tidyPlan(plan);
+      if (card._strom) this.doc.strom = true;
       if (!this.doc.floors.length) this.doc.floors.push(this.emptyFloor("Erdgeschoss"));
       this.at = Math.max(0, this.doc.floors.findIndex((f) => f.id === card._floor?.id));
       this.hist = [copy(this.doc)]; this.pos = 0; this.sel = null; this.mode = null; this.view = null; this.fingers = new Map();
@@ -804,7 +854,7 @@
       const icon = (a, i) => d.querySelector(`[data-a=${a}]`).append(card._icon(i));
       icon("close", "mdi:close"); icon("undo", "mdi:undo"); icon("redo", "mdi:redo");
       this.cv = d.querySelector("canvas"); this.g = this.cv.getContext("2d"); this.sheet = d.querySelector(".sheet"); this.say = d.querySelector(".say"); this.tools = d.querySelector(".down");
-      for (const [key, i, label] of [["room", "mdi:floor-plan", "Raum"], ["door", "mdi:door", "Tür"], ["window", "mdi:window-closed-variant", "Fenster"], ["stuff", "mdi:sofa", "Möbel"], ["lamp", "mdi:lightbulb", "Lampe"], ["scan", "mdi:cube-scan", "LiDAR-Scan"], ["look", "mdi:rotate-3d", "In 3D ansehen"], ["more", "mdi:dots-horizontal", "Mehr"]]) {
+      for (const [key, i, label] of [["room", "mdi:floor-plan", "Raum"], ["door", "mdi:door", "Tür"], ["window", "mdi:window-closed-variant", "Fenster"], ["stuff", "mdi:sofa", "Möbel"], ["lamp", "mdi:lightbulb", "Lampe"], ["device", "mdi:motion-sensor", "Gerät"], ["scan", "mdi:cube-scan", "LiDAR-Scan"], ["look", "mdi:rotate-3d", "In 3D ansehen"], ["more", "mdi:dots-horizontal", "Mehr"]]) {
         const b = document.createElement("button");
         b.className = "b"; b.dataset.a = key; b.append(card._icon(i), label);
         this.tools.append(b);
@@ -858,6 +908,7 @@
       if (a === "door" || a === "window") this.tell(this.floor.rooms.length ? `Tippe auf die Wand, in die ${a === "door" ? "die Tür" : "das Fenster"} kommt.` : "Zeichne zuerst einen Raum.");
       if (a === "stuff") this.showCatalog();
       if (a === "lamp") this.showLamps();
+      if (a === "device") this.showDevices();
       if (a === "scan") this.showScan();
       if (a === "floors") this.showFloors();
       if (a === "more") this.showMore();
@@ -915,7 +966,7 @@
           it.type === "door" && this.select("Türblatt", [["", "Drehtür"], ["sliding", "Schiebetür"]], () => it.style === "sliding" ? "sliding" : "", (v) => (it.style = v))),
           this.el("p", {}, "Ziehe sie auf dem Plan an die richtige Stelle."), wrap(del()));
       }
-      if (k === "place") return this.fill(this.head(this.card._hass.states[it.entity_id]?.attributes.friendly_name ?? it.entity_id), this.el("p", {}, "Dieses Gerät ist hier platziert. Ziehe es an die richtige Stelle."), wrap(del()));
+      if (k === "place") return this.fill(this.head(it.name || this.card._hass.states[it.entity_id]?.attributes.friendly_name || it.entity_id), grid(this.num("Über Boden", () => it.y ?? markHeight(this.card._hass, it.entity_id), (v) => (it.y = v), { max: 400 }), this.text("Eigener Name", () => it.name, (v) => (it.name = v || undefined)), this.select("Stromverbrauch messen mit", [["", "automatisch"], ...this.powers().slice(1)], () => it.strom, (v) => (v ? (it.strom = v) : delete it.strom), true)), this.el("p", {}, "Ziehe das Gerät an die richtige Stelle. In 3D erscheint es mit seinem aktuellen Zustand."), wrap(del()));
       if (k === "wall") return this.fill(this.head("Einzelne Wand"), grid(this.num("Höhe", () => it.height ?? 2.5, (v) => (it.height = v), { min: 10, max: 300 }), this.num("Dicke", () => it.thickness ?? 0.1, (v) => (it.thickness = v), { min: 2, max: 60 })), wrap(del()));
       // Modelle behalten ihre Proportionen: Ein Maß ändert die anderen mit
       const was = { w: it.w, d: it.d, h: it.h }, size = (k) => (v) => { if (!it.modell) return void (it[k] = v); const f = v / was[k]; for (const n of ["w", "d", "h"]) it[n] = was[n] * f; for (const i of this.sheet.querySelectorAll("[data-size]")) if (i.dataset.size !== k) i.value = Math.round(it[i.dataset.size] * 100); };
@@ -930,10 +981,17 @@
           this.num("Drehung", () => it.rotation ?? 0, (v) => (it.rotation = v), { max: 360, unit: "Grad", f: 1 }),
           !lamp && this.color("Farbe", () => it.farbe ?? it.foto?.farbe, (v) => (it.farbe = v), "#a9784a"),
           !lamp && this.text("Eigener Name", () => it.name, (v) => (it.name = v || undefined)),
-          !lamp && this.select("Leuchtet mit", [["", "nichts"], ...this.lights().slice(1)], () => it.entity, (v) => (v ? (it.entity = v) : delete it.entity), true)),
+          !lamp && this.select("Leuchtet mit", [["", "nichts"], ...this.lights().slice(1)], () => it.entity, (v) => (v ? (it.entity = v) : delete it.entity), true),
+          !lamp && this.select("Stromverbrauch messen mit", this.powers(), () => it.strom, (v) => { if (v) { it.strom = v; this.doc.strom ??= true; } else delete it.strom; }, true)),
         !lamp && !it.modell && this.el("p", {}, "Ein echtes Foto liegt danach auf der Vorderseite oder Oberseite des Möbels. Fotografiere möglichst gerade von vorn oder oben."), !lamp && !it.modell && wrap(photo("vorn", "Foto vorn"), photo("oben", "Foto oben")));
     }
 
+    /** Auswahl der Leistungsfühler; messende Steckdosen und Geräte stehen oben. */
+    powers() {
+      const h = this.card._hass, own = new Map([...findMeters(h).values()].map((m) => [m.power, m.name])), rest = Object.values(h.states).filter((s) => s.attributes.device_class === "power" && s.entity_id.startsWith("sensor.") && !own.has(s.entity_id)).map((s) => [s.entity_id, s.attributes.friendly_name ?? s.entity_id]);
+      const az = (a, b) => a[1].localeCompare(b[1], "de");
+      return [["", "keine"], ...[...own].sort(az), ...rest.sort(az)];
+    }
     lights() { const { states, entities = {} } = this.card._hass; return [["", "Lampe wählen"], ...Object.values(states).filter((s) => s.entity_id.startsWith("light.") && !entities[s.entity_id]?.hidden).map((s) => [s.entity_id, s.attributes.friendly_name ?? s.entity_id]).sort((a, b) => a[1].localeCompare(b[1], "de"))]; }
 
     remove() {
@@ -1010,13 +1068,37 @@
       const kinds = this.el("select", { onchange: (e) => (type = e.target.value) }, ...Object.entries(LAMPS).map(([v, t]) => this.el("option", { value: v }, t)));
       this.fill(this.head("Lampe platzieren"), this.el("label", { className: "f" }, "Art der Lampe", kinds), this.el("div", { className: "wrap" }, ...all.map(([id, name]) => this.btn(name + (used.has(id) ? " ✓" : ""), () => this.add(type, { entity: id, ...(type === "led_strip" ? { w: 2, d: 0.04 } : {}) })))), this.el("p", {}, all.length ? "Ein Häkchen heißt: Die Lampe steht schon im Plan. Du kannst sie mehrfach setzen, wenn sie mehrere Leuchten hat." : "In Home Assistant gibt es noch keine Lampen."));
     }
+    /** Bewegungsmelder, Fühler, Rollos und andere Geräte in den Plan setzen. */
+    showDevices() {
+      const h = this.card._hass, { states, entities = {}, devices = {}, areas = {} } = h, used = new Set(this.doc.floors.flatMap((f) => f.placements.map((p) => p.entity_id)));
+      const meters = findMeters(h), plugs = new Set([...meters.values()].map((m) => m.outlet ?? m.power));
+      // Steckdosen hinter einer Lampe versteckt Home Assistant; hier sollen sie trotzdem wählbar sein
+      const all = Object.values(states).filter((s) => canMark(s) && (!entities[s.entity_id]?.hidden || plugs.has(s.entity_id)) && !entities[s.entity_id]?.entity_category).map((s) => {
+        const e = entities[s.entity_id], room = areas[e?.area_id ?? devices[e?.device_id]?.area_id]?.name ?? "";
+        return { id: s.entity_id, name: s.attributes.friendly_name ?? s.entity_id, room, plug: plugs.has(s.entity_id) || s.attributes.device_class === "outlet", rank: ["motion", "occupancy", "presence"].includes(s.attributes.device_class) ? 0 : 1 };
+      }).sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "de"));
+      const input = this.el("input", { type: "search", placeholder: "z. B. Bewegung, Temperatur, Flur" }), list = this.el("div", { className: "devs" });
+      let only = false;
+      const power = this.btn("Nur Steckdosen und Verbraucher", () => { only = !only; power.setAttribute("aria-pressed", String(only)); show(); }, "", "mdi:flash");
+      const show = () => {
+        const words = input.value.toLowerCase().split(/\s+/).filter(Boolean), hits = all.filter((x) => (!only || x.plug) && words.every((w) => `${x.name} ${x.room} ${x.id}`.toLowerCase().includes(w)));
+        list.replaceChildren(...hits.slice(0, 50).map((x) => {
+          const b = this.btn("", () => { const [cx, cz] = this.centre(), p = { id: uid(), entity_id: x.id, x: cx, z: cz, y: markHeight(h, x.id) }; this.floor.placements.push(p); this.done(); this.choose({ kind: "place", id: p.id }); this.tell("Ziehe das Gerät an seinen Platz.", 3000); }, "dev", markIcon(states[x.id]));
+          b.append(this.el("span", {}, x.name + (used.has(x.id) ? " ✓" : ""), this.el("small", {}, [x.room || "ohne Bereich", x.plug && "misst Strom"].filter(Boolean).join(", "))));
+          return b;
+        }), hits.length > 50 ? this.el("p", {}, `${hits.length - 50} weitere. Suche genauer, um sie zu sehen.`) : hits.length ? null : this.el("p", {}, "Nichts gefunden."));
+        for (const n of [...list.childNodes]) if (n.nodeType === 3) n.remove();
+      };
+      input.oninput = show; show();
+      this.fill(this.head("Gerät platzieren"), this.el("label", { className: "f" }, "Suchen", input), this.el("div", { className: "wrap" }, power), list);
+    }
     showFloors() {
       const list = this.doc.floors.map((f, i) => this.el("div", { className: "top3" }, this.btn("Zeigen", () => { this.at = i; this.view = null; this.choose(null); this.resize(); this.showFloors(); }, i === this.at ? "go" : ""), this.el("div", { className: "grow" }, this.text("Name der Etage", () => f.name, (v) => (f.name = v))),
         this.doc.floors.length > 1 ? (() => { let sure = false; const b = this.btn("", () => { if (!sure) { sure = true; return this.tell(`Noch einmal tippen löscht „${f.name}“ mit allem darin.`, 4000); } this.doc.floors.splice(i, 1); this.at = 0; this.view = null; this.done(); this.showFloors(); }, "sq bad", "mdi:delete"); b.setAttribute("aria-label", `${f.name} löschen`); return b; })() : null));
       this.fill(this.head("Etagen"), ...list, this.btn("Etage hinzufügen", () => { this.doc.floors.push(this.emptyFloor("Neue Etage")); this.at = this.doc.floors.length - 1; this.view = null; this.done(); this.showFloors(); }, "", "mdi:plus"));
     }
     showMore() {
-      this.fill(this.head("Mehr"), this.btn("Plandatei laden", () => this.file(".json,application/json", async (f) => {
+      this.fill(this.head("Mehr"), this.el("label", { className: "ck" }, this.el("input", { type: "checkbox", checked: !!this.doc.strom, onchange: (e) => { this.doc.strom = e.target.checked; this.done(); } }), "Stromverbrauch live anzeigen"), this.btn("Plandatei laden", () => this.file(".json,application/json", async (f) => {
         const d = JSON.parse(await f.text()), b = d.building ?? d.haus ?? d;
         if (!Array.isArray(b.floors)) throw new Error("Das ist keine Plandatei von Raumblick oder NeonPlan.");
         this.doc = tidyPlan(b); this.at = 0; this.view = null; this.done(); this.choose(null); this.resize(); this.tell("Plan geladen. Mit „Rückgängig“ kommst du zurück.", 5000);
@@ -1196,7 +1278,7 @@
       }
       const order = [...f.furniture].sort((a, b) => isLamp(a) - isLamp(b) || (a.mount_y ?? 0) - (b.mount_y ?? 0));
       for (const m of order) this.drawThing(m, m === it);
-      for (const p of f.placements) { const [x, y] = this.px([p.x, p.z]); g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = p === it ? "#ffc871" : "#8a7bd8"; g.fill(); }
+      for (const p of f.placements) { const [x, y] = this.px([p.x, p.z]); g.beginPath(); g.arc(x, y, p === it ? 11 : 8, 0, 7); g.fillStyle = "#9d8cf0"; g.fill(); if (p === it) { g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke(); } }
       g.textAlign = "center"; g.textBaseline = "middle"; g.font = "600 13px Roboto,system-ui,sans-serif";
       for (const r of f.rooms) { const c = centroid(r.points), [x, y] = this.px(c), t = r.name || "Raum"; g.lineWidth = 4; g.strokeStyle = "#0b121bcc"; g.strokeText(t, x, y); g.fillStyle = "#e8eff5"; g.fillText(t, x, y); }
       if (this.sel?.kind === "room" && it) {
@@ -1378,6 +1460,7 @@
           { name: "hoehe", selector: { number: { min: 260, max: 1400, step: 10, mode: "box", unit_of_measurement: "px" } } },
           { name: "voll", selector: { boolean: {} } },
           { name: "stil", selector: { select: { mode: "dropdown", options: [{ value: "neon", label: "Neon" }, { value: "wohnlich", label: "Wohnlich" }] } } },
+          { name: "strom", selector: { boolean: {} } },
           { name: "ecke", selector: { select: { mode: "dropdown", options: [
             { value: "rechts-oben", label: "Rechts oben" }, { value: "rechts-unten", label: "Rechts unten" },
             { value: "links-oben", label: "Links oben" }, { value: "links-unten", label: "Links unten" }] } } },
@@ -1385,7 +1468,7 @@
           { name: "zurueck_nach", selector: { number: { min: 0, max: 600, step: 5, mode: "box", unit_of_measurement: "s" } } },
           { name: "ausblenden", selector: { entity: { multiple: true } } },
         ],
-        computeLabel: (s) => ({ hoehe: "Höhe", voll: "Bis zum unteren Bildschirmrand", stil: "Stil", ecke: "Ecke für die Geräte", etage: "Etage beim Öffnen", zurueck_nach: "Zurück zur Übersicht nach", ausblenden: "Geräte ausblenden" })[s.name] ?? s.name,
+        computeLabel: (s) => ({ hoehe: "Höhe", voll: "Bis zum unteren Bildschirmrand", stil: "Stil", strom: "Stromverbrauch live anzeigen", ecke: "Ecke für die Geräte", etage: "Etage beim Öffnen", zurueck_nach: "Zurück zur Übersicht nach", ausblenden: "Geräte ausblenden" })[s.name] ?? s.name,
       };
     }
 
@@ -1432,7 +1515,7 @@
     _build() {
       const root = this.shadowRoot;
       if (!this._card) {
-        root.innerHTML = `<style>${CSS}${EDITOR_CSS}</style><ha-card><div class="neo"></div><canvas class="gl" aria-hidden="true"></canvas><canvas class="cv" aria-hidden="true"></canvas><div class="top"></div>
+        root.innerHTML = `<style>${CSS}${EDITOR_CSS}</style><ha-card><div class="neo"></div><canvas class="gl" aria-hidden="true"></canvas><canvas class="cv" aria-hidden="true"></canvas><div class="marks"></div><div class="top"></div>
           <p class="hint"></p><nav class="rooms" aria-label="Räume"></nav>
           <section class="panel" aria-live="off"><div class="head"><h2></h2><span></span><button class="x" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="list"></div></section></ha-card>`;
         this._card = root.querySelector("ha-card");
@@ -1521,8 +1604,10 @@
       const plain = (c) => JSON.stringify({ ...c, haus: null }), mine = found.find((c) => plain(c) === plain(this._config)) ?? (found.length === 1 ? found[0] : null);
       if (!mine) throw new Error("Die Karte wurde im Dashboard nicht gefunden. Lade die Seite neu oder sichere den Plan unter „Mehr“ als Datei.");
       mine.haus = haus;
+      if (haus.strom !== undefined) delete mine.strom; // der Schalter im Editor gilt
       try { await this._hass.callWS({ type: "lovelace/config/save", url_path, config }); } catch (err) { throw new Error(`Home Assistant hat das Speichern abgelehnt: ${err.message ?? err.code ?? "unbekannter Grund"}`); }
       this._config = { ...this._config, haus };
+      if (haus.strom !== undefined) delete this._config.strom;
       this._editor = null;
       this._unsub?.then((stop) => stop?.()).catch(() => {});
       this._unsub = null;
@@ -1620,6 +1705,7 @@
             ...(f.placements ?? []).map((p) => ({ id: p.entity_id, x: p.x, z: p.z, y: p.y, type: { floor: "lamp_floor", table: "lamp_table", wall: "lamp_wall" }[p.mount] })),
             ...(f.furniture ?? []).flatMap((m) => lights(m).map((id) => ({ id, x: m.x, z: m.z, y: m.mount_y, w: m.w, h: m.h, type: m.type, rot: ((m.rotation || 0) * Math.PI) / 180 }))),
           ],
+          marks: (f.placements ?? []).filter((p) => p.entity_id && !p.entity_id.startsWith("light.")).map((p) => ({ id: p.entity_id, x: p.x, y: p.y ?? undefined, z: p.z, name: p.name, strom: p.strom, room: rooms.find((r) => inside([p.x, p.z], r.pts)) ?? rooms.find((r) => [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([a, c]) => inside([p.x + a, p.z + c], r.pts))) ?? null })).concat((f.furniture ?? []).filter((m) => m.strom).map((m) => ({ id: m.strom, strom: m.strom, thing: true, name: m.name || KIND[m.type]?.[0], x: m.x, y: (m.mount_y ?? 0) + Math.min(m.h, 2.2) + 0.15, z: m.z, room: rooms.find((r) => inside([m.x, m.z], r.pts)) ?? null }))),
           boxes: (f.furniture ?? []).filter((m) => m.w > 0 && m.d > 0 && m.h > 0 && !m.show_if && !/^(lamp_|led_)/.test(m.type) && rooms.some((r) => inside([m.x, m.z], r.pts)))
             .map((m) => ({ type: m.type, x: m.x, y: m.mount_y ?? 0, z: m.z, w: m.w, d: m.d, h: m.h, rot: ((m.rotation || 0) * Math.PI) / 180, farbe: m.farbe ?? m.foto?.farbe, foto: m.foto, modell: b.modelle?.[m.modell] })),
         };
@@ -1692,8 +1778,13 @@
         if (e.device_id && domainOf(e.entity_id) === "switch" && states[e.entity_id]?.attributes.device_class === "outlet") plugs.add(e.device_id);
         if (area && e.platform === "hue" && domainOf(e.entity_id) === "light") mains.add(area);
       }
-      this._watch = [];
+      this._watch = this._floors.flatMap((f) => (f.marks ?? []).map((m) => m.id));
       this._linked = (this._linked ?? 0) + 1;
+      const meters = (this._meters = findMeters(this._hass)), powerOf = (id) => (id && states[id]?.attributes.device_class === "power" ? id : meters.get(entities[id]?.device_id)?.power ?? null), meterName = new Map([...meters.values()].map((m) => [m.power, m.name]));
+      this._strom = this._editor?.showing ? !!this._editor.doc.strom : (this._config.strom ?? this._raw?.strom ?? false);
+      // Ein platziertes Messgerät zählt in dem Raum, in dem es steht
+      const metered = new Map();
+      for (const f of this._floors) for (const m of f.marks ?? []) { m.power = m.strom ?? powerOf(m.id); if (m.power && m.room) metered.set(m.power, m.room); }
       const given = Object.entries(this._config.bereiche ?? {}).map(([k, v]) => [k.toLowerCase(), v]);
       const areaOf = (room) => {
         const name = (room.name ?? "").toLowerCase();
@@ -1741,6 +1832,12 @@
           const lamps = room.items.filter((id) => domainOf(id) === "light" && !room.feeds.has(id));
           const size = Math.min(...[0, 1].map((k) => Math.max(...room.pts.map((p) => p[k])) - Math.min(...room.pts.map((p) => p[k]))));
           room.lights = lamps;
+          room.power = new Map();
+          const count = (id, name) => { if (id && !room.power.has(id) && (metered.get(id) ?? room) === room) room.power.set(id, name ?? meterName.get(id) ?? states[id]?.attributes.friendly_name ?? id); };
+          for (const m of floor.marks ?? []) if (m.room === room) count(m.power, m.name);
+          for (const id of room.items) count(powerOf(id));
+          if (area && main.get(area.area_id).r === room) for (const m of meters.values()) if (m.area === area.area_id && !hide.has(m.power)) count(m.power);
+          this._watch.push(...room.power.keys());
           room.lamps = lamps.flatMap((id, i) => {
             const at = floor.spots.filter((s) => s.id === id && inside([s.x, s.z], room.pts));
             if (at.length) return at.map((s) => ({ id, x: s.x, z: s.z, spot: s }));
@@ -1894,11 +1991,22 @@
         }
         this._list.append(bar);
       }
+      if (this._strom && room.power.size) {
+        const box = el("div", "use"), sum = el("span"), title = el("h3", "", "Strom gerade");
+        title.append(sum); box.append(title);
+        const rows = [...room.power].map(([id, name]) => { const b = el("button"), w = el("b"), bar = el("i"); b.append(el("span", "", name), w, bar); b.onclick = () => this._info(id); box.append(b); return { id, b, w, bar }; });
+        this._list.append(box);
+        this._rows.push(() => {
+          sum.textContent = wattText(this._watts([room]));
+          const v = rows.map((r) => ({ ...r, v: wattOf(this._hass, r.id) })), top = Math.max(1, ...v.map((r) => r.v ?? 0));
+          for (const r of v) { r.w.textContent = r.v === null ? "keine Daten" : wattText(r.v); r.bar.style.setProperty("--p", `${clamp(((r.v ?? 0) / top) * 100, 0, 100)}%`); r.bar.style.setProperty("--w", (r.v ?? 0) >= 1500 ? "#ff7f5c" : (r.v ?? 0) >= 200 ? "#ffc871" : "#8fd3ff"); }
+        });
+      }
       const open = el("p", "note");
       this._list.append(open);
       this._rows.push(() => {
         const names = room.contacts.filter((id) => this._hass.states[id]?.state === "on").map((id) => this._hass.states[id].attributes.friendly_name);
-        open.textContent = names.length ? `Offen: ${names.join(", ")}` : room.items.length || room.scenes.length ? "" : "In diesem Raum gibt es noch keine Lampen oder Geräte.";
+        open.textContent = names.length ? `Offen: ${names.join(", ")}` : room.items.length || room.scenes.length || (this._strom && room.power.size) ? "" : "In diesem Raum gibt es noch keine Lampen oder Geräte.";
         open.hidden = !open.textContent;
       });
       this._list.scrollTop = top;
@@ -1991,12 +2099,48 @@
         n.style.display = on ? "" : "none";
         n.title = `${on} Lampen an`;
       }
+      this._markStates();
+      if (this._source !== "raster" && this._strom) { const w = this._watts(this._floors.flatMap((f) => f.rooms)); this.shadowRoot.querySelector(".hint").textContent = w === null ? "Kein Gerät meldet gerade seinen Verbrauch." : `Gemessene Geräte im Haus: ${wattText(w)}`; }
       if (this._room) {
         this.shadowRoot.querySelector(".head span").textContent = this._temp(this._room) ?? "";
         this._rows.forEach((f) => f());
       }
       this._frame();
     }
+
+    /** Symbole der platzierten Geräte: Zustand und Farbe. Ihre Lage folgt der Kamera in _markPlaces. */
+    _markStates() {
+      const box = this.shadowRoot.querySelector(".marks"), hide = new Set(this._config.ausblenden ?? []), marks = (this._floor.marks ?? []).filter((m) => !hide.has(m.id));
+      if (this._marksOf !== this._floor) {
+        this._marksOf = this._floor;
+        this._marks = marks.map((m) => { const b = document.createElement("button"), i = this._icon("mdi:eye"), t = document.createElement("span"); b.className = "mark"; b.append(i, t); b.onclick = () => this._info(m.id); return { m, b, i, t }; });
+        box.replaceChildren(...this._marks.map((x) => x.b));
+      }
+      for (const { m, b, i, t } of this._marks) {
+        const s = this._hass.states[m.id], d = domainOf(m.id), gone = !s || ["unavailable", "unknown"].includes(s.state), on = !gone && ["on", "open", "unlocked", "playing", "opening", "heat", "cleaning", "triggered"].includes(s.state);
+        const word = gone ? "nicht erreichbar" : this._hass.formatEntityState?.(s) ?? s.state, n = parseFloat(s?.state);
+        i.setAttribute("icon", markIcon(s));
+        const watt = this._strom && m.power ? wattOf(this._hass, m.power) : null, plug = m.power && (d === "switch" || m.id === m.power);
+        if (plug) i.setAttribute("icon", m.thing || m.id === m.power ? "mdi:flash" : "mdi:power-socket-de");
+        t.textContent = plug && this._strom ? wattText(watt) : d === "sensor" && Number.isFinite(n) ? `${n.toLocaleString("de-DE", { maximumFractionDigits: 1 })} ${s.attributes.unit_of_measurement ?? ""}`.trim() : "";
+        t.hidden = !t.textContent;
+        b.className = `mark${plug && this._strom ? wattClass(watt) : on ? " on" : ""}${gone ? " off" : ""}${on && ["motion", "occupancy", "presence"].includes(s.attributes.device_class) ? " move" : ""}`;
+        b.setAttribute("aria-label", `${m.name || s?.attributes.friendly_name || m.id}: ${plug && this._strom ? wattText(watt) : word}`);
+        b.title = b.getAttribute("aria-label");
+      }
+    }
+
+    _markPlaces() {
+      for (const { m, b } of this._marks ?? []) {
+        const [x, y] = this._pt(m.x, m.y ?? markHeight(this._hass, m.id), m.z), away = this._room && m.room !== this._room;
+        b.hidden = away || (m.thing && !this._strom) || x < -40 || y < -40 || x > this._w + 40 || y > this._h + 40;
+        b.tabIndex = this._room ? 0 : -1;
+        if (!b.hidden) b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+      }
+    }
+
+    /** Summe der Verbraucher in Watt; null, wenn in den Räumen nichts misst. */
+    _watts(rooms) { const v = rooms.flatMap((r) => [...(r.power?.keys() ?? [])]).filter((id, i, all) => all.indexOf(id) === i).map((id) => wattOf(this._hass, id)).filter((w) => w !== null); return v.length ? v.reduce((a, b) => a + b, 0) : null; }
 
     _temp(room) {
       const v = parseFloat(this._hass.states[room.temp]?.state);
@@ -2128,6 +2272,7 @@
       g.clearRect(0, 0, w, h);
       for (const { x, y, v, c: col } of halos) { const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, rgba(col, 0.5 * v)); q.addColorStop(0.35, rgba(col, 0.16 * v)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
       this._labels();
+      this._markPlaces();
       return more;
     }
 
@@ -2138,9 +2283,9 @@
       for (const r of this._room ? [] : [...this._floor.rooms].sort((a, b) => this._depth(...b.mid) - this._depth(...a.mid))) {
         const [x, y] = this._pt(r.mid[0], 0.05, r.mid[1]), size = this._w < 620 ? 12.5 : 14.5;
         g.font = `600 ${size}px Roboto,system-ui,sans-serif`;
-        const temp = this._temp(r), words = r.label.split(/ |(?<=\/)/);
+        const use = this._strom ? this._watts([r]) : null, temp = [this._temp(r), use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), words = r.label.split(/ |(?<=\/)/);
         const lines = g.measureText(r.label).width > 92 && words.length > 1 ? [words.slice(0, -1).join(" "), words.at(-1)] : [r.label];
-        const w = Math.max(...lines.map((t) => g.measureText(t).width), 0) + 16, h = lines.length * (size + 3) + (temp ? size + 2 : 0) + 8;
+        const w = Math.max(...lines.map((t) => g.measureText(t).width), temp ? g.measureText(temp).width * 0.93 : 0) + 16, h = lines.length * (size + 3) + (temp ? size + 2 : 0) + 8;
         const box = { x: clamp(x - w / 2, 4, this._w - w - 4), y: y - h / 2, w, h };
         for (let i = 0; i < 40 && used.some((u) => box.x < u.x + u.w + 2 && u.x < box.x + box.w + 2 && box.y < u.y + u.h + 2 && u.y < box.y + box.h + 2); i++) box.y -= 4;
         used.push(box);

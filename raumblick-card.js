@@ -3,8 +3,8 @@
  *
  * Ein Tipp auf einen Raum: Die Kamera fliegt hinein, und in der Ecke stehen sofort die Lampen und Geräte.
  *
- * Grundriss: Wird, falls vorhanden, aus NeonPlan 3D gelesen (nur lesend). Sonst entsteht ein einfaches
- * Raster aus den Bereichen und Etagen von Home Assistant, oder man gibt ihn unter "grundriss" selbst an.
+ * Grundriss: Mit dem Stift oben rechts zeichnen (nur Administratoren). Er liegt danach unter "haus" in dieser
+ * Karte. Ohne eigenen Plan liest die Karte den aus NeonPlan 3D, falls vorhanden, sonst zeigt sie ein Raster.
  *
  *   type: custom:raumblick-card
  *   hoehe: 520                 # Pixel (Standard 480)
@@ -15,6 +15,7 @@
  *   ausblenden: [light.xyz]    # Geräte, die nie erscheinen
  *   zusatz:                    # Geräte, die zusätzlich in einem Raum erscheinen (z. B. Steckdosen)
  *     buro: [switch.xyz]
+ *   editor: true               # false: kein Stift zum Bearbeiten
  *   stil: neon                 # neon | wohnlich
  *   ansicht: eigen             # eigen: die 3D-Ansicht dieser Karte | neonplan: die Karte von NeonPlan 3D einbetten
  *   neonplan: { theme: cozy }  # nur bei ansicht: neonplan, weitere Einstellungen wie bei deren Karte
@@ -25,7 +26,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "3.0.0";
+  const VERSION = "4.0.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -112,6 +113,8 @@
     .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:44px;padding:0 14px;border-radius:12px;background:#24333f;font-size:14px;flex:1 1 auto}
     .note{margin:0;padding:8px 6px;font-size:14px;color:#a9bac8;line-height:1.4}
     .hint{position:absolute;left:14px;bottom:10px;right:14px;font-size:13px;color:#a9bac8;margin:0;pointer-events:none}.open .hint{display:none}
+    .top .pen{margin-left:auto;width:44px;min-height:44px;padding:0;justify-content:center}
+    .draft{position:absolute;left:0;right:0;bottom:12px;display:flex;gap:8px;justify-content:center;z-index:2}.draft button{min-height:46px;padding:0 18px;border-radius:23px;background:#e8eff5;color:#0c141b;font-size:15px;font-weight:600}.draft .go{background:#ffc871}.open .draft{display:none}
     .rooms{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     @media(prefers-reduced-motion:reduce){*{transition:none!important}}
   `;
@@ -137,12 +140,12 @@
   // c.a kodiert das Material: 0 = glatt, 1 = Holzdielen, 2 = Fliesen
   const FRAG = `#version 300 es
   precision highp float; in vec3 vp; in vec3 vn; in vec4 vc; flat in float vg; out vec4 o;
-  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24];
+  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24];
   float seam(float x,float w){ float d=abs(fract(x/w)-.5)*w*2.; float f=fwidth(x)*1.5; return smoothstep(w-.012-f,w-.004,d); }
   void main(){
     vec3 b=vc.rgb;
     if(vc.a>.5&&vc.a<1.5){ float row=floor(vp.z/.16); float s=max(seam(vp.z,.16),seam(vp.x+mod(row*.77,1.9),1.9)*.8); b*=1.-planks*s; b*=1.+planks*.35*(fract(sin(row*12.9898+floor((vp.x+mod(row*.77,1.9))/1.9)*78.23)*43758.5)-.5); }
-    if(vc.a>1.5){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
+    if(vc.a>2.5) b=texture(tex,vc.rg).rgb; else if(vc.a>1.5){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
     if(glow>0.){ o=vec4(b,alpha); return; }
     vec3 N=normalize(vn);
     float sky=.72+.2*N.y+.1*N.x+.06*N.z; sky*=mix(.8,1.,clamp(vp.y/.5+max(N.y,0.),0.,1.));
@@ -164,6 +167,37 @@
       this.a = ["p", "n", "c", "g"].map((n) => gl.getAttribLocation(prog, n));
       this.buf = gl.createBuffer();
       this.vao = gl.createVertexArray();
+      this.photos = new Map();
+      this.blank = this.texture(new Uint8Array([90, 100, 120, 255]));
+    }
+
+    texture(data) {
+      const { gl } = this, t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      if (data instanceof Uint8Array) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data); gl.generateMipmap(gl.TEXTURE_2D); }
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, data instanceof Uint8Array ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    }
+
+    /** Foto eines Möbels als Textur; bis es geladen ist, eine graue Fläche. */
+    photo(url) {
+      if (!this.photos.has(url)) {
+        this.photos.set(url, this.blank);
+        const img = new Image();
+        img.onload = () => { this.photos.set(url, this.texture(img)); this.onphoto?.(); };
+        img.src = url;
+      }
+      return this.photos.get(url);
+    }
+
+    /** Farbe eines Bauteils: Stil, eigene Farbe des Möbels oder Grundton seines Fotos. */
+    tone(name) {
+      const own = this.own;
+      if (typeof name !== "string") return name;
+      if (!own || ["metal", "dark", "water"].includes(name)) return hex(this.st.tone[name]);
+      return name === "pale" ? own.map((v) => v + (1 - v) * 0.18) : own;
     }
 
     /* ---- Bausteine ---- */
@@ -175,13 +209,16 @@
 
     /** Quader im Möbel: Mitte (u, v), Unterkante y, Maße w (breit) × h (hoch) × d (tief). */
     box(u, y, v, w, h, d, tone, opt = {}) {
-      const { o, st } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), col = typeof tone === "string" ? hex(st.tone[tone]) : tone;
+      const { o, st } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), col = this.tone(tone);
       const at = (x, yy, z) => [o.x + x * co - z * si, o.y + yy, o.z + x * si + z * co], nn = (x, z) => [x * co - z * si, 0, x * si + z * co];
       const x0 = u - w / 2, x1 = u + w / 2, z0 = v - d / 2, z1 = v + d / 2, y1 = y + h;
       const A = at(x0, y, z0), B = at(x1, y, z0), C = at(x1, y, z1), D = at(x0, y, z1), E = at(x0, y1, z0), F = at(x1, y1, z0), G = at(x1, y1, z1), H = at(x0, y1, z1);
-      this.quad(E, F, G, H, [0, 1, 0], opt.top ? hex(st.tone[opt.top]) : col);
+      // Fotos liegen wie ein Dia auf allen Flächen, die nach oben oder nach vorn zeigen
+      const skin = this.skin, on = (side, pts, uv, n) => { [0, 1, 2, 0, 2, 3].forEach((i) => skin[side].push(...pts[i], ...n, ...uv[i], 0, 3, this.group)); };
+      if (skin?.oben) on("oben", [E, F, G, H], [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [clamp(x / skin.w + 0.5, 0, 1), clamp(z / skin.d + 0.5, 0, 1)]), [0, 1, 0]);
+      else this.quad(E, F, G, H, [0, 1, 0], opt.top ? this.tone(opt.top) : col);
       if (y > 0.05) this.quad(A, B, C, D, [0, -1, 0], col);
-      this.quad(A, B, F, E, nn(0, -1), col); this.quad(B, C, G, F, nn(1, 0), col); this.quad(C, D, H, G, nn(0, 1), col); this.quad(D, A, E, H, nn(-1, 0), col);
+      this.quad(A, B, F, E, nn(0, -1), col); this.quad(B, C, G, F, nn(1, 0), col); if (skin?.vorn) on("vorn", [C, D, H, G], [[x1, y], [x0, y], [x0, y1], [x1, y1]].map(([x, yy]) => [clamp(x / skin.w + 0.5, 0, 1), clamp(1 - yy / skin.h, 0, 1)]), nn(0, 1)); else this.quad(C, D, H, G, nn(0, 1), col); this.quad(D, A, E, H, nn(-1, 0), col);
       if (opt.line === false) return;
       const lc = hex(opt.edge ?? st.line);
       for (const [p, q] of [[E, F], [F, G], [G, H], [H, E], [A, E], [B, F], [C, G], [D, H], [A, B], [B, C], [C, D], [D, A]]) this.line(p, q, lc);
@@ -189,7 +226,7 @@
 
     /** Runder Körper (Prisma), oben etwas schmaler mit taper < 1. */
     tube(u, y, v, r, h, tone, taper = 1, sx = 1, sz = 1) {
-      const { o, st } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), col = typeof tone === "string" ? hex(st.tone[tone]) : tone, N = 18, lc = hex(st.line);
+      const { o, st } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), col = this.tone(tone), N = 18, lc = hex(st.line);
       const at = (i, yy, k) => { const a = (i / N) * Math.PI * 2, x = u + Math.cos(a) * r * k * sx, z = v + Math.sin(a) * r * k * sz; return [o.x + x * co - z * si, o.y + yy, o.z + x * si + z * co]; };
       const mid = [o.x + u * co - v * si, o.y + y + h, o.z + u * si + v * co];
       for (let i = 0; i < N; i++) {
@@ -212,6 +249,7 @@
     legs(w, d, h, t = 0.05) { for (const i of [-1, 1]) for (const j of [-1, 1]) this.box((i * (w - t)) / 2, 0, (j * (d - t)) / 2, t, h, t, "wood"); }
 
     furniture(m) {
+      if (m.modell) return this.model(m);
       const { w, d, h, type } = m, B = this.box.bind(this), many = Math.max(1, Math.round(w / 0.6));
       switch (type) {
         case "table": case "desk": B(0, h - 0.04, 0, w, 0.04, d, "wood"); return this.legs(w - 0.08, d - 0.08, h - 0.04, 0.06);
@@ -263,10 +301,30 @@
         case "shower": B(0, 0, 0, w, 0.05, d, "pale"); B(-w / 2 + 0.12, 0.05, -d / 2 + 0.05, 0.03, h - 0.05, 0.03, "metal"); return this.tube(-w / 2 + 0.2, h - 0.03, -d / 2 + 0.2, 0.11, 0.02, "metal");
         case "tv": B(0, 0, 0, w, h, Math.min(d, 0.06), "dark"); return;
         case "plant": this.tube(0, 0, 0, w * 0.28, h * 0.25, "wood", 1.2); return this.tube(0, h * 0.25, 0, w * 0.3, h * 0.7, this.st === STYLES.neon ? hex("#1f6a5c") : hex("#5f8452"), 0.7);
+        case "picture": return B(0, 0, 0, w, h, d, "wood");
+        case "kitchen_wall": B(0, 0, 0, w, h, d, "front"); return this.fronts(w, h, d, many, 1);
+        case "fireplace": B(0, 0, 0, w, h, d, "dark"); return B(0, h * 0.35, d / 2, w * 0.7, h * 0.35, 0.02, [0.95, 0.5, 0.2], { line: false });
+        case "christmas_tree": { const g = this.st === STYLES.neon ? hex("#1f7a5c") : hex("#3f6b43"); this.tube(0, 0, 0, 0.05, h * 0.15, "wood"); for (const [y, r, k] of [[0.12, 0.5, 0.4], [0.38, 0.38, 0.35], [0.62, 0.26, 0.38]]) this.tube(0, h * y, 0, w * r, h * k, g, 0.08); return; }
         case "rug": return B(0, 0, 0, w, 0.012, d, "soft");
         case "stairwell": return B(0, 0.002, 0, w, 0.004, d, "dark");
         default: return B(0, 0, 0, w, h, d, "body");
       }
+    }
+
+    /** Eingelesenes 3D-Modell, auf die Maße des Möbels gebracht. */
+    model(m) {
+      const { p, c, idx, vn, fn, lines } = unpackModel(m.modell), { o } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), lc = hex(this.st.line), neon = this.st === STYLES.neon, body = hex(this.st.tone.pale);
+      const at = (i) => { const x = (p[i * 3] / 32767) * (m.w / 2), y = ((p[i * 3 + 1] / 32767 + 1) * m.h) / 2, z = (p[i * 3 + 2] / 32767) * (m.d / 2); return [o.x + x * co - z * si, o.y + y, o.z + x * si + z * co]; };
+      const real = (v) => { const x = v[0] / m.w, y = (v[1] / m.h) * 0.5 * 2, z = v[2] / m.d, k = Math.hypot(x, y, z) || 1; return [(x * co - z * si) / k, y / k, (x * si + z * co) / k]; };
+      for (let t = 0; t < idx.length; t += 3) {
+        const f = fn[t / 3], fr = real(f);
+        for (let j = 0; j < 3; j++) {
+          const i = idx[t + j], v = [vn[i * 3], vn[i * 3 + 1], vn[i * 3 + 2]], k = Math.hypot(...v) || 1, soft = (v[0] * f[0] + v[1] * f[1] + v[2] * f[2]) / k > 0.72;
+          const rgb = this.own ?? [c[i * 3] / 255, c[i * 3 + 1] / 255, c[i * 3 + 2] / 255];
+          this.now.t.push(...at(i), ...(soft ? real(v) : fr), ...(neon && !this.own ? rgb.map((q, n) => q * 0.45 + body[n] * 0.55) : rgb), 0, this.group);
+        }
+      }
+      if (neon || lines.length < 4000) for (let k = 0; k < lines.length; k += 2) this.line(at(lines[k]), at(lines[k + 1]), lc);
     }
 
     /* ---- Etage aufbauen ---- */
@@ -302,8 +360,13 @@
         this.group = r?.group ?? -1;
         this.o = { x: m.x, y: m.y, z: m.z, rot: m.rot };
         const high = m.y > 1.6 || deck, last = this.now;
-        if (!(last.kind === "stuff" && last.room === r && last.high === high)) this.part({ kind: "stuff", room: r, high });
+        if (!(last.kind === "stuff" && last.room === r && last.high === high && !last.url)) this.part({ kind: "stuff", room: r, high });
+        this.own = m.farbe ? hex(m.farbe) : null;
+        this.skin = m.foto && !high ? { w: m.w, d: m.d, h: m.h, vorn: m.foto.vorn ? [] : null, oben: m.foto.oben ? [] : null } : null;
         this.furniture(m);
+        const skin = this.skin;
+        this.own = this.skin = null;
+        for (const side of ["vorn", "oben"]) if (skin?.[side]?.length) { const p = this.part({ kind: "stuff", room: r, high: false, url: m.foto[side] }); p.t = skin[side]; }
       }
       for (const w of floor.free) {
         const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], r = rooms[near(mid)] ?? null;
@@ -349,7 +412,7 @@
       const P = (t, y, s) => { const p = at(e, t); return [p[0] + n[0] * half * s, y, p[1] + n[1] * half * s]; };
       const slab = (a, b, lo, hi) => {
         if (b - a < 0.005 || hi - lo < 0.005) return;
-        for (const [s, r] of [[1, A], [-1, B]]) { this.group = r?.group ?? -1; this.quad(P(a, lo, s), P(b, lo, s), P(b, hi, s), P(a, hi, s), [n[0] * s, 0, n[1] * s], hex(r ? st.wall : st.wallOut)); }
+        for (const [s, r] of [[1, A], [-1, B]]) { this.group = r?.group ?? -1; this.quad(P(a, lo, s), P(b, lo, s), P(b, hi, s), P(a, hi, s), [n[0] * s, 0, n[1] * s], hex(r ? (st === STYLES.wohnlich && r.wand) || st.wall : st.wallOut)); }
         this.group = (A ?? B)?.group ?? -1;
         this.quad(P(a, hi, 1), P(b, hi, 1), P(b, hi, -1), P(a, hi, -1), [0, 1, 0], hi >= H - 0.01 ? cap : hex(st.wall));
         if (lo > 0.02) this.quad(P(a, lo, 1), P(b, lo, 1), P(b, lo, -1), P(a, lo, -1), [0, -1, 0], hex(st.wall));
@@ -396,6 +459,7 @@
     fixtures(rooms) {
       for (const r of rooms) for (const l of r.lamps ?? []) {
         const s = l.spot ?? {}, below = this.floor.boxes.filter((b) => b.y < 0.1 && Math.abs(b.x - l.x) < b.w / 2 + 0.05 && Math.abs(b.z - l.z) < Math.max(b.d, 0.3) / 2 + 0.05).reduce((m, b) => Math.max(m, b.h), 0);
+        if (s.type && !/^(lamp_|led_)/.test(s.type)) { l.y = (s.y ?? 0) + (s.h ?? 1) * 0.6; continue; }
         const kind = s.type ?? "lamp_ceiling", base = s.y ?? (kind === "lamp_table" ? below : kind === "lamp_wall" ? 1.75 : kind === "led_strip" ? 0.1 : kind === "lamp_floor" ? 0 : 1.95);
         this.group = r.group;
         this.o = { x: l.x, y: base, z: l.z, rot: s.rot ?? 0, soft: true };
@@ -416,6 +480,7 @@
       for (const p of this.parts) { p.t0 = n; p.tn = p.t.length / 11; n += p.tn; }
       for (const p of this.parts) { p.l0 = n; p.ln = p.l.length / 11; n += p.ln; }
       const data = new Float32Array(n * 11);
+      for (const p of this.parts) if (p.url) this.photo(p.url);
       for (const p of this.parts) { data.set(p.t, p.t0 * 11); data.set(p.l, p.l0 * 11); p.t = p.l = null; }
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
@@ -455,6 +520,7 @@
       const show = (p, lines, a) => {
         const r = p.room, dim = r ? 0.35 + 0.65 * vis(r) : p.kind === "wall" && focus && p.A !== focus && p.B !== focus ? 0.5 : 1;
         gl.uniform1f(u.dim, dim); gl.uniform1f(u.alpha, a);
+        if (p.url) gl.bindTexture(gl.TEXTURE_2D, this.photo(p.url));
         if (lines) gl.drawArrays(gl.LINES, p.l0, p.ln); else gl.drawArrays(gl.TRIANGLES, p.t0, p.tn);
       };
       gl.uniform1f(u.glow, 0);
@@ -494,6 +560,802 @@
     }
     out.push(p);
     return out;
+  }
+
+  /* ================= 3D-Modelle (GLB, glTF) einlesen und klein rechnen ================= */
+
+  const b64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
+  const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+
+  /** Zerlegt eine GLB-Datei in ihren JSON-Teil und ihren Datenteil. */
+  function openGlb(buf) {
+    const v = new DataView(buf);
+    if (buf.byteLength < 20 || v.getUint32(0, true) !== 0x46546c67) throw new Error("Das ist keine GLB-Datei. Lade das Modell im Format GLB herunter.");
+    let json = null, bin = null;
+    for (let at = 12; at + 8 <= buf.byteLength; ) {
+      const len = v.getUint32(at, true), type = v.getUint32(at + 4, true);
+      if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, at + 8, len))); else if (type === 0x004e4942) bin = buf.slice(at + 8, at + 8 + len);
+      at += 8 + len;
+    }
+    if (!json) throw new Error("Die GLB-Datei ist beschädigt.");
+    return { json, bin };
+  }
+
+  /** Liest ein glTF-Modell: Dreiecke in Metern mit einer Farbe je Ecke. `load` holt Dateien, auf die es verweist. */
+  async function readModel(json, bin, load) {
+    if (json.extensionsRequired?.some((x) => /draco|meshopt/i.test(x))) throw new Error("Dieses Modell ist komprimiert gespeichert (Draco oder Meshopt). Lade es ohne Komprimierung herunter.");
+    const uri = async (u) => (/^data:/.test(u) ? (await fetch(u)).arrayBuffer() : load ? load(decodeURIComponent(u)) : Promise.reject(new Error("Das Modell besteht aus mehreren Dateien. Lade es als GLB herunter.")));
+    const buffers = await Promise.all((json.buffers ?? []).map((b, i) => (b.uri ? uri(b.uri) : i === 0 && bin ? bin : Promise.reject(new Error("Im Modell fehlen Daten.")))));
+    const TYPES = { 5120: [Int8Array, 127], 5121: [Uint8Array, 255], 5122: [Int16Array, 32767], 5123: [Uint16Array, 65535], 5125: [Uint32Array, 1], 5126: [Float32Array, 1] }, WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+    const read = (i) => {
+      const a = json.accessors[i], n = WIDTH[a.type], [T, max] = TYPES[a.componentType], out = new Float64Array(a.count * n);
+      if (a.bufferView === undefined) return { n, v: out };
+      const bv = json.bufferViews[a.bufferView], step = bv.byteStride || n * T.BYTES_PER_ELEMENT, from = (bv.byteOffset ?? 0) + (a.byteOffset ?? 0), dv = new DataView(buffers[bv.buffer]), get = "get" + T.name.replace("Array", "");
+      for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) out[k * n + c] = dv[get](from + k * step + c * T.BYTES_PER_ELEMENT, true) / (a.normalized ? max : 1);
+      return { n, v: out };
+    };
+    const pictures = new Map(), picture = async (ti) => {
+      const src = json.textures?.[ti]?.source ?? json.textures?.[ti]?.extensions?.EXT_texture_webp?.source, im = json.images?.[src];
+      if (!im) return null;
+      if (!pictures.has(src)) pictures.set(src, (async () => {
+        try {
+          const bv = im.bufferView !== undefined && json.bufferViews[im.bufferView], data = bv ? buffers[bv.buffer].slice(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength) : await uri(im.uri);
+          const bmp = await createImageBitmap(new Blob([data], { type: im.mimeType ?? (/\.png$/i.test(im.uri ?? "") ? "image/png" : "image/jpeg") })), c = document.createElement("canvas"), k = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+          c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+          const g = c.getContext("2d"); g.drawImage(bmp, 0, 0, c.width, c.height);
+          return g.getImageData(0, 0, c.width, c.height);
+        } catch { return null; }
+      })());
+      return pictures.get(src);
+    };
+    const lin = (v) => clamp(v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055, 0, 1), pos = [], col = [];
+    const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+    const local = (n) => { if (n.matrix) return n.matrix; const [x, y, z, w] = n.rotation ?? [0, 0, 0, 1], [a, b, c] = n.scale ?? [1, 1, 1], t = n.translation ?? [0, 0, 0]; return [(1 - 2 * (y * y + z * z)) * a, 2 * (x * y + z * w) * a, 2 * (x * z - y * w) * a, 0, 2 * (x * y - z * w) * b, (1 - 2 * (x * x + z * z)) * b, 2 * (y * z + x * w) * b, 0, 2 * (x * z + y * w) * c, 2 * (y * z - x * w) * c, (1 - 2 * (x * x + y * y)) * c, 0, ...t, 1]; };
+    const visit = async (i, parent) => {
+      const node = json.nodes[i], m = mul(parent, local(node));
+      for (const prim of json.meshes?.[node.mesh]?.primitives ?? []) {
+        if ((prim.mode ?? 4) !== 4 || prim.attributes.POSITION === undefined) continue;
+        const p = read(prim.attributes.POSITION), idx = prim.indices !== undefined ? read(prim.indices).v : null, mat = json.materials?.[prim.material] ?? {}, pbr = mat.pbrMetallicRoughness ?? {}, alt = mat.extensions?.KHR_materials_pbrSpecularGlossiness;
+        const f = pbr.baseColorFactor ?? alt?.diffuseFactor ?? [0.8, 0.8, 0.8, 1], base = json.materials?.[prim.material] && !pbr.baseColorFactor && !alt?.diffuseFactor ? [1, 1, 1] : f, ref = pbr.baseColorTexture ?? alt?.diffuseTexture;
+        const img = ref ? await picture(ref.index) : null, uv = ref && prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`] !== undefined ? read(prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`]).v : null, vc = prim.attributes.COLOR_0 !== undefined ? read(prim.attributes.COLOR_0) : null, count = idx ? idx.length : p.v.length / 3;
+        for (let k = 0; k + 2 < count; k += 3) {
+          const t = [0, 1, 2].map((j) => (idx ? idx[k + j] : k + j)), cu = uv && [0, 1].map((c) => (uv[t[0] * 2 + c] + uv[t[1] * 2 + c] + uv[t[2] * 2 + c]) / 3);
+          for (const j of t) {
+            const [x, y, z] = [p.v[j * 3], p.v[j * 3 + 1], p.v[j * 3 + 2]];
+            pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
+            let c = base.slice(0, 3).map(lin);
+            if (vc) c = c.map((q, n) => q * lin(vc.v[j * vc.n + n]));
+            if (img && uv) {
+              // etwas zur Dreiecksmitte hin gemessen, damit keine Nachbarfarben hineinlaufen
+              const w = [0, 1].map((n) => { const q = uv[j * 2 + n] * 0.8 + cu[n] * 0.2; return q - Math.floor(q); }), at = (Math.min(img.height - 1, (w[1] * img.height) | 0) * img.width + Math.min(img.width - 1, (w[0] * img.width) | 0)) * 4;
+              c = c.map((q, n) => (q * img.data[at + n]) / 255);
+            }
+            col.push(...c);
+          }
+        }
+        if (pos.length > 9e6 * 3) throw new Error("Das Modell ist zu fein aufgelöst. Nimm eines mit weniger Dreiecken.");
+      }
+      for (const c of node.children ?? []) await visit(c, m);
+    };
+    const roots = json.scenes?.[json.scene ?? 0]?.nodes ?? json.nodes?.map((_, i) => i) ?? [];
+    for (const r of roots) await visit(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    if (!pos.length) throw new Error("In der Datei steckt kein sichtbares Modell.");
+    return { pos, col };
+  }
+
+  /** Fasst nahe Punkte zusammen, bis höchstens `most` Dreiecke übrig sind, und packt das Ergebnis kompakt. */
+  function shrinkModel({ pos, col }, most = 5000) {
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], N = pos.length / 3;
+    for (let i = 0; i < pos.length; i++) { const k = i % 3; if (pos[i] < lo[k]) lo[k] = pos[i]; if (pos[i] > hi[k]) hi[k] = pos[i]; }
+    const size = hi.map((v, k) => Math.max(1e-6, v - lo[k])), big = Math.max(...size);
+    const weld = (res) => {
+      const ids = new Map(), sum = [], of = new Uint32Array(N), cell = big / res;
+      for (let i = 0; i < N; i++) {
+        const key = Math.round((pos[i * 3] - lo[0]) / cell) * 4194304 + Math.round((pos[i * 3 + 1] - lo[1]) / cell) * 2048 + Math.round((pos[i * 3 + 2] - lo[2]) / cell);
+        let id = ids.get(key);
+        if (id === undefined) { ids.set(key, (id = sum.length)); sum.push([0, 0, 0, 0, 0, 0, 0]); }
+        const s = sum[id]; of[i] = id; s[6]++;
+        for (let k = 0; k < 3; k++) { s[k] += pos[i * 3 + k]; s[k + 3] += col[i * 3 + k]; }
+      }
+      const tri = [], seen = new Set();
+      for (let i = 0; i < N; i += 3) { const [a, b, c] = [of[i], of[i + 1], of[i + 2]]; if (a === b || b === c || a === c) continue; const m = Math.min(a, b, c), key = a === m ? `${a},${b},${c}` : b === m ? `${b},${c},${a}` : `${c},${a},${b}`; if (!seen.has(key)) { seen.add(key); tri.push(a, b, c); } }
+      return { sum, tri };
+    };
+    let out = weld(2000);
+    if (out.tri.length / 3 > most || out.sum.length > 65000) { let a = 8, b = 2000; for (let i = 0; i < 9; i++) { const m = Math.round((a + b) / 2), t = weld(m); if (t.tri.length / 3 > most) b = m; else { a = m; out = t; } } if (out.tri.length / 3 > most) out = weld(8); }
+    const n = out.sum.length, p = new Int16Array(n * 3), c = new Uint8Array(n * 3);
+    out.sum.forEach((s, i) => { for (let k = 0; k < 3; k++) { p[i * 3 + k] = Math.round((((s[k] / s[6] - lo[k]) / size[k]) * 2 - 1) * 32767); c[i * 3 + k] = Math.round((s[k + 3] / s[6]) * 255); } });
+    return { size, tris: out.tri.length / 3, data: { p: b64(new Uint8Array(p.buffer)), c: b64(c), i: b64(new Uint8Array(Uint16Array.from(out.tri).buffer)) } };
+  }
+
+  const unpacked = new WeakMap();
+  /** Entpackt ein gespeichertes Modell: Dreiecke mit weichen oder harten Kanten und die sichtbaren Kantenlinien. */
+  function unpackModel(d) {
+    if (unpacked.has(d)) return unpacked.get(d);
+    const p = new Int16Array(unb64(d.p).buffer), c = unb64(d.c), idx = new Uint16Array(unb64(d.i).buffer), n = p.length / 3, vn = new Float32Array(n * 3), fn = [], edges = new Map(), lines = [];
+    for (let t = 0; t < idx.length; t += 3) {
+      const [a, b, q] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3], u = [0, 1, 2].map((k) => p[b + k] - p[a + k]), v = [0, 1, 2].map((k) => p[q + k] - p[a + k]), f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], len = Math.hypot(...f) || 1;
+      for (const o of [a, b, q]) for (let k = 0; k < 3; k++) vn[o + k] += f[k] / 1e6;
+      fn.push(f.map((x) => x / len));
+      for (const [i, j] of [[idx[t], idx[t + 1]], [idx[t + 1], idx[t + 2]], [idx[t + 2], idx[t]]]) { const key = i < j ? i * 65536 + j : j * 65536 + i, e = edges.get(key); e ? e.push(t / 3) : edges.set(key, [t / 3]); }
+    }
+    for (const [key, f] of edges) if (f.length === 1 || (f.length === 2 && fn[f[0]].reduce((s, x, k) => s + x * fn[f[1]][k], 0) < 0.72)) lines.push(Math.floor(key / 65536), key % 65536);
+    const out = { p, c, idx, vn, fn, lines };
+    unpacked.set(d, out);
+    return out;
+  }
+
+  /* ================= Editor: Räume, Türen, Möbel, Lampen, LiDAR-Scan und Fotos ================= */
+
+  /** Möbel im Katalog: Name, Breite, Tiefe, Höhe in Metern, Höhe über dem Boden. */
+  const CATALOG = {
+    Wohnen: { sofa: ["Sofa", 2.2, 0.95, 0.8], sofa_l: ["Ecksofa", 2.6, 2.2, 0.8], armchair: ["Sessel", 0.9, 0.9, 0.85], coffee_table: ["Couchtisch", 1.1, 0.6, 0.42], tv: ["Fernseher", 1.25, 0.06, 0.72, 0.6], shelf: ["Regal", 0.8, 0.35, 1.9], sideboard: ["Sideboard", 1.6, 0.42, 0.75], picture: ["Bild", 0.8, 0.03, 0.6, 1.3], rug: ["Teppich", 2, 1.4, 0.01], plant: ["Pflanze", 0.5, 0.5, 1.2], christmas_tree: ["Weihnachtsbaum", 1.1, 1.1, 1.9], fireplace: ["Ofen", 0.6, 0.5, 1.1] },
+    Essen: { table: ["Tisch", 1.6, 0.9, 0.75], chair: ["Stuhl", 0.46, 0.5, 0.9] },
+    Küche: { kitchen: ["Unterschrank", 0.6, 0.6, 0.92], kitchen_tall: ["Hochschrank", 0.6, 0.6, 2.1], kitchen_wall: ["Hängeschrank", 0.6, 0.35, 0.7, 1.45], stove: ["Herd", 0.6, 0.6, 0.92], sink: ["Spüle", 0.8, 0.6, 0.92], fridge: ["Kühlschrank", 0.6, 0.65, 1.85], dishwasher: ["Spülmaschine", 0.6, 0.6, 0.85] },
+    Schlafen: { bed: ["Bett", 1.6, 2.1, 0.9], nightstand: ["Nachttisch", 0.45, 0.4, 0.5], wardrobe: ["Kleiderschrank", 2, 0.6, 2.1], dresser: ["Kommode", 0.8, 0.5, 0.9] },
+    Büro: { desk: ["Schreibtisch", 1.6, 0.8, 0.75], office_chair: ["Bürostuhl", 0.65, 0.65, 1.1], tall_cabinet: ["Schrank", 0.8, 0.4, 1.9] },
+    Bad: { wc: ["WC", 0.38, 0.6, 0.8], washbasin: ["Waschbecken", 0.6, 0.45, 0.85], bathtub: ["Badewanne", 1.8, 0.8, 0.58], shower: ["Dusche", 0.9, 0.9, 2], washer: ["Waschmaschine", 0.6, 0.6, 0.85], dryer: ["Trockner", 0.6, 0.6, 0.85] },
+    Sonstiges: { box: ["Kasten", 0.6, 0.6, 0.6], worktop: ["Platte oder Stufe", 1, 0.3, 0.3], stairwell: ["Treppenöffnung", 2.5, 1, 0.02] },
+  };
+  const LAMPS = { lamp_ceiling: "Deckenlampe", lamp_table: "Tischlampe", lamp_floor: "Stehlampe", lamp_wall: "Wandlampe", led_strip: "LED-Streifen" };
+  const KIND = Object.assign({}, ...Object.values(CATALOG));
+  const isLamp = (m) => m.type in LAMPS;
+  const nameOf = (m) => m.name || LAMPS[m.type] || KIND[m.type]?.[0] || "Möbel";
+  const SCAN = { storage: "tall_cabinet", refrigerator: "fridge", stove: "stove", oven: "stove", bed: "bed", sink: "washbasin", washerDryer: "washer", toilet: "wc", bathtub: "bathtub", dishwasher: "dishwasher", table: "table", sofa: "sofa", chair: "chair", fireplace: "fireplace", television: "tv" };
+
+  /** Kopie, bei der lange Texte (Fotos) nicht verdoppelt werden. */
+  const copy = (v) => (Array.isArray(v) ? v.map(copy) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "modelle" ? { ...x } : copy(x)])) : v);
+  const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined && o[k] !== null).map((k) => [k, copy(o[k])]));
+  const uid = () => Math.random().toString(36).slice(2, 8);
+  const cm = (v) => Math.round(v * 100) / 100;
+  const mm = (v) => Math.round(v * 1000) / 1000;
+
+  /** Bringt einen Plan (eigener oder aus NeonPlan) auf das, was Raumblick braucht. */
+  function tidyPlan(b) {
+    const used = new Set((b?.floors ?? []).flatMap((f) => (f.furniture ?? []).map((m) => m.modell))), modelle = Object.fromEntries(Object.entries(b?.modelle ?? {}).filter(([k]) => used.has(k)));
+    return { ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
+      ...pick(f, ["id", "name", "height"]), id: f.id ?? uid(),
+      rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand"]) })),
+      openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style"]) })),
+      furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = Object.values(m).find((v) => typeof v === "string" && /^light\./.test(v)); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "mount_y", "name", "farbe", "foto", "modell"]), ...(light ? { entity: light } : {}) }; }),
+      placements: (f.placements ?? []).map((p) => ({ id: uid(), ...pick(p, ["id", "entity_id", "x", "z", "y", "mount"]) })),
+      walls: (f.walls ?? []).map((w) => ({ id: uid(), ...pick(w, ["id", "a", "b", "thickness", "height"]) })),
+      outdoor: (f.outdoor ?? []).filter((o) => o.area_id).map((o) => pick(o, ["id", "name", "area_id", "points"])),
+    })) };
+  }
+
+  /** Liest einen RoomPlan-Scan (iPhone oder iPad mit LiDAR). */
+  function readScan(data) {
+    const found = [];
+    (function look(v, depth) {
+      if (!v || typeof v !== "object" || depth > 6) return;
+      if (Array.isArray(v.walls) && v.walls[0]?.transform) return void found.push(v);
+      Object.values(v).forEach((x) => look(x, depth + 1));
+    })(data, 0);
+    if (!found.length && Array.isArray(data?.rooms)) data.rooms.forEach((r) => r?.objects && found.push(r));
+    if (!found.length) throw new Error("In der Datei steckt kein RoomPlan-Scan. Exportiere in der Scan-App das Format JSON, nicht USDZ.");
+    const flat = (t) => { const m = (Array.isArray(t?.[0]) ? t.flat() : Array.isArray(t) ? t : Object.values(t ?? {}).flat(3)).map(Number); return m.length === 16 && m.every(Number.isFinite) ? m : null; };
+    const list = (key) => found.flatMap((r) => r[key] ?? []).map((o) => ({ o, m: flat(o.transform), s: o.dimensions ?? [] })).filter((x) => x.m);
+    const walls = list("walls").filter((w) => w.s[0] > 0.1).map(({ m, s }) => { const k = Math.hypot(m[0], m[2]) || 1, u = [m[0] / k, m[2] / k]; return { a: [m[12] - (u[0] * s[0]) / 2, m[14] - (u[1] * s[0]) / 2], b: [m[12] + (u[0] * s[0]) / 2, m[14] + (u[1] * s[0]) / 2], len: s[0], turn: Math.atan2(u[1], u[0]), base: m[13] - (s[1] ?? 2.5) / 2 }; });
+    if (!walls.length) throw new Error("Im Scan sind keine Wände erkannt worden.");
+    const base = walls.map((w) => w.base).sort((a, b) => a - b)[walls.length >> 1];
+    // Hauptrichtung der Wände, damit der Raum gerade liegt
+    const s4 = walls.reduce((q, w) => [q[0] + w.len * Math.cos(4 * w.turn), q[1] + w.len * Math.sin(4 * w.turn)], [0, 0]), turn = Math.atan2(s4[1], s4[0]) / 4;
+    const hole = (type) => ({ m, s }) => ({ type, x: m[12], z: m[14], width: s[0] ?? 0.9, height: s[1] ?? 2, sill: type === "door" ? 0 : Math.max(0, m[13] - (s[1] ?? 1) / 2 - base) });
+    return {
+      walls, turn, holes: [...list("doors").map(hole("door")), ...list("windows").map(hole("window"))],
+      things: list("objects").map(({ o, m, s }) => {
+        const cat = typeof o.category === "string" ? o.category : Object.keys(o.category ?? {})[0] ?? "", y = Math.max(0, m[13] - (s[1] ?? 0.5) / 2 - base), type = SCAN[cat] ?? "box";
+        return { type: cat === "storage" && y > 0.9 ? "kitchen_wall" : cat === "storage" && s[1] < 1.1 ? "sideboard" : cat === "sofa" && s[2] > 1.4 ? "sofa_l" : cat === "sofa" && s[0] < 1.2 ? "armchair" : type, x: m[12], z: m[14], w: s[0] ?? 0.5, h: s[1] ?? 0.5, d: s[2] ?? 0.5, y, rot: Math.atan2(m[2], m[0]), use: true };
+      }),
+    };
+  }
+
+  /** Entzerrt den Bildausschnitt zwischen vier Ecken zu einem Rechteck. */
+  function straighten(src, corners, ratio) {
+    const W = ratio >= 1 ? 512 : Math.max(32, Math.round(512 * ratio)), H = ratio >= 1 ? Math.max(32, Math.round(512 / ratio)) : 512;
+    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = corners, dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+    const det = dx1 * dy2 - dx2 * dy1 || 1e-9, g = (sx * dy2 - dx2 * sy) / det, h = (dx1 * sy - sx * dy1) / det;
+    const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
+    const from = src.getContext("2d").getImageData(0, 0, src.width, src.height), out = document.createElement("canvas");
+    out.width = W; out.height = H;
+    const ctx = out.getContext("2d"), to = ctx.createImageData(W, H), sum = [0, 0, 0];
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const u = (i + 0.5) / W, v = (j + 0.5) / H, q = g * u + h * v + 1, x = clamp((a * u + b * v + x0) / q, 0, src.width - 1.001), y = clamp((d * u + e * v + y0) / q, 0, src.height - 1.001);
+      const X = x | 0, Y = y | 0, fx = x - X, fy = y - Y, p = (Y * src.width + X) * 4, r = p + src.width * 4, k = (j * W + i) * 4;
+      for (let c = 0; c < 3; c++) { const val = (from.data[p + c] * (1 - fx) + from.data[p + 4 + c] * fx) * (1 - fy) + (from.data[r + c] * (1 - fx) + from.data[r + 4 + c] * fx) * fy; to.data[k + c] = val; sum[c] += val; }
+      to.data[k + 3] = 255;
+    }
+    ctx.putImageData(to, 0, 0);
+    return { url: out.toDataURL("image/jpeg", 0.78), color: "#" + sum.map((s) => Math.round(s / (W * H)).toString(16).padStart(2, "0")).join("") };
+  }
+
+  const EDITOR_CSS = `
+    dialog.ed{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0b121b;color:#e8eff5;font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif);overflow:hidden}
+    dialog.ed[open]{display:flex;flex-direction:column}
+    .ed *{box-sizing:border-box}.ed .bar{display:flex;gap:6px;align-items:center;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:#0e171f}
+    .ed .bar.up{padding-top:max(8px,env(safe-area-inset-top))}.ed .bar.down{overflow-x:auto;padding-bottom:max(8px,env(safe-area-inset-bottom));scrollbar-width:none}
+    .ed .b{min-height:44px;padding:0 14px;border-radius:12px;background:#1a2631;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;flex:none}
+    .ed .b[aria-pressed=true]{background:#e8eff5;color:#0c141b}.ed .b.go{background:#ffc871;color:#281800;font-weight:600}.ed .b.bad{color:#ff9c8f}.ed .b:disabled{opacity:.4}.ed .b.sq{width:44px;padding:0}
+    .ed .grow{flex:1;min-width:0}.ed .map{position:relative;flex:1;min-height:0}.ed .map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
+    .ed .say{position:absolute;left:12px;right:12px;top:10px;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);padding:8px 14px;border-radius:12px;background:#e8eff5;color:#0c141b;font-size:14.5px;line-height:1.35;pointer-events:none}.ed .say:empty{display:none}
+    .ed .sheet{max-height:46dvh;overflow-y:auto;background:#121d27;border-radius:18px 18px 0 0;padding:14px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:grid;gap:12px;overscroll-behavior:contain}.ed .sheet[hidden]{display:none}
+    .ed .sheet h3{margin:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}.ed .sheet h4{margin:4px 0 -4px;font-size:14px;font-weight:500;color:#a9bac8}.ed .sheet p{margin:0;font-size:14.5px;line-height:1.45;color:#c3d2de}
+    .ed .top3{display:flex;align-items:center;gap:8px}.ed .top3 h3{flex:1}.ed .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.ed .wrap{display:flex;flex-wrap:wrap;gap:8px}
+    .ed label.f{display:grid;gap:4px;font-size:13px;color:#a9bac8}.ed label.f.wide{grid-column:1/-1}.ed .f input,.ed .f select{font:16px Roboto,system-ui,sans-serif;color:#e8eff5;background:#1f2d3a;border:1px solid #33444f;border-radius:10px;min-height:44px;padding:0 10px;width:100%;min-width:0}.ed .f input[type=color]{padding:4px}
+    .ed .pics{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.ed .pic{flex-direction:column;height:auto;padding:8px;white-space:normal;font-size:13px;line-height:1.25;gap:4px}.ed .pic img{width:88px;height:88px;object-fit:contain}.ed .pic small{color:#a9bac8}.ed a{color:#8fd3ff}
+    .ed .ck{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px}.ed .ck input{width:22px;height:22px;accent-color:#ffc871;flex:none}
+    @media(min-width:820px){.ed .mid{display:flex;flex:1;min-height:0}.ed .sheet{width:350px;max-height:none;border-radius:0;align-content:start;order:2}}
+    @media(max-width:819.9px){.ed .mid{display:flex;flex-direction:column;flex:1;min-height:0}}
+  `;
+
+  class Editor {
+    constructor(card, plan) {
+      this.card = card;
+      this.doc = tidyPlan(plan);
+      if (!this.doc.floors.length) this.doc.floors.push(this.emptyFloor("Erdgeschoss"));
+      this.at = Math.max(0, this.doc.floors.findIndex((f) => f.id === card._floor?.id));
+      this.hist = [copy(this.doc)]; this.pos = 0; this.sel = null; this.mode = null; this.view = null; this.fingers = new Map();
+      const d = (this.dlg = document.createElement("dialog"));
+      d.className = "ed";
+      d.innerHTML = `<div class="bar up"><button class="b sq" data-a="close" aria-label="Schließen"></button><button class="b grow" data-a="floors"></button><button class="b sq" data-a="undo" aria-label="Rückgängig"></button><button class="b sq" data-a="redo" aria-label="Wiederholen"></button><button class="b go" data-a="save">Speichern</button></div>
+        <div class="mid"><div class="map"><canvas></canvas><p class="say" role="status"></p></div><div class="sheet" hidden></div></div>
+        <div class="bar down"></div>`;
+      const icon = (a, i) => d.querySelector(`[data-a=${a}]`).append(card._icon(i));
+      icon("close", "mdi:close"); icon("undo", "mdi:undo"); icon("redo", "mdi:redo");
+      this.cv = d.querySelector("canvas"); this.g = this.cv.getContext("2d"); this.sheet = d.querySelector(".sheet"); this.say = d.querySelector(".say"); this.tools = d.querySelector(".down");
+      for (const [key, i, label] of [["room", "mdi:floor-plan", "Raum"], ["door", "mdi:door", "Tür"], ["window", "mdi:window-closed-variant", "Fenster"], ["stuff", "mdi:sofa", "Möbel"], ["lamp", "mdi:lightbulb", "Lampe"], ["scan", "mdi:cube-scan", "LiDAR-Scan"], ["look", "mdi:rotate-3d", "In 3D ansehen"], ["more", "mdi:dots-horizontal", "Mehr"]]) {
+        const b = document.createElement("button");
+        b.className = "b"; b.dataset.a = key; b.append(card._icon(i), label);
+        this.tools.append(b);
+      }
+      d.addEventListener("click", (e) => { const a = e.composedPath().find((n) => n.dataset?.a)?.dataset.a; if (a) this.act(a); });
+      d.addEventListener("cancel", (e) => { e.preventDefault(); this.sel || this.mode ? this.choose(null) : this.act("close"); });
+      d.addEventListener("keydown", (e) => this.key(e));
+      this.bind();
+      this.ro = new ResizeObserver(() => this.resize());
+    }
+
+    open() { this.card.shadowRoot.append(this.dlg); this.dlg.showModal(); this.ro.observe(this.cv); this.bars(); this.resize(); }
+    hide() { this.dlg.close(); }
+    end() { this.ro.disconnect(); this.dlg.close(); this.dlg.remove(); this.card._editor = null; }
+
+    get floor() { return this.doc.floors[this.at]; }
+    get dirty() { return this.pos > 0; }
+    emptyFloor(name) { return { id: uid(), name, height: 2.5, rooms: [], openings: [], furniture: [], placements: [], walls: [], outdoor: [] }; }
+    item(sel = this.sel) { return sel && (this.floor[{ room: "rooms", hole: "openings", stuff: "furniture", place: "placements", wall: "walls" }[sel.kind]] ?? []).find((x) => x.id === sel.id); }
+
+    /** Eine Änderung ist fertig: für „Rückgängig“ merken. */
+    done() {
+      this.hist.splice(this.pos + 1); this.hist.push(copy(this.doc));
+      if (this.hist.length > 60) this.hist.shift();
+      this.pos = this.hist.length - 1;
+      this.asked = false;
+      this.bars(); this.draw();
+    }
+    step(k) { const n = this.pos + k; if (!this.hist[n]) return; this.pos = n; this.doc = copy(this.hist[n]); this.at = Math.min(this.at, this.doc.floors.length - 1); this.bars(); this.choose(this.item() ? this.sel : null); }
+
+    bars() {
+      const q = (a) => this.dlg.querySelector(`[data-a=${a}]`);
+      q("undo").disabled = this.pos === 0; q("redo").disabled = this.pos === this.hist.length - 1; q("floors").textContent = this.floor.name;
+      for (const b of this.tools.children) b.setAttribute("aria-pressed", String(b.dataset.a === this.mode));
+    }
+    tell(text, ms = 0) { this.say.textContent = text ?? ""; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => (this.say.textContent = ""), ms); }
+
+    act(a) {
+      if (a === "undo") return this.step(-1);
+      if (a === "redo") return this.step(1);
+      if (a === "save") return this.save();
+      if (a === "close") {
+        if (this.dirty && !this.asked) { this.asked = true; return this.tell("Du hast ungespeicherte Änderungen. Tippe noch einmal auf ×, um sie zu verwerfen.", 5000); }
+        this.end(); return this.card._load();
+      }
+      if (a === "look") { this.hide(); return this.card._preview(this.doc, this.floor.id); }
+      this.choose(null);
+      this.mode = ["room", "door", "window"].includes(a) ? a : null;
+      this.bars();
+      if (a === "room") this.tell("Ziehe mit dem Finger ein Rechteck auf. Es rastet an Nachbarräumen ein.");
+      if (a === "door" || a === "window") this.tell(this.floor.rooms.length ? `Tippe auf die Wand, in die ${a === "door" ? "die Tür" : "das Fenster"} kommt.` : "Zeichne zuerst einen Raum.");
+      if (a === "stuff") this.showCatalog();
+      if (a === "lamp") this.showLamps();
+      if (a === "scan") this.showScan();
+      if (a === "floors") this.showFloors();
+      if (a === "more") this.showMore();
+    }
+
+    key(e) {
+      if (/INPUT|SELECT/.test(e.composedPath()[0].tagName)) return;
+      const it = this.item(), k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); return this.step(e.shiftKey ? 1 : -1); }
+      if (it && k && it.x !== undefined) { e.preventDefault(); it.x = cm(it.x + k[0] * 0.05); it.z = cm(it.z + k[1] * 0.05); return this.done(); }
+      if (it && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); this.remove(); }
+    }
+
+    /* ---- Formulare ---- */
+
+    choose(sel) { this.sel = sel; this.mode = null; this.scan = null; this.tell(""); this.bars(); this.form(); this.draw(); }
+    el(tag, props = {}, ...kids) { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in n && k !== "list" ? (n[k] = v) : n.setAttribute(k, v); n.append(...kids.filter((x) => x != null && x !== false)); return n; }
+    btn(label, fn, cls = "", icon) { return this.el("button", { className: "b " + cls, onclick: fn }, icon ? this.card._icon(icon) : null, label); }
+    head(title) { return this.el("div", { className: "top3" }, this.el("h3", {}, title), (() => { const b = this.btn("", () => this.choose(null), "sq", "mdi:close"); b.setAttribute("aria-label", "Schließen"); return b; })()); }
+    fill(...kids) { this.sheet.hidden = !kids.length; this.sheet.replaceChildren(...kids.filter(Boolean)); this.sheet.scrollTop = 0; this.resize(); }
+
+    /** Zahlenfeld in Zentimetern. */
+    num(label, get, set, { min = 0, max = 3000, unit = "cm", f = 100 } = {}) {
+      const i = this.el("input", { type: "number", inputMode: "decimal", min, max, step: 1, value: Math.round(get() * f) });
+      i.oninput = () => { const v = parseFloat(i.value); if (Number.isFinite(v)) { set(clamp(v, min, max) / f); this.draw(); } };
+      i.onchange = () => { i.value = Math.round(get() * f); this.done(); };
+      return this.el("label", { className: "f" }, `${label} (${unit})`, i);
+    }
+    text(label, get, set, wide = true) { const i = this.el("input", { type: "text", value: get() ?? "" }); i.oninput = () => { set(i.value); this.draw(); }; i.onchange = () => this.done(); return this.el("label", { className: "f" + (wide ? " wide" : "") }, label, i); }
+    select(label, options, get, set, wide = false) { const s = this.el("select"); for (const [v, t] of options) s.append(this.el("option", { value: v }, t)); s.value = get() ?? ""; s.onchange = () => { set(s.value || null); this.done(); }; return this.el("label", { className: "f" + (wide ? " wide" : "") }, label, s); }
+    color(label, get, set, fallback) { const i = this.el("input", { type: "color", value: get() ?? fallback }); i.oninput = () => set(i.value); i.onchange = () => this.done(); return this.el("label", { className: "f" }, label, i); }
+    areas() { return [["", "kein Bereich"], ...Object.values(this.card._hass.areas ?? {}).map((a) => [a.area_id, a.name]).sort((a, b) => a[1].localeCompare(b[1], "de"))]; }
+
+    form() {
+      const it = this.item(), k = this.sel?.kind;
+      if (!it) return this.fill();
+      const grid = (...x) => this.el("div", { className: "grid" }, ...x), wrap = (...x) => this.el("div", { className: "wrap" }, ...x), del = () => this.btn("Löschen", () => this.remove(), "bad", "mdi:delete");
+      if (k === "room") {
+        const xs = it.points.map((p) => p[0]), zs = it.points.map((p) => p[1]), size = (i, v) => (n) => { const lo = Math.min(...v()), hi = Math.max(...v()); if (n < 0.3 || hi === lo) return; this.reshape(() => it.points.forEach((p) => (p[i] = mm(lo + ((p[i] - lo) * n) / (hi - lo))))); };
+        return this.fill(this.head(it.name || "Raum"), grid(
+          this.text("Name", () => it.name, (v) => (it.name = v)),
+          this.select("Bereich in Home Assistant", this.areas(), () => it.area_id, (v) => (it.area_id = v), true),
+          this.num("Breite", () => Math.max(...it.points.map((p) => p[0])) - Math.min(...it.points.map((p) => p[0])), size(0, () => it.points.map((p) => p[0])), { min: 30 }),
+          this.num("Tiefe", () => Math.max(...it.points.map((p) => p[1])) - Math.min(...it.points.map((p) => p[1])), size(1, () => it.points.map((p) => p[1])), { min: 30 }),
+          this.select("Boden", [["wood", "Holz"], ["tiles", "Fliesen"], ["carpet", "Teppich"], ["concrete", "Beton"]], () => (it.floor_material === "oak" ? "wood" : it.floor_material === "stone" ? "tiles" : it.floor_material ?? "wood"), (v) => (it.floor_material = v)),
+          this.color("Wandfarbe", () => it.wand, (v) => (it.wand = v), "#e6dfd3")),
+          this.el("p", {}, "Ziehe Ecken und Wandmitten, um die Form zu ändern. Nachbarräume gehen mit. Am Namen verschiebst du den ganzen Raum."),
+          wrap(this.btn("Ecke einfügen", () => { this.mode = "corner"; this.tell("Tippe auf die Wand, die einen Knick bekommen soll."); }, "", "mdi:vector-point-plus"), this.btn("Wand öffnen oder schließen", () => { this.mode = "gap"; this.tell("Tippe auf die Wand dieses Raums."); }, "", "mdi:wall"), del()));
+      }
+      if (k === "hole") {
+        return this.fill(this.head(it.type === "window" ? "Fenster" : "Tür"), grid(
+          this.select("Art", [["door", "Tür"], ["window", "Fenster"], ["garage", "Garagentor"]], () => it.type, (v) => { it.type = v; if (v !== "window") it.sill = 0; }),
+          this.num("Breite", () => it.width, (v) => (it.width = v), { min: 20, max: 800 }), this.num("Höhe", () => it.height ?? 2, (v) => (it.height = v), { min: 20, max: 300 }),
+          this.num("Brüstung", () => it.sill ?? 0, (v) => (it.sill = v), { max: 250 }),
+          it.type === "door" && this.select("Türblatt", [["", "Drehtür"], ["sliding", "Schiebetür"]], () => it.style === "sliding" ? "sliding" : "", (v) => (it.style = v))),
+          this.el("p", {}, "Ziehe sie auf dem Plan an die richtige Stelle."), wrap(del()));
+      }
+      if (k === "place") return this.fill(this.head(this.card._hass.states[it.entity_id]?.attributes.friendly_name ?? it.entity_id), this.el("p", {}, "Dieses Gerät ist hier platziert. Ziehe es an die richtige Stelle."), wrap(del()));
+      if (k === "wall") return this.fill(this.head("Einzelne Wand"), grid(this.num("Höhe", () => it.height ?? 2.5, (v) => (it.height = v), { min: 10, max: 300 }), this.num("Dicke", () => it.thickness ?? 0.1, (v) => (it.thickness = v), { min: 2, max: 60 })), wrap(del()));
+      // Modelle behalten ihre Proportionen: Ein Maß ändert die anderen mit
+      const was = { w: it.w, d: it.d, h: it.h }, size = (k) => (v) => { if (!it.modell) return void (it[k] = v); const f = v / was[k]; for (const n of ["w", "d", "h"]) it[n] = was[n] * f; for (const i of this.sheet.querySelectorAll("[data-size]")) if (i.dataset.size !== k) i.value = Math.round(it[i.dataset.size] * 100); };
+      setTimeout(() => ["Breite", "Tiefe", "Höhe"].forEach((t, i) => { const f = [...this.sheet.querySelectorAll("label.f")].find((l) => l.firstChild.textContent.startsWith(t + " (")); f?.querySelector("input").setAttribute("data-size", "wdh"[i]); }));
+      const lamp = isLamp(it), turn = (a) => () => { it.rotation = ((((it.rotation ?? 0) + a) % 360) + 360) % 360; this.done(); this.form(); };
+      const photo = (side, label) => it.foto?.[side] ? this.btn(`${label} entfernen`, () => { delete it.foto[side]; if (!it.foto.vorn && !it.foto.oben) delete it.foto; this.done(); this.form(); }, "", "mdi:image-remove") : this.btn(label, () => this.takePhoto(it, side), "", "mdi:camera");
+      return this.fill(this.head(nameOf(it)), wrap(this.btn("90°", turn(90), "", "mdi:rotate-right"), this.btn("15°", turn(15), "", "mdi:rotate-right"), this.btn("Kopie", () => { const c = { ...copy(it), id: uid(), x: cm(it.x + 0.4), z: cm(it.z + 0.4) }; this.floor.furniture.push(c); this.done(); this.choose({ kind: "stuff", id: c.id }); }, "", "mdi:content-copy"), del()),
+        grid(lamp && this.select("Lampe", this.lights(), () => it.entity, (v) => (it.entity = v), true),
+          !it.modell && this.select("Art", lamp ? Object.entries(LAMPS) : Object.entries(KIND).map(([t, v]) => [t, v[0]]).concat(it.type in KIND ? [] : [[it.type, nameOf(it)]]), () => it.type, (v) => { it.type = v; this.form(); }, true),
+          this.num("Breite", () => it.w, size("w"), { min: 1 }), this.num("Tiefe", () => it.d, size("d"), { min: 1 }), !lamp && this.num("Höhe", () => it.h, size("h"), { min: 1, max: 400 }),
+          this.num("Über Boden", () => it.mount_y ?? (lamp ? { lamp_ceiling: 1.95, lamp_wall: 1.75 }[it.type] ?? 0 : 0), (v) => (it.mount_y = v), { max: 400 }),
+          this.num("Drehung", () => it.rotation ?? 0, (v) => (it.rotation = v), { max: 360, unit: "Grad", f: 1 }),
+          !lamp && this.color("Farbe", () => it.farbe ?? it.foto?.farbe, (v) => (it.farbe = v), "#a9784a"),
+          !lamp && this.text("Eigener Name", () => it.name, (v) => (it.name = v || undefined)),
+          !lamp && this.select("Leuchtet mit", [["", "nichts"], ...this.lights().slice(1)], () => it.entity, (v) => (v ? (it.entity = v) : delete it.entity), true)),
+        !lamp && !it.modell && this.el("p", {}, "Ein echtes Foto liegt danach auf der Vorderseite oder Oberseite des Möbels. Fotografiere möglichst gerade von vorn oder oben."), !lamp && !it.modell && wrap(photo("vorn", "Foto vorn"), photo("oben", "Foto oben")));
+    }
+
+    lights() { const { states, entities = {} } = this.card._hass; return [["", "Lampe wählen"], ...Object.values(states).filter((s) => s.entity_id.startsWith("light.") && !entities[s.entity_id]?.hidden).map((s) => [s.entity_id, s.attributes.friendly_name ?? s.entity_id]).sort((a, b) => a[1].localeCompare(b[1], "de"))]; }
+
+    remove() {
+      const it = this.item();
+      if (!it) return;
+      for (const key of ["rooms", "openings", "furniture", "placements", "walls"]) this.floor[key] = this.floor[key].filter((x) => x !== it);
+      if (this.sel.kind === "room") this.floor.openings = this.floor.openings.filter((o) => o.room_id !== it.id);
+      this.choose(null); this.done();
+    }
+
+    /** Mitte des sichtbaren Plans, auf 5 cm gerundet. */
+    centre() { const p = this.world(this.W / 2, this.H / 2); return p.map((v) => Math.round(v * 20) / 20); }
+    add(type, extra = {}) {
+      const [, w, d, h, y] = KIND[type] ?? ["", 0.3, 0.3, 0.3], [x, z] = this.centre(), m = { id: uid(), type, x, z, w, d, h, rotation: 0, ...(y ? { mount_y: y } : {}), ...extra };
+      this.floor.furniture.push(m); this.done(); this.choose({ kind: "stuff", id: m.id });
+      this.tell("Ziehe es an seinen Platz.", 3000);
+    }
+    showCatalog() { this.fill(this.head("Möbel hinzufügen"), this.el("div", { className: "wrap" }, this.btn("Modelle suchen", () => this.showSearch(), "go", "mdi:magnify"), this.btn("GLB-Datei laden", () => this.file(".glb,.gltf,model/gltf-binary", async (f) => {
+      this.tell("Modell wird gelesen …");
+      const buf = await f.arrayBuffer(), text = new Uint8Array(buf, 0, 1)[0] === 123, { json, bin } = text ? { json: JSON.parse(new TextDecoder().decode(buf)) } : openGlb(buf);
+      this.addModel(await readModel(json, bin), f.name.replace(/\.\w+$/, "").replace(/[_-]+/g, " "));
+    }), "", "mdi:file-import")), ...Object.entries(CATALOG).flatMap(([group, items]) => [this.el("h4", {}, group), this.el("div", { className: "wrap" }, ...Object.entries(items).map(([type, v]) => this.btn(v[0], () => this.add(type))))])); }
+    /** Setzt ein eingelesenes Modell in seiner echten Größe in den Plan. */
+    addModel(raw, name) {
+      const { size, tris, data } = shrinkModel(raw), big = Math.max(...size);
+      // glTF rechnet in Metern; manche Dateien stehen trotzdem in Zentimetern, Millimetern oder Zoll
+      const k = big >= 0.04 && big <= 6 ? 1 : [0.01, 0.001, 0.0254].find((f) => big * f >= 0.15 && big * f <= 4) ?? 1 / big, key = uid();
+      (this.doc.modelle ??= {})[key] = data;
+      const [w, h, d] = size.map((v) => Math.max(0.01, cm(v * k)));
+      const [x, z] = this.centre(), m = { id: uid(), type: "model", modell: key, name: name.slice(0, 60), x, z, w, d, h, rotation: 0 };
+      this.floor.furniture.push(m); this.done(); this.choose({ kind: "stuff", id: m.id });
+      this.tell(`${Math.round(w * 100)} × ${Math.round(d * 100)} × ${Math.round(h * 100)} cm${k === 1 ? " laut Datei" : ", Maßstab geschätzt"}. Weicht das ab, gib ein Maß ein, der Rest passt sich an.`, 9000);
+      return tris;
+    }
+
+    /** Freie Modelle von Poly Haven suchen und einsetzen. */
+    async showSearch() {
+      const WORDS = { sofa: "sofa", couch: "sofa", sessel: "armchair", stuhl: "chair", hocker: "stool", tisch: "table", couchtisch: "coffee", schreibtisch: "desk", schrank: "cabinet", kommode: "drawer", regal: "shelf", bett: "bed", nachttisch: "nightstand", lampe: "lamp", pflanze: "plant", vase: "vase", bild: "picture", fernseher: "television", uhr: "clock", korb: "basket", bank: "bench", kiste: "crate", spiegel: "mirror", buch: "book" };
+      const input = this.el("input", { type: "search", placeholder: "z. B. Sofa, Tisch, Pflanze", enterKeyHint: "search" }), list = this.el("div", { className: "grid pics" }), credit = this.el("p", {});
+      credit.append("Freie Modelle (CC0), ", this.el("a", { href: "https://polyhaven.com", target: "_blank", rel: "noopener" }, "Powered by Poly Haven"));
+      this.fill(this.head("Modelle suchen"), this.el("label", { className: "f" }, "Suchbegriff", input), list, credit);
+      const show = () => {
+        const q = input.value.trim().toLowerCase(), word = WORDS[q] ?? q, hits = Object.entries(this.library ?? {}).filter(([id, a]) => !word ? /furniture|seating|table|shelv/i.test((a.categories ?? []).join()) : [id, a.name, ...(a.categories ?? []), ...(a.tags ?? [])].join(" ").toLowerCase().includes(word)).slice(0, 40);
+        list.replaceChildren(...hits.map(([id, a]) => {
+          const s = a.dimensions, b = this.btn("", () => this.fetchModel(id, a), "pic");
+          b.append(this.el("img", { src: `https://cdn.polyhaven.com/asset_img/thumbs/${encodeURIComponent(id)}.png?width=160&height=160`, alt: "", loading: "lazy" }), this.el("span", {}, a.name ?? id), ...(Array.isArray(s) ? [this.el("small", {}, s.map((v) => Math.round(v / 10)).join(" × ") + " cm")] : []));
+          return b;
+        }));
+        this.tell(this.library && !hits.length ? "Nichts gefunden. Versuche es mit dem englischen Wort." : "");
+      };
+      input.oninput = show;
+      if (!this.library) {
+        this.tell("Lade die Liste …");
+        try { const r = await fetch("https://api.polyhaven.com/assets?type=models"); if (!r.ok) throw 0; this.library = await r.json(); } catch { return this.tell("Poly Haven ist gerade nicht erreichbar. Eine GLB-Datei kannst du trotzdem laden.", 9000); }
+      }
+      if (list.isConnected) show();
+    }
+    async fetchModel(id, info) {
+      if (this.busy) return;
+      this.busy = true;
+      this.tell(`„${info.name ?? id}“ wird geladen …`);
+      try {
+        const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error("Das Modell konnte nicht geladen werden."); return r; };
+        const files = await (await get(`https://api.polyhaven.com/files/${encodeURIComponent(id)}`)).json(), sizes = files.gltf ?? {}, best = (sizes["1k"] ?? Object.values(sizes)[0])?.gltf;
+        if (!best) throw new Error("Für dieses Modell gibt es keine passende Datei.");
+        const json = await (await get(best.url)).json();
+        this.addModel(await readModel(json, null, async (u) => { const f = best.include?.[u]; if (!f) throw new Error("Im Modell fehlt eine Datei."); return (await get(f.url)).arrayBuffer(); }), info.name ?? id);
+      } catch (err) { this.tell(err instanceof TypeError ? "Keine Verbindung zu Poly Haven." : err.message, 8000); }
+      finally { this.busy = false; }
+    }
+    showLamps() {
+      const used = new Set(this.doc.floors.flatMap((f) => [...f.furniture.map((m) => m.entity), ...f.placements.map((p) => p.entity_id)])), all = this.lights().slice(1);
+      let type = "lamp_ceiling";
+      const kinds = this.el("select", { onchange: (e) => (type = e.target.value) }, ...Object.entries(LAMPS).map(([v, t]) => this.el("option", { value: v }, t)));
+      this.fill(this.head("Lampe platzieren"), this.el("label", { className: "f" }, "Art der Lampe", kinds), this.el("div", { className: "wrap" }, ...all.map(([id, name]) => this.btn(name + (used.has(id) ? " ✓" : ""), () => this.add(type, { entity: id, ...(type === "led_strip" ? { w: 2, d: 0.04 } : {}) })))), this.el("p", {}, all.length ? "Ein Häkchen heißt: Die Lampe steht schon im Plan. Du kannst sie mehrfach setzen, wenn sie mehrere Leuchten hat." : "In Home Assistant gibt es noch keine Lampen."));
+    }
+    showFloors() {
+      const list = this.doc.floors.map((f, i) => this.el("div", { className: "top3" }, this.btn("Zeigen", () => { this.at = i; this.view = null; this.choose(null); this.resize(); this.showFloors(); }, i === this.at ? "go" : ""), this.el("div", { className: "grow" }, this.text("Name der Etage", () => f.name, (v) => (f.name = v))),
+        this.doc.floors.length > 1 ? (() => { let sure = false; const b = this.btn("", () => { if (!sure) { sure = true; return this.tell(`Noch einmal tippen löscht „${f.name}“ mit allem darin.`, 4000); } this.doc.floors.splice(i, 1); this.at = 0; this.view = null; this.done(); this.showFloors(); }, "sq bad", "mdi:delete"); b.setAttribute("aria-label", `${f.name} löschen`); return b; })() : null));
+      this.fill(this.head("Etagen"), ...list, this.btn("Etage hinzufügen", () => { this.doc.floors.push(this.emptyFloor("Neue Etage")); this.at = this.doc.floors.length - 1; this.view = null; this.done(); this.showFloors(); }, "", "mdi:plus"));
+    }
+    showMore() {
+      this.fill(this.head("Mehr"), this.btn("Plandatei laden", () => this.file(".json,application/json", async (f) => {
+        const d = JSON.parse(await f.text()), b = d.building ?? d.haus ?? d;
+        if (!Array.isArray(b.floors)) throw new Error("Das ist keine Plandatei von Raumblick oder NeonPlan.");
+        this.doc = tidyPlan(b); this.at = 0; this.view = null; this.done(); this.choose(null); this.resize(); this.tell("Plan geladen. Mit „Rückgängig“ kommst du zurück.", 5000);
+      }), "", "mdi:file-import"), this.btn("Plan als Datei sichern", () => this.share(), "", "mdi:file-export"),
+        this.btn("Einzelne Wand einfügen", () => { const [x, z] = this.centre(), w = { id: uid(), a: [x - 1, z], b: [x + 1, z], thickness: 0.1, height: 2.5 }; this.floor.walls.push(w); this.done(); this.choose({ kind: "wall", id: w.id }); this.tell("Ziehe die Enden an ihren Platz.", 3000); }, "", "mdi:wall"),
+        this.el("p", {}, "Der gespeicherte Plan liegt in diesem Dashboard. Wer das Dashboard öffnen darf, kann ihn auch lesen."));
+    }
+    file(accept, use) {
+      const i = this.el("input", { type: "file", accept, hidden: true });
+      i.onchange = async () => { const f = i.files[0]; i.remove(); if (!f) return; try { await use(f); } catch (err) { this.tell(err instanceof SyntaxError ? "Die Datei konnte nicht gelesen werden." : err.message, 7000); } };
+      this.dlg.append(i); i.click();
+    }
+    async share() {
+      const text = JSON.stringify({ format: "raumblick", version: 1, building: tidyPlan(this.doc) }), f = new File([text], "raumblick-plan.json", { type: "application/json" });
+      try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] }); } catch (err) { if (err.name === "AbortError") return; }
+      const a = this.el("a", { href: URL.createObjectURL(f), download: f.name }); this.dlg.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+
+    /* ---- Foto ---- */
+
+    takePhoto(it, side) {
+      this.file("image/*", async (f) => {
+        const url = URL.createObjectURL(f), img = new Image();
+        try { img.src = url; await img.decode(); } catch { throw new Error("Dieses Bild kann der Browser nicht öffnen. Nimm ein JPG oder PNG."); } finally { URL.revokeObjectURL(url); }
+        const k = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight)), src = document.createElement("canvas");
+        src.width = Math.round(img.naturalWidth * k); src.height = Math.round(img.naturalHeight * k);
+        src.getContext("2d", { willReadFrequently: true }).drawImage(img, 0, 0, src.width, src.height);
+        const m = 0.1; this.photo = { src, it, side, c: [[m, m], [1 - m, m], [1 - m, 1 - m], [m, 1 - m]].map(([x, y]) => [x * src.width, y * src.height]) };
+        const back = () => { this.photo = null; this.tell(""); this.form(); this.draw(); };
+        this.tell(`Ziehe die vier Punkte auf die Ecken der ${side === "vorn" ? "Vorderseite" : "Oberseite"}.`);
+        this.fill(this.el("h3", {}, `Foto für ${nameOf(it)}`), this.el("div", { className: "wrap" }, this.btn("Übernehmen", () => {
+          const r = straighten(src, this.photo.c, side === "vorn" ? it.w / it.h : it.w / it.d);
+          it.foto = { ...(it.foto ?? {}), [side]: r.url, ...(side === "vorn" || !it.foto?.farbe ? { farbe: r.color } : {}) };
+          back(); this.done(); this.tell("Foto liegt auf dem Möbel. Schau es dir in 3D an.", 5000);
+        }, "go"), this.btn("Abbrechen", back)));
+        this.draw();
+      });
+    }
+    photoBox() { const { src } = this.photo, k = Math.min((this.W - 40) / src.width, (this.H - 70) / src.height); return { k, x: (this.W - src.width * k) / 2, y: 50 + (this.H - 60 - src.height * k) / 2 }; }
+
+    /* ---- LiDAR-Scan ---- */
+
+    showScan() {
+      this.fill(this.head("Möbel aus einem LiDAR-Scan"), this.el("p", {}, "Der Scan selbst läuft in einer App auf einem iPhone Pro oder iPad Pro, die Apples RoomPlan nutzt. Scanne einen Raum, exportiere ihn als JSON und lade die Datei hier."), this.btn("Scan laden (JSON)", () => this.file(".json,application/json,text/plain", async (f) => { this.scan = { ...readScan(JSON.parse(await f.text())), k: 0, dx: 0, dz: 0 }; this.scanStart(); }), "go", "mdi:cube-scan"));
+    }
+    scanStart() {
+      const s = this.scan, size = (pts) => { const x = pts.map((p) => p[0]), z = pts.map((p) => p[1]); return [Math.max(...x) - Math.min(...x), Math.max(...z) - Math.min(...z)]; };
+      const [w, d] = size(s.walls.flatMap((q) => [q.a, q.b]).map((p) => this.spin(p, -s.turn)));
+      const fit = (r) => { const [a, b] = size(r.points); return Math.min(Math.abs(a - w) + Math.abs(b - d), Math.abs(a - d) + Math.abs(b - w)); };
+      const best = [...this.floor.rooms].sort((a, b) => fit(a) - fit(b))[0];
+      s.room = best && fit(best) < 1.6 ? best.id : "";
+      this.scanTurn(); this.scanForm();
+    }
+    spin([x, z], a) { const c = Math.cos(a), n = Math.sin(a); return [x * c - z * n, x * n + z * c]; }
+    /** Beste der vier Lagen: Maße und Türen müssen zum Raum passen. */
+    scanTurn() {
+      const s = this.scan, r = this.floor.rooms.find((x) => x.id === s.room);
+      if (!r) return;
+      const holes = this.floor.openings.filter((o) => o.room_id === r.id || this.edges(r).some((e) => { const p = this.holeAt(o); return p && this.off(e, p).d < 0.25; })).map((o) => this.holeAt(o)).filter(Boolean);
+      let best = 1e9, k0 = 0;
+      for (let k = 0; k < 4; k++) {
+        s.k = k;
+        const p = this.scanPlace(), xs = p.walls.flatMap((w) => [w.a[0], w.b[0]]), zs = p.walls.flatMap((w) => [w.a[1], w.b[1]]), rx = r.points.map((q) => q[0]), rz = r.points.map((q) => q[1]);
+        let cost = 3 * (Math.abs(Math.max(...xs) - Math.max(...rx)) + Math.abs(Math.max(...zs) - Math.max(...rz)));
+        for (const h of p.holes) cost += Math.min(2, ...holes.map((q) => Math.hypot(q[0] - h.x, q[1] - h.z)));
+        if (cost < best) { best = cost; k0 = k; }
+      }
+      s.k = k0;
+    }
+    /** Der Scan, gedreht und in den gewählten Raum (oder in die Bildmitte) gelegt. */
+    scanPlace() {
+      const s = this.scan, a = -s.turn + (s.k * Math.PI) / 2, r = this.floor.rooms.find((x) => x.id === s.room), pts = s.walls.flatMap((w) => [w.a, w.b]).map((p) => this.spin(p, a));
+      const mid = (l, i) => (Math.min(...l.map((p) => p[i])) + Math.max(...l.map((p) => p[i]))) / 2, to = r ? [mid(r.points, 0), mid(r.points, 1)] : (s.spot ??= this.centre()), d = [to[0] - mid(pts, 0) + s.dx, to[1] - mid(pts, 1) + s.dz];
+      const put = (p) => { const q = this.spin(p, a); return [cm(q[0] + d[0]), cm(q[1] + d[1])]; };
+      return { walls: s.walls.map((w) => ({ a: put(w.a), b: put(w.b) })), holes: s.holes.map((h) => { const [x, z] = put([h.x, h.z]); return { ...h, x, z }; }), things: s.things.map((t) => { const [x, z] = put([t.x, t.z]); return { ...t, x, z, rot: t.rot + a }; }) };
+    }
+    scanForm() {
+      const s = this.scan, name = (t) => KIND[t.type]?.[0] ?? "Möbel";
+      const room = this.el("select", { onchange: (e) => { s.room = e.target.value; s.dx = s.dz = 0; this.scanTurn(); this.draw(); } }, this.el("option", { value: "" }, "als neuen Raum anlegen"), ...this.floor.rooms.map((r) => this.el("option", { value: r.id }, r.name || "Raum")));
+      room.value = s.room;
+      this.tell("Ziehe den Scan zurecht, falls er nicht genau sitzt.", 5000);
+      this.fill(this.el("h3", {}, `${s.things.length} Möbel erkannt`), this.el("label", { className: "f" }, "Gehört zu diesem Raum", room),
+        this.el("div", {}, ...s.things.map((t) => this.el("label", { className: "ck" }, this.el("input", { type: "checkbox", checked: t.use, onchange: (e) => { t.use = e.target.checked; this.draw(); } }), `${name(t)}, ${Math.round(t.w * 100)} × ${Math.round(t.d * 100)} × ${Math.round(t.h * 100)} cm`))),
+        this.el("div", { className: "wrap" }, this.btn("Übernehmen", () => this.scanTake(), "go"), this.btn("90° drehen", () => { s.k = (s.k + 1) % 4; this.draw(); }, "", "mdi:rotate-right"), this.btn("Abbrechen", () => this.choose(null))));
+      this.draw();
+    }
+    scanTake() {
+      const s = this.scan, p = this.scanPlace(), f = this.floor;
+      if (!s.room) {
+        const xs = p.walls.flatMap((w) => [w.a[0], w.b[0]]), zs = p.walls.flatMap((w) => [w.a[1], w.b[1]]), [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)].map(cm);
+        const r = { id: uid(), name: "Neuer Raum", points: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], floor_material: "wood" };
+        f.rooms.push(r);
+        for (const h of p.holes) { const e = this.edges(r).map((e) => ({ e, ...this.off(e, [h.x, h.z]) })).sort((a, b) => a.d - b.d)[0]; if (e.d < 0.6) f.openings.push({ id: uid(), room_id: r.id, edge: e.e.i, offset: cm(e.t), width: cm(h.width), type: h.type, sill: cm(h.sill), height: cm(h.height) }); }
+      }
+      const n = p.things.filter((t) => t.use);
+      for (const t of n) f.furniture.push({ id: uid(), type: t.type, x: t.x, z: t.z, w: cm(t.w), d: cm(t.d), h: cm(t.h), rotation: Math.round(((((t.rot * 180) / Math.PI) % 360) + 360) % 360), ...(t.y > 0.12 ? { mount_y: cm(t.y) } : {}) });
+      this.done(); this.choose(null);
+      this.tell(`${n.length} Möbel übernommen. Steht eines verkehrt herum, tippe es an und drehe es.`, 7000);
+    }
+
+    /* ---- Geometrie ---- */
+
+    edges(r) { return r.points.map((a, i) => { const b = r.points[(i + 1) % r.points.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; return { r, i, a, b, len, u: [(b[0] - a[0]) / len, (b[1] - a[1]) / len] }; }); }
+    off(e, p) { const x = p[0] - e.a[0], z = p[1] - e.a[1], t = clamp(x * e.u[0] + z * e.u[1], 0, e.len); return { t, d: Math.hypot(x - e.u[0] * t, z - e.u[1] * t) }; }
+    nearWall(p, rooms = this.floor.rooms) { return rooms.flatMap((r) => this.edges(r)).map((e) => ({ e, ...this.off(e, p) })).sort((a, b) => a.d - b.d)[0]; }
+    holeAt(o) { const r = this.floor.rooms.find((x) => x.id === o.room_id), e = r && this.edges(r)[o.edge]; return e && [e.a[0] + e.u[0] * o.offset, e.a[1] + e.u[1] * o.offset]; }
+    /** Ändert Räume und hängt Türen und Fenster danach wieder an ihre Stelle. */
+    reshape(change) {
+      const was = this.floor.openings.map((o) => [o, this.holeAt(o)]);
+      change();
+      for (const [o, p] of was) { const r = this.floor.rooms.find((x) => x.id === o.room_id); if (!r || !p) continue; const n = this.nearWall(p, [r]); o.edge = n.e.i; o.offset = mm(n.t); }
+    }
+    snap(v, axis, skip) {
+      let best = Math.round(v * 20) / 20, d = 10 / this.view.s;
+      for (const r of this.floor.rooms) if (r !== skip) for (const p of r.points) if (Math.abs(p[axis] - v) < d) { d = Math.abs(p[axis] - v); best = p[axis]; }
+      return best;
+    }
+    /** Möbel rasten an den Wänden ihres Raums ein. */
+    dock(m, x, z) {
+      x = Math.round(x * 20) / 20; z = Math.round(z * 20) / 20;
+      const q = (((m.rotation ?? 0) % 180) + 180) % 180, r = this.floor.rooms.find((o) => inside([x, z], o.points));
+      if (!r || (q !== 0 && q !== 90)) return [x, z];
+      const hw = (q ? m.d : m.w) / 2, hd = (q ? m.w : m.d) / 2, pos = [x, z], half = [hw, hd];
+      for (const e of this.edges(r)) {
+        const ax = Math.abs(e.u[0]) > 0.99 ? 1 : Math.abs(e.u[1]) > 0.99 ? 0 : -1;
+        if (ax < 0 || this.off(e, pos).d > half[ax] + 0.3) continue;
+        const line = e.a[ax], s = Math.sign(pos[ax] - line) || 1, want = line + s * (half[ax] + 0.08);
+        if (Math.abs(pos[ax] - want) < 0.12) pos[ax] = cm(want);
+      }
+      return pos;
+    }
+
+    /* ---- Zeichnen ---- */
+
+    resize() {
+      const w = this.cv.clientWidth, h = this.cv.clientHeight, k = Math.min(devicePixelRatio || 1, 2);
+      if (!w || !h) return;
+      const dx = this.W ? (w - this.W) / 2 : 0, dy = this.H ? (h - this.H) / 2 : 0;
+      this.W = w; this.H = h; this.k = k; this.cv.width = Math.round(w * k); this.cv.height = Math.round(h * k);
+      if (!this.view) {
+        const pts = this.floor.rooms.flatMap((r) => r.points), x = pts.map((p) => p[0]), z = pts.map((p) => p[1]);
+        const b = pts.length ? [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)] : [0, 0, 8, 8], s = Math.min((w - 40) / (b[2] - b[0]), (h - 60) / (b[3] - b[1]));
+        this.view = { s, x: w / 2 - ((b[0] + b[2]) / 2) * s, y: h / 2 - ((b[1] + b[3]) / 2) * s };
+      } else {
+        this.view.x += dx; this.view.y += dy;
+        const it = this.item(), p = it && (it.x !== undefined ? [it.x, it.z] : this.sel.kind === "hole" ? this.holeAt(it) : null);
+        if (p) { const [sx, sy] = this.px(p); this.view.x += clamp(sx, 50, w - 50) - sx; this.view.y += clamp(sy, 60, h - 50) - sy; }
+      }
+      this.draw();
+    }
+    px(p) { return [this.view.x + p[0] * this.view.s, this.view.y + p[1] * this.view.s]; }
+    world(x, y) { return [(x - this.view.x) / this.view.s, (y - this.view.y) / this.view.s]; }
+
+    draw() {
+      const { g, view } = this;
+      if (!view || !this.W) return;
+      g.setTransform(this.k, 0, 0, this.k, 0, 0); g.clearRect(0, 0, this.W, this.H);
+      if (this.photo) return this.drawPhoto();
+      const path = (pts) => { g.beginPath(); pts.forEach((p, i) => { const q = this.px(p); i ? g.lineTo(...q) : g.moveTo(...q); }); };
+      g.lineWidth = 1; g.strokeStyle = "#16222d"; g.beginPath();
+      const [x0, z0] = this.world(0, 0).map(Math.floor), [x1, z1] = this.world(this.W, this.H);
+      for (let x = x0; x <= x1; x++) { const [a] = this.px([x, 0]); g.moveTo(a, 0); g.lineTo(a, this.H); }
+      for (let z = z0; z <= z1; z++) { const [, a] = this.px([0, z]); g.moveTo(0, a); g.lineTo(this.W, a); }
+      g.stroke();
+      const f = this.floor, it = this.item();
+      for (const r of [...f.outdoor.map((o) => ({ ...o, out: true })), ...f.rooms]) { path(r.points); g.closePath(); g.fillStyle = r.out ? "#13211c" : r === it ? "#2b4560" : "#1b2b3a"; g.fill(); }
+      const wall = clamp(view.s * 0.12, 2, 12);
+      for (const r of f.rooms) for (const e of this.edges(r)) { path([e.a, e.b]); g.setLineDash(r.wall_heights?.[e.i] === 0 ? [6, 6] : []); g.lineWidth = r.wall_heights?.[e.i] === 0 ? 1.5 : wall; g.lineCap = "round"; g.strokeStyle = r === it ? "#8fd3ff" : "#7d93a6"; g.stroke(); }
+      g.setLineDash([]);
+      for (const w of f.walls) { path([w.a, w.b]); g.lineWidth = Math.max(2, view.s * (w.thickness ?? 0.1)); g.strokeStyle = w === it ? "#8fd3ff" : "#64798b"; g.stroke(); }
+      for (const o of f.openings) {
+        const r = f.rooms.find((x) => x.id === o.room_id), e = r && this.edges(r)[o.edge], c = this.holeAt(o);
+        if (!c) continue;
+        const h = o.width / 2, a = [c[0] - e.u[0] * h, c[1] - e.u[1] * h], b = [c[0] + e.u[0] * h, c[1] + e.u[1] * h];
+        path([a, b]); g.lineCap = "butt"; g.lineWidth = wall + 3; g.strokeStyle = o === it ? "#ffc871" : "#0b121b"; g.stroke();
+        path([a, b]); g.lineWidth = Math.max(2, wall * 0.45); g.strokeStyle = o.type === "window" ? "#6fd6ea" : "#c89a6a"; g.stroke();
+      }
+      const order = [...f.furniture].sort((a, b) => isLamp(a) - isLamp(b) || (a.mount_y ?? 0) - (b.mount_y ?? 0));
+      for (const m of order) this.drawThing(m, m === it);
+      for (const p of f.placements) { const [x, y] = this.px([p.x, p.z]); g.beginPath(); g.arc(x, y, 7, 0, 7); g.fillStyle = p === it ? "#ffc871" : "#8a7bd8"; g.fill(); }
+      g.textAlign = "center"; g.textBaseline = "middle"; g.font = "600 13px Roboto,system-ui,sans-serif";
+      for (const r of f.rooms) { const c = centroid(r.points), [x, y] = this.px(c), t = r.name || "Raum"; g.lineWidth = 4; g.strokeStyle = "#0b121bcc"; g.strokeText(t, x, y); g.fillStyle = "#e8eff5"; g.fillText(t, x, y); }
+      if (this.sel?.kind === "room" && it) {
+        g.font = "500 12px Roboto,system-ui,sans-serif";
+        for (const e of this.edges(it)) {
+          const m = this.px([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2]), n = [e.u[1], -e.u[0]], s = inside([(e.a[0] + e.b[0]) / 2 + n[0] * 0.1, (e.a[1] + e.b[1]) / 2 + n[1] * 0.1], it.points) ? 1 : -1, t = `${Math.round(e.len * 100)}`;
+          g.fillStyle = "#8fd3ff"; g.fillRect(m[0] - 7, m[1] - 7, 14, 14);
+          if (e.len * view.s > 44) { const q = [m[0] + n[0] * s * 20, m[1] + n[1] * s * 20]; g.lineWidth = 3; g.strokeStyle = "#0b121b"; g.strokeText(t, ...q); g.fillStyle = "#c9e6fb"; g.fillText(t, ...q); }
+        }
+        for (const p of it.points) { const q = this.px(p); g.beginPath(); g.arc(...q, 9, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#2a7fb8"; g.stroke(); }
+      }
+      if (this.sel?.kind === "wall" && it) for (const p of [it.a, it.b]) { g.beginPath(); g.arc(...this.px(p), 9, 0, 7); g.fillStyle = "#fff"; g.fill(); }
+      if (this.rect) { const [a, b] = this.rect; path([a, [b[0], a[1]], b, [a[0], b[1]]]); g.closePath(); g.fillStyle = "#8fd3ff33"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#8fd3ff"; g.stroke(); const q = this.px([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); g.fillStyle = "#fff"; g.fillText(`${Math.round(Math.abs(b[0] - a[0]) * 100)} × ${Math.round(Math.abs(b[1] - a[1]) * 100)} cm`, ...q); }
+      if (this.scan?.walls) {
+        const p = this.scanPlace();
+        g.lineWidth = 3; g.strokeStyle = "#ffc871"; for (const w of p.walls) { path([w.a, w.b]); g.stroke(); }
+        for (const t of p.things) if (t.use) this.drawThing({ ...t, rotation: (t.rot * 180) / Math.PI }, true);
+      }
+    }
+    corners(m) { const a = ((m.rotation ?? 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const u = (i * m.w) / 2, v = (j * m.d) / 2; return [m.x + u * c - v * s, m.z + u * s + v * c]; }); }
+    drawThing(m, on) {
+      const { g } = this, [x, y] = this.px([m.x, m.z]);
+      if (isLamp(m) && m.type !== "led_strip") { g.beginPath(); g.arc(x, y, on ? 11 : 8, 0, 7); g.fillStyle = "#ffc871"; g.fill(); if (on) { g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke(); } return; }
+      const c = this.corners(m).map((p) => this.px(p));
+      g.beginPath(); c.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath();
+      g.globalAlpha = on ? 0.95 : (m.mount_y ?? 0) > 1.6 || m.h > 1.9 && m.w * m.d > 2.5 ? 0.25 : 0.8;
+      g.fillStyle = on ? "#c98d3c" : isLamp(m) ? "#ffc871" : m.farbe ?? m.foto?.farbe ?? "#3f5871"; g.fill();
+      g.globalAlpha = 1; g.lineWidth = on ? 2.5 : 1; g.strokeStyle = on ? "#ffe2b0" : "#8aa3b8"; g.stroke();
+      // Strich an der Vorderseite
+      g.beginPath(); g.moveTo(...c[2]); g.lineTo(...c[3]); g.lineWidth = on ? 5 : 2.5; g.stroke();
+    }
+    drawPhoto() {
+      const { g } = this, { src, c } = this.photo, b = this.photoBox(), p = c.map(([x, y]) => [b.x + x * b.k, b.y + y * b.k]);
+      g.drawImage(src, b.x, b.y, src.width * b.k, src.height * b.k);
+      g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath(); g.lineWidth = 2.5; g.strokeStyle = "#ffc871"; g.stroke();
+      for (const q of p) { g.beginPath(); g.arc(...q, 13, 0, 7); g.fillStyle = "#ffc871aa"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke(); }
+    }
+
+    /* ---- Finger und Maus ---- */
+
+    hit(x, y) {
+      const f = this.floor, p = this.world(x, y), r = 16 / this.view.s, near = (q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < r;
+      const on = (m) => { const a = -((m.rotation ?? 0) * Math.PI) / 180, [u, v] = this.spin([p[0] - m.x, p[1] - m.z], a), pad = Math.max(0.03, 5 / this.view.s); return Math.abs(u) < m.w / 2 + pad && Math.abs(v) < m.d / 2 + pad; };
+      const lamp = f.furniture.find((m) => isLamp(m) && (near([m.x, m.z]) || (m.type === "led_strip" && on(m)))), place = f.placements.find((q) => near([q.x, q.z])), hole = f.openings.map((o) => ({ o, c: this.holeAt(o) })).find(({ o, c }) => c && Math.hypot(c[0] - p[0], c[1] - p[1]) < Math.max(r, Math.min(o.width / 2, 0.45)));
+      const thing = f.furniture.filter((m) => !isLamp(m) && on(m)).sort((a, b) => a.w * a.d - b.w * b.d)[0], wall = f.walls.find((w) => this.off({ a: w.a, len: Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1e-6, u: [(w.b[0] - w.a[0]) / (Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1), (w.b[1] - w.a[1]) / (Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1)] }, p).d < r * 0.6), room = f.rooms.find((q) => inside(p, q.points));
+      return lamp ? { kind: "stuff", id: lamp.id } : place ? { kind: "place", id: place.id } : hole ? { kind: "hole", id: hole.o.id } : thing ? { kind: "stuff", id: thing.id } : wall ? { kind: "wall", id: wall.id } : room ? { kind: "room", id: room.id } : null;
+    }
+
+    /** Was ein Zug ab hier bewegt; null heißt: den Plan verschieben. */
+    grab(x, y) {
+      const p = this.world(x, y), it = this.item(), close = (q, r = 24) => { const s = this.px(q); return Math.hypot(s[0] - x, s[1] - y) < r; };
+      if (this.photo) { const b = this.photoBox(), c = this.photo.c.map((q) => [b.x + q[0] * b.k, b.y + q[1] * b.k]), i = c.map((q, i) => [Math.hypot(q[0] - x, q[1] - y), i]).sort((a, b) => a[0] - b[0])[0]; return i[0] < 44 ? { soft: true, move: (mx, my) => { this.photo.c[i[1]] = [clamp((mx - b.x) / b.k, 0, this.photo.src.width), clamp((my - b.y) / b.k, 0, this.photo.src.height)]; } } : { soft: true, move: () => {} }; }
+      if (this.scan?.walls) { const s = this.scan, d0 = [s.dx, s.dz]; return { soft: true, move: (mx, my) => { const q = this.world(mx, my); s.dx = d0[0] + q[0] - p[0]; s.dz = d0[1] + q[1] - p[1]; } }; }
+      if (this.mode === "room") { const a = [this.snap(p[0], 0), this.snap(p[1], 1)]; return { soft: true, move: (mx, my) => { const q = this.world(mx, my); this.rect = [a, [this.snap(q[0], 0), this.snap(q[1], 1)]]; }, end: () => { const r = this.rect; this.rect = null; if (r && Math.abs(r[1][0] - r[0][0]) > 0.3 && Math.abs(r[1][1] - r[0][1]) > 0.3) this.newRoom(r); } }; }
+      if (!it || this.mode) return null;
+      const far = [it.x - p[0], it.z - p[1]];
+      if (this.sel.kind === "stuff" || this.sel.kind === "place") {
+        const h = this.hit(x, y);
+        if (h?.id !== it.id && !close([it.x, it.z])) return null;
+        return { move: (mx, my) => { const q = this.world(mx, my), x2 = q[0] + far[0], z2 = q[1] + far[1]; [it.x, it.z] = this.sel.kind === "stuff" && !isLamp(it) ? this.dock(it, x2, z2) : [Math.round(x2 * 20) / 20, Math.round(z2 * 20) / 20]; } };
+      }
+      if (this.sel.kind === "hole") { if (!close(this.holeAt(it), 34)) return null; const r = this.floor.rooms.find((q) => q.id === it.room_id); return { move: (mx, my) => { const n = this.nearWall(this.world(mx, my), [r]); it.edge = n.e.i; it.offset = cm(clamp(n.t, Math.min(it.width / 2, n.e.len / 2), Math.max(n.e.len - it.width / 2, n.e.len / 2))); } }; }
+      if (this.sel.kind === "wall") {
+        const end = [it.a, it.b].find((q) => close(q));
+        if (end) return { move: (mx, my) => { const q = this.world(mx, my); end[0] = this.snap(q[0], 0); end[1] = this.snap(q[1], 1); } };
+        if (this.hit(x, y)?.id !== it.id) return null;
+        const a = [...it.a], b = [...it.b];
+        return { move: (mx, my) => { const q = this.world(mx, my), dx = Math.round((q[0] - p[0]) * 20) / 20, dz = Math.round((q[1] - p[1]) * 20) / 20; it.a = [cm(a[0] + dx), cm(a[1] + dz)]; it.b = [cm(b[0] + dx), cm(b[1] + dz)]; } };
+      }
+      // Raum: Ecke, Wandmitte oder alles
+      const all = () => this.floor.rooms.flatMap((r) => r.points), corner = it.points.find((q) => close(q));
+      if (corner) { const c0 = [...corner], same = all().filter((q) => Math.hypot(q[0] - c0[0], q[1] - c0[1]) < 0.03); return { move: (mx, my) => { const q = this.world(mx, my); this.reshape(() => same.forEach((s) => { s[0] = this.snapFree(q[0], 0, same); s[1] = this.snapFree(q[1], 1, same); })); } }; }
+      const edge = this.edges(it).find((e) => close([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2]));
+      if (edge) {
+        const n = [-edge.u[1], edge.u[0]], on = new Set([it.points[edge.i], it.points[(edge.i + 1) % it.points.length]]);
+        // Nachbarwände gehen mit, wenn sie überwiegend auf dieser Wand liegen; sonst würden Räume schief
+        for (const r of this.floor.rooms) if (r !== it) for (const e of this.edges(r)) {
+          const t = [e.a, e.b].map((q) => (q[0] - edge.a[0]) * edge.u[0] + (q[1] - edge.a[1]) * edge.u[1]), d = [e.a, e.b].map((q) => Math.abs((q[0] - edge.a[0]) * n[0] + (q[1] - edge.a[1]) * n[1]));
+          if (Math.max(...d) < 0.03 && Math.min(edge.len, Math.max(...t)) - Math.max(0, Math.min(...t)) > e.len * 0.5) { on.add(r.points[e.i]); on.add(r.points[(e.i + 1) % r.points.length]); }
+        }
+        const pts = [...on].map((q) => [q, [...q]]), ax = Math.abs(n[0]) > 0.99 ? 0 : Math.abs(n[1]) > 0.99 ? 1 : -1;
+        return { move: (mx, my) => { const q = this.world(mx, my); let d = (q[0] - p[0]) * n[0] + (q[1] - p[1]) * n[1]; if (ax >= 0) { const v = pts[0][1][ax] + n[ax] * d; d = (this.snapFree(v, ax, pts.map((t) => t[0])) - pts[0][1][ax]) * n[ax]; } this.reshape(() => pts.forEach(([t, o]) => { t[0] = mm(o[0] + n[0] * d); t[1] = mm(o[1] + n[1] * d); })); } };
+      }
+      if (!close(centroid(it.points), 34)) return null;
+      const start = it.points.map((q) => [...q]), stuff = [...this.floor.furniture, ...this.floor.placements].filter((m) => inside([m.x, m.z], start)).map((m) => [m, m.x, m.z]);
+      return { move: (mx, my) => { const q = this.world(mx, my), dx = this.snap(start[0][0] + q[0] - p[0], 0, it) - start[0][0], dz = this.snap(start[0][1] + q[1] - p[1], 1, it) - start[0][1]; it.points.forEach((t, i) => { t[0] = mm(start[i][0] + dx); t[1] = mm(start[i][1] + dz); }); stuff.forEach(([m, a, b]) => { m.x = cm(a + dx); m.z = cm(b + dz); }); } };
+    }
+    snapFree(v, axis, own) { let best = Math.round(v * 20) / 20, d = 10 / this.view.s; for (const r of this.floor.rooms) for (const p of r.points) if (!own.includes(p) && Math.abs(p[axis] - v) < d) { d = Math.abs(p[axis] - v); best = p[axis]; } return best; }
+
+    newRoom([a, b]) {
+      const [x0, x1] = [a[0], b[0]].sort((p, q) => p - q), [z0, z1] = [a[1], b[1]].sort((p, q) => p - q), r = { id: uid(), name: "Neuer Raum", points: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], floor_material: "wood" };
+      this.floor.rooms.push(r); this.done(); this.choose({ kind: "room", id: r.id });
+    }
+
+    tap(x, y) {
+      const p = this.world(x, y), it = this.item();
+      if (this.photo || this.scan?.walls) return;
+      if (this.mode === "room") return this.newRoom([[this.snap(p[0] - 1.5, 0), this.snap(p[1] - 1.5, 1)], [this.snap(p[0] + 1.5, 0), this.snap(p[1] + 1.5, 1)]]);
+      if (this.mode === "door" || this.mode === "window") {
+        const n = this.nearWall(p);
+        if (!n || n.d > Math.max(0.5, 26 / this.view.s)) return this.tell("Tippe genau auf eine Wand.", 3000);
+        const door = this.mode === "door", width = Math.min(door ? 0.9 : 1.2, n.e.len), o = { id: uid(), room_id: n.e.r.id, edge: n.e.i, offset: cm(clamp(n.t, width / 2, Math.max(width / 2, n.e.len - width / 2))), width, type: this.mode, sill: door ? 0 : 0.9, height: door ? 2.01 : 1.2 };
+        this.floor.openings.push(o); this.done(); return this.choose({ kind: "hole", id: o.id });
+      }
+      if ((this.mode === "corner" || this.mode === "gap") && it?.points) {
+        const n = this.nearWall(p, [it]), gap = this.mode === "gap";
+        if (n.d > Math.max(0.5, 26 / this.view.s)) return this.tell("Tippe genau auf eine Wand dieses Raums.", 3000);
+        const hs = (it.wall_heights ??= it.points.map(() => null));
+        while (hs.length < it.points.length) hs.push(null);
+        if (gap) hs[n.e.i] = hs[n.e.i] === 0 ? null : 0;
+        else {
+          // Stufe: zwei Punkte, damit sich die Hälfte der Wand verschieben lässt
+          const q = [cm(n.e.a[0] + n.e.u[0] * n.t), cm(n.e.a[1] + n.e.u[1] * n.t)];
+          this.reshape(() => { it.points.splice(n.e.i + 1, 0, [...q], [...q]); hs.splice(n.e.i + 1, 0, null, hs[n.e.i]); it.points[n.e.i + 2] = [cm(q[0] + n.e.u[1] * 0.0), q[1]]; const m = [-n.e.u[1], n.e.u[0]], s = inside([q[0] + n.e.u[0] * 0.1 + m[0] * 0.1, q[1] + n.e.u[1] * 0.1 + m[1] * 0.1], it.points) ? 1 : -1, k = (n.e.i + 3) % it.points.length; for (const t of [it.points[n.e.i + 2], it.points[k]]) { t[0] = cm(t[0] + m[0] * s * 0.5); t[1] = cm(t[1] + m[1] * s * 0.5); } });
+        }
+        this.mode = null; this.done(); this.form(); return this.tell(gap ? "" : "Ziehe jetzt Ecken und Wandmitten zurecht.", 4000);
+      }
+      this.choose(this.hit(x, y));
+    }
+
+    bind() {
+      const cv = this.cv, at = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, span = () => { const [a, b] = [...this.fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; };
+      const zoom = (k, x, y) => { const v = this.view, s = clamp(v.s * k, 8, 400); v.x = x - ((x - v.x) * s) / v.s; v.y = y - ((y - v.y) * s) / v.s; v.s = s; };
+      cv.addEventListener("pointerdown", (e) => {
+        const p = at(e);
+        this.fingers.set(e.pointerId, p);
+        try { cv.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
+        if (this.fingers.size === 1) this.drag = { p, last: p, what: this.grab(...p) };
+        else if (this.fingers.size === 2) { this.drag = { moved: true, two: span() }; this.rect = null; }
+      });
+      cv.addEventListener("pointermove", (e) => {
+        if (!this.fingers.has(e.pointerId) || !this.drag) return;
+        const p = at(e), d = this.drag;
+        this.fingers.set(e.pointerId, p);
+        if (d.two) { if (this.fingers.size < 2 || this.photo) return; const n = span(); zoom(n.d / d.two.d, ...n.c); this.view.x += n.c[0] - d.two.c[0]; this.view.y += n.c[1] - d.two.c[1]; d.two = n; return this.draw(); }
+        if (!d.moved && Math.hypot(p[0] - d.p[0], p[1] - d.p[1]) < 7) return;
+        d.moved = true;
+        if (d.what) d.what.move(...p); else { this.view.x += p[0] - d.last[0]; this.view.y += p[1] - d.last[1]; }
+        d.last = p; this.draw();
+      });
+      const up = (e) => {
+        const d = this.drag, p = at(e);
+        this.fingers.delete(e.pointerId);
+        if (this.fingers.size || !d) return;
+        this.drag = null;
+        if (d.what?.end && d.moved) d.what.end(); else if (d.what && d.moved && !d.what.soft) { this.done(); this.form(); } else if (!d.moved && e.type === "pointerup") this.tap(...p);
+        this.draw();
+      };
+      cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+      cv.addEventListener("wheel", (e) => { e.preventDefault(); if (this.photo) return; zoom(Math.exp(-e.deltaY * 0.0015), ...at(e)); this.draw(); }, { passive: false });
+    }
+
+    async save() {
+      const b = this.dlg.querySelector("[data-a=save]");
+      b.disabled = true; b.textContent = "Speichert …";
+      try { await this.card._savePlan(this.doc); this.end(); }
+      catch (err) { if (!this.dlg.open) this.dlg.showModal(); this.tell(err.message ?? "Speichern hat nicht geklappt.", 9000); }
+      finally { b.disabled = false; b.textContent = "Speichern"; }
+    }
   }
 
   class RaumblickCard extends HTMLElement {
@@ -570,7 +1432,7 @@
     _build() {
       const root = this.shadowRoot;
       if (!this._card) {
-        root.innerHTML = `<style>${CSS}</style><ha-card><div class="neo"></div><canvas class="gl" aria-hidden="true"></canvas><canvas class="cv" aria-hidden="true"></canvas><div class="top"></div>
+        root.innerHTML = `<style>${CSS}${EDITOR_CSS}</style><ha-card><div class="neo"></div><canvas class="gl" aria-hidden="true"></canvas><canvas class="cv" aria-hidden="true"></canvas><div class="top"></div>
           <p class="hint"></p><nav class="rooms" aria-label="Räume"></nav>
           <section class="panel" aria-live="off"><div class="head"><h2></h2><span></span><button class="x" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="list"></div></section></ha-card>`;
         this._card = root.querySelector("ha-card");
@@ -595,17 +1457,19 @@
       const job = (this._job = {});
       let floors = null, source = "plan";
       if (this._config.grundriss) floors = this._fromConfig(this._config.grundriss);
+      else if (this._config.haus?.floors?.length) { this._raw = this._config.haus; floors = this._fromNeonPlan(this._raw); source = "haus"; }
       else {
         try {
           const plan = this._config.plan;
           const { building } = await this._hass.callWS({ type: "neonplan3d/building/get", ...(plan && plan !== "main" ? { plan } : {}) });
           floors = this._fromNeonPlan(building);
+          this._raw = building;
           this._subscribe();
         } catch { /* NeonPlan ist nicht installiert */ }
-        if (!floors?.length) { floors = this._fromAreas(); source = "raster"; }
+        if (!floors?.length) { floors = this._fromAreas(); source = "raster"; this._raw = null; }
       }
-      if (job !== this._job) return;
-      this._floors = floors;
+      if (job !== this._job || this._editor?.showing) return;
+      this._floors = floors.length ? floors : this._fromAreas();
       this._source = source;
       const want = String(this._config.etage ?? "").toLowerCase();
       const keep = this._floors.find((f) => f.id === this._floor?.id);
@@ -616,6 +1480,53 @@
       this._refresh();
       this._resize();
       this._mountNeo();
+    }
+
+    /* ---------- Bearbeiten ---------- */
+
+    _edit() {
+      const plan = this._raw ?? { floors: this._floors.map((f) => ({ id: f.id, name: f.name, rooms: f.rooms.map((r) => ({ id: r.id, name: r.label, area_id: r.area, points: r.pts })) })) };
+      this._leave();
+      this._editor = new Editor(this, plan);
+      this._editor.open();
+    }
+
+    /** Zeigt den Entwurf in 3D, ohne zu speichern. */
+    _preview(doc, id) {
+      const ed = this._editor;
+      ed.showing = true;
+      this._floors = this._fromNeonPlan(copy(doc));
+      if (!this._floors.length) { ed.showing = false; ed.dlg.showModal(); return ed.tell("Zeichne zuerst einen Raum.", 3000); }
+      this._floor = this._floors.find((f) => f.id === id) ?? this._floors[0];
+      this._room = null;
+      this._link(); this._tabs(); this._refresh(); this._resize();
+      const bar = document.createElement("div"), back = document.createElement("button"), save = document.createElement("button");
+      bar.className = "draft";
+      back.textContent = "Weiter bearbeiten"; save.textContent = "Speichern"; save.className = "go";
+      const away = () => { bar.remove(); ed.showing = false; this._leave(); };
+      back.onclick = () => { away(); ed.dlg.showModal(); ed.resize(); };
+      save.onclick = () => { away(); ed.save(); };
+      bar.append(back, save);
+      this._card.append(bar);
+    }
+
+    /** Legt den Plan in der Konfiguration dieser Karte ab, also im Dashboard. */
+    async _savePlan(doc) {
+      const haus = tidyPlan(doc);
+      if (JSON.stringify(haus).length > 3e6) throw new Error("Der Plan ist mit den Fotos zu groß geworden. Entferne ein paar Fotos oder Modelle.");
+      const first = location.pathname.split("/")[1], url_path = !first || first === "lovelace" ? null : first, found = [];
+      let config;
+      try { config = copy(await this._hass.callWS({ type: "lovelace/config", url_path, force: true })); } catch { throw new Error("Dieses Dashboard lässt sich nicht lesen. Sichere den Plan unter „Mehr“ als Datei."); }
+      (function look(v) { if (!v || typeof v !== "object") return; if (v.type === "custom:raumblick-card") found.push(v); Object.values(v).forEach(look); })(config);
+      const plain = (c) => JSON.stringify({ ...c, haus: null }), mine = found.find((c) => plain(c) === plain(this._config)) ?? (found.length === 1 ? found[0] : null);
+      if (!mine) throw new Error("Die Karte wurde im Dashboard nicht gefunden. Lade die Seite neu oder sichere den Plan unter „Mehr“ als Datei.");
+      mine.haus = haus;
+      try { await this._hass.callWS({ type: "lovelace/config/save", url_path, config }); } catch (err) { throw new Error(`Home Assistant hat das Speichern abgelehnt: ${err.message ?? err.code ?? "unbekannter Grund"}`); }
+      this._config = { ...this._config, haus };
+      this._editor = null;
+      this._unsub?.then((stop) => stop?.()).catch(() => {});
+      this._unsub = null;
+      await this._load();
     }
 
     /* ---------- Die 3D-Ansicht von NeonPlan ---------- */
@@ -678,7 +1589,7 @@
     }
 
     _subscribe() {
-      if (this._unsub || this._config?.grundriss || !this._hass?.connection?.subscribeMessage) return;
+      if (this._unsub || this._config?.grundriss || this._config?.haus || !this._hass?.connection?.subscribeMessage) return;
       const plan = this._config?.plan;
       let first = true;
       this._unsub = this._hass.connection.subscribeMessage(() => { if (first) first = false; else this._load(); },
@@ -693,7 +1604,7 @@
       const lights = (m) => [...new Set(Object.values(m).filter((v) => typeof v === "string" && /^light\./.test(v)))];
       return (b?.floors ?? []).map((f) => {
         const rooms = (f.rooms ?? []).filter((r) => r.points?.length > 2).map((r) => ({
-          id: r.id, name: r.name, area: r.area_id, pts: r.points, walls: true, floor: r.floor_material, heights: r.wall_heights ?? [],
+          id: r.id, name: r.name, area: r.area_id, pts: r.points, walls: true, floor: r.floor_material, wand: r.wand, heights: r.wall_heights ?? [],
           hidden: r.hidden ?? [], extra: r.panel ?? [], openings: (f.openings ?? []).filter((o) => o.room_id === r.id && !o.wall),
         }));
         this._shareWalls(rooms);
@@ -707,10 +1618,10 @@
           free: (f.walls ?? []).filter((w) => w.a && w.b).map((w) => ({ a: w.a, b: w.b, h: Math.min(w.height ?? 2.5, 2.5), t: w.thickness ?? 0.1 })),
           spots: [
             ...(f.placements ?? []).map((p) => ({ id: p.entity_id, x: p.x, z: p.z, y: p.y, type: { floor: "lamp_floor", table: "lamp_table", wall: "lamp_wall" }[p.mount] })),
-            ...(f.furniture ?? []).flatMap((m) => lights(m).map((id) => ({ id, x: m.x, z: m.z, y: m.mount_y, w: m.w, type: m.type, rot: ((m.rotation || 0) * Math.PI) / 180 }))),
+            ...(f.furniture ?? []).flatMap((m) => lights(m).map((id) => ({ id, x: m.x, z: m.z, y: m.mount_y, w: m.w, h: m.h, type: m.type, rot: ((m.rotation || 0) * Math.PI) / 180 }))),
           ],
-          boxes: (f.furniture ?? []).filter((m) => m.w > 0 && m.d > 0 && m.h > 0 && !m.show_if && !lights(m).length && rooms.some((r) => inside([m.x, m.z], r.pts)))
-            .map((m) => ({ type: m.type, x: m.x, y: m.mount_y ?? 0, z: m.z, w: m.w, d: m.d, h: m.h, rot: ((m.rotation || 0) * Math.PI) / 180 })),
+          boxes: (f.furniture ?? []).filter((m) => m.w > 0 && m.d > 0 && m.h > 0 && !m.show_if && !/^(lamp_|led_)/.test(m.type) && rooms.some((r) => inside([m.x, m.z], r.pts)))
+            .map((m) => ({ type: m.type, x: m.x, y: m.mount_y ?? 0, z: m.z, w: m.w, d: m.d, h: m.h, rot: ((m.rotation || 0) * Math.PI) / 180, farbe: m.farbe ?? m.foto?.farbe, foto: m.foto, modell: b.modelle?.[m.modell] })),
         };
       }).filter((f) => f.rooms.length);
     }
@@ -928,8 +1839,16 @@
         top.append(b);
         return { f, b, n };
       });
+      if (this._hass.user?.is_admin && this._config.editor !== false && !this._config.grundriss && !this._editor) {
+        const e = document.createElement("button");
+        e.className = "floor pen";
+        e.append(this._icon("mdi:pencil"));
+        e.setAttribute("aria-label", "Grundriss bearbeiten");
+        e.onclick = () => this._edit();
+        top.append(e);
+      }
       this.shadowRoot.querySelector(".hint").textContent = this._source === "raster"
-        ? "Vorläufiges Raster aus deinen Bereichen. Zeichne den Grundriss in NeonPlan 3D, dann erscheint er hier."
+        ? "Vorläufiges Raster aus deinen Bereichen. Mit dem Stift zeichnest du deinen Grundriss."
         : "Raum antippen, seitlich wischen zum Drehen";
       this._roomNav();
     }
@@ -1179,7 +2098,7 @@
     _style() { return STYLES[this._config.stil] ? this._config.stil : "neon"; }
 
     _draw() {
-      try { this._scene ??= new Scene(this._gl); }
+      try { if (!this._scene) { this._scene = new Scene(this._gl); this._scene.onphoto = () => this._frame(); } }
       catch (err) {
         if (!this._noGl) { this._noGl = true; console.warn("Raumblick:", err); const h = this.shadowRoot.querySelector(".hint"); h.textContent = "Dieses Gerät kann die 3D-Ansicht nicht zeigen."; }
         return false;

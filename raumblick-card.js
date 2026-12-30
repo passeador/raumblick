@@ -16,6 +16,7 @@
  *   zusatz:                    # Geräte, die zusätzlich in einem Raum erscheinen (z. B. Steckdosen)
  *     buro: [switch.xyz]
  *   editor: true               # false: kein Stift zum Bearbeiten
+ *   live: { kamera: false }    # schaltet wetter, auto, energie, haushalt, musik oder kamera ab (sonst im Editor)
  *   strom: true                # zeigt live, wie viel Strom die messenden Geräte gerade brauchen
  *   stil: neon                 # neon | auto (nach Tageszeit) | wohnlich | hell | modell
  *   ansicht: eigen             # eigen: die 3D-Ansicht dieser Karte | neonplan: die Karte von NeonPlan 3D einbetten
@@ -27,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "5.0.0";
+  const VERSION = "6.0.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -76,7 +77,7 @@
     :host{display:block}
     ha-card{display:block;box-sizing:border-box;position:relative;overflow:hidden;height:var(--rb-h,480px);background:radial-gradient(120% 90% at 50% 35%,#18242f,#0a1016 75%);color:#e8eff5;border:0;font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif)}
     canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:pointer}
-    .neo{position:absolute;inset:0;display:none}.neo>*{display:block;height:100%}.has-neo .neo{display:block}.gl{pointer-events:none}.voll .cv{touch-action:none}.has-neo canvas,.has-neo .hint{display:none}
+    .neo{position:absolute;inset:0;display:none}.neo>*{display:block;height:100%}.has-neo .neo{display:block}.gl,.sky,.fx{pointer-events:none}.voll .cv{touch-action:none}.has-neo canvas,.has-neo .hint,.has-neo .dock{display:none}
     button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
     button:focus-visible,input:focus-visible{outline:2px solid #8fd3ff;outline-offset:2px}
     .top{position:absolute;left:12px;top:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
@@ -115,7 +116,7 @@
     .note{margin:0;padding:8px 6px;font-size:14px;color:#a9bac8;line-height:1.4}
     .hint{position:absolute;left:14px;bottom:10px;right:14px;font-size:13px;color:#a9bac8;margin:0;pointer-events:none}.open .hint{display:none}.day .hint{color:#3d4247}
     .top .whole{width:44px;padding:0;justify-content:center}.top .whole i{display:none}.slim .top{gap:5px}.slim .top button{padding:0 11px}.slim .top .whole,.slim .top .pen{padding:0}
-    .mark.sun{pointer-events:auto;background:#ffd75e;color:#2a1c00;height:32px;padding:0 11px;border-radius:16px;font-size:14px}
+    .mark.sun{background:#ffd75e;color:#2a1c00;height:32px;padding:0 11px;border-radius:16px;font-size:14px}
     .hint a{color:inherit;pointer-events:auto}
     .top .pen{margin-left:auto;width:44px;min-height:44px;padding:0;justify-content:center}
     .marks{position:absolute;inset:0;overflow:hidden;pointer-events:none}.has-neo .marks{display:none}
@@ -124,6 +125,18 @@
     .mark.w1{background:#c9e6fb;color:#0b2233}.mark.w2{background:#ffc871;color:#281800}.mark.w3{background:#ff7f5c;color:#2b0a00}
     .use{display:grid;gap:8px;border-radius:12px;background:#1a2631;padding:12px}.use h3{margin:0;font-size:15px;font-weight:500;display:flex;justify-content:space-between}.use button{display:grid;grid-template-columns:1fr auto;gap:4px 10px;text-align:left;font-size:14px;min-height:34px;align-items:center}.use i{grid-column:1/-1;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--w,#8fd3ff) var(--p,0%),#33444f var(--p,0%))}.use b,.use h3 span{font-weight:500;font-variant-numeric:tabular-nums}
     .open .mark{pointer-events:auto;height:38px;min-width:38px;justify-content:center;padding:0 10px;border-radius:19px;font-size:14px;--mdc-icon-size:21px}.open .mark::after{content:"";position:absolute;inset:-4px}
+    .dock{position:absolute;left:0;right:0;bottom:max(34px, calc(var(--rb-safe, 0px) + 24px));display:flex;gap:6px;padding:0 12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.dock::-webkit-scrollbar{display:none}.open .dock{display:none}ha-card:has(.draft) .dock{display:none}
+    .dock button{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;max-width:210px;padding:0 14px 0 11px;border-radius:22px;background:#0c141be0;font-size:14px;font-variant-numeric:tabular-nums;--mdc-icon-size:20px}.dock span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dock .an{background:#ffc871;color:#281800}.dock .rot{background:#ff6f5c;color:#2b0500}
+    .mark.tap{height:32px;padding:0 11px;border-radius:16px;font-size:14px;color:#e8eff5}.mark.tap::after{content:"";position:absolute;inset:-6px}.mark.tap.on,.mark.tap.sun{color:#281800}.mark.car{box-shadow:inset 0 -3px 0 var(--k,#4fd08a)}
+    .mark.play{width:44px;height:44px;padding:0;border-radius:22px;justify-content:center;background-size:cover;background-position:center;border:2px solid #fff}.mark.bild ha-icon,.pic.bild ha-icon{visibility:hidden}.mark.play::before{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #8fd3ff;animation:rb-ping 2.2s ease-out infinite}.mark.gut{background:#4fd08a;color:#04210f}
+    .fact{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px 0 12px;border-radius:12px;background:#1a2631;font-size:15px;text-align:left;--mdc-icon-size:20px}.fact ha-icon{color:#8ea3b4;flex:none}.fact span{flex:1}.fact b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}.fact[hidden],.use [hidden],.media [hidden],.chips [hidden]{display:none}
+    .big{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:#1a2631;text-align:left;--mdc-icon-size:44px;flex-wrap:wrap}.big b{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}.big small{font-size:14px}.big>i{flex-basis:100%;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--w,#4fd08a) var(--p,0%),#33444f var(--p,0%))}
+    .days{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;border-radius:12px;background:#1a2631;padding:10px 4px;text-align:center;font-size:14px}.days:empty{display:none}.days div{display:grid;gap:4px;justify-items:center}.days span{color:#a9bac8}.days b{font-weight:600}
+    .chips button[aria-pressed=true]{background:#e8eff5;color:#0c141b}.done{min-height:36px;padding:0 12px;border-radius:10px;background:#24333f;font-size:13.5px;flex:none;margin-right:4px}
+    .todo{display:grid;gap:6px}.row.alarm{background:#5a1f1a}.row.fertig ha-icon{color:#4fd08a}.row.batterie ha-icon,.row.post ha-icon{color:#ffc871}
+    .media{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;align-items:center;border-radius:12px;background:#1a2631;padding:10px 12px;--c:#8fd3ff}.pic{width:64px;height:64px;border-radius:10px;background:#24333f center/cover;display:grid;place-items:center;color:#8ea3b4;--mdc-icon-size:28px}.keys{grid-column:1/-1;display:flex;justify-content:center;gap:6px}.keys .act{background:#24333f;border-radius:22px}.media .zeit{grid-column:1/-1;height:3px;border-radius:2px;background:linear-gradient(90deg,#8fd3ff var(--p,0%),#33444f var(--p,0%))}.media input{grid-column:1/-1;width:100%!important}.media.off{opacity:.55}
+    .wall{display:grid;gap:8px}.wall figure{margin:0;border-radius:12px;overflow:hidden;background:#1a2631}.wall .bild{aspect-ratio:16/9;background:#05090d;overflow:hidden;display:grid}.wall img{width:100%;height:100%;object-fit:cover;display:block}.wall .leer img{opacity:0}.wall .leer .bild::after{content:"Kein Standbild";grid-area:1/1;place-self:center;color:#a9bac8;font-size:14px}.wall figcaption{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 14px;font-size:15px}.wall figcaption span{flex:1}.wall figcaption button{min-height:40px;min-width:40px;padding:0 12px;border-radius:10px;background:#24333f;font-size:14px}
+    .slim.topic .panel{max-height:58%}
     @keyframes rb-ping{to{transform:scale(1.7);opacity:0}}
     .draft{position:absolute;left:0;right:0;bottom:max(12px, var(--rb-safe, 0px));display:flex;gap:8px;justify-content:center;z-index:2}.draft button{min-height:46px;padding:0 18px;border-radius:23px;background:#e8eff5;color:#0c141b;font-size:15px;font-weight:600}.draft .go{background:#ffc871}.open .draft{display:none}
     ha-card:has(.draft) .hint{display:none}
@@ -157,30 +170,31 @@
   // c.a kodiert das Material: 0 = glatt, 1 = Holzdielen, 2 = Fliesen
   const FRAG = `#version 300 es
   precision highp float; in vec3 vp; in vec3 vn; in vec4 vc; flat in float vg; out vec4 o;
-  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 paper; uniform vec4 sun; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24];
+  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 paper; uniform vec4 sun; uniform vec4 fog; uniform float snow; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24];
   float seam(float x,float w){ float d=abs(fract(x/w)-.5)*w*2.; float f=fwidth(x)*1.5; return smoothstep(w-.012-f,w-.004,d); }
   void main(){
     vec3 b=vc.rgb;
     if(vc.a>.5&&vc.a<1.5){ float row=floor(vp.z/.16); float s=max(seam(vp.z,.16),seam(vp.x+mod(row*.77,1.9),1.9)*.8); b*=1.-planks*s; b*=1.+planks*.35*(fract(sin(row*12.9898+floor((vp.x+mod(row*.77,1.9))/1.9)*78.23)*43758.5)-.5); }
     if(vc.a>2.5) b=texture(tex,vc.rg).rgb; else if(vc.a>1.5){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
-    if(glow>0.){ o=vec4(b,alpha); return; }
-    vec3 N=normalize(vn);
+    float far=1./gl_FragCoord.w, mist=fog.a>0.?1.-exp(-pow(far*fog.a,2.)):0.;
+    if(glow>0.){ o=vec4(b,alpha*(1.-mist)); return; }
+    vec3 N=normalize(vn); if(snow>0.&&vg>-1.5) b=mix(b,vec3(.95,.97,1.),snow*smoothstep(.55,.9,N.y));
     float sky=.72+.2*N.y+.1*N.x+.06*N.z; sky*=mix(.8,1.,clamp(vp.y/.5+max(N.y,0.),0.,1.));
     vec3 L=vec3(ambient*sky)+max(dot(N,sun.xyz),0.)*sun.w*vec3(1.,.95,.86);
     for(int i=0;i<count;i++){ if(abs(lg[i]-vg)>.5) continue; vec3 d=lp[i]-vp; float q=dot(d,d); float w=.3+.7*max(dot(N,normalize(d)),0.); L+=lc[i]*w/(1.+.42*q); }
-    vec3 e=b*L; if(paper.r<0.) e*=dim; vec3 q=1.-exp(-e*1.35); if(paper.r>=0.) q=mix(paper,q,dim); o=vec4(q,alpha);
+    vec3 e=b*L; if(paper.r<0.) e*=dim; vec3 q=1.-exp(-e*1.35); if(paper.r>=0.) q=mix(paper,q,dim); q=mix(q,fog.rgb,mist); o=vec4(q,alpha);
   }`;
 
   class Scene {
     constructor(canvas) {
-      const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "low-power" });
+      const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, powerPreference: "low-power" });
       if (!gl) throw new Error("WebGL 2 fehlt");
       this.gl = gl;
       const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
       const prog = (this.prog = gl.createProgram());
       gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      this.u = Object.fromEntries(["m", "alpha", "dim", "ambient", "planks", "glow", "paper", "sun", "count", "lp", "lc", "lg"].map((n) => [n, gl.getUniformLocation(prog, n)]));
+      this.u = Object.fromEntries(["m", "alpha", "dim", "ambient", "planks", "glow", "paper", "sun", "fog", "snow", "count", "lp", "lc", "lg"].map((n) => [n, gl.getUniformLocation(prog, n)]));
       this.a = ["p", "n", "c", "g"].map((n) => gl.getAttribLocation(prog, n));
       this.buf = gl.createBuffer();
       this.vao = gl.createVertexArray();
@@ -393,6 +407,7 @@
         this.box(0, 0, 0, len, w.h, w.t, hex(st.wall), { edge: st.top });
       }
       this.o = { x: 0, y: 0, z: 0, rot: 0 };
+      if (floor.car) { this.group = floor.car.r?.group ?? -1; this.car({ ...floor.car, y: 0, room: floor.car.r }, st); }
       this.fixtures(rooms);
       this.upload();
     }
@@ -507,17 +522,17 @@
 
     /* ---- Zeichnen ---- */
 
-    draw({ matrix, lights, toCam, focus, vis, lit, sun }) {
+    draw({ matrix, lights, toCam, focus, vis, lit, sun, fog, snow }) {
       const { gl, u, st } = this;
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-      gl.clearColor(...st.bg, 1);
+      fog ? gl.clearColor(0, 0, 0, 0) : gl.clearColor(...st.bg, 1);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
       gl.useProgram(this.prog); gl.bindVertexArray(this.vao);
       gl.uniformMatrix4fv(u.m, false, matrix);
-      gl.uniform1f(u.ambient, st.ambient * (sun ? (st.day ? 1.02 : 1.05) : 1)); gl.uniform4fv(u.sun, sun ?? [0, 1, 0, 0]); gl.uniform1f(u.planks, st.planks); gl.uniform3fv(u.paper, st.day ? st.bg : [-1, 0, 0]);
+      gl.uniform1f(u.ambient, st.ambient * (sun ? (st.day ? 1.02 + 0.75 * (1 - sun[3] / 0.8) : 1.05) : 1)); gl.uniform4fv(u.sun, sun ?? [0, 1, 0, 0]); gl.uniform4fv(u.fog, fog ?? [0, 0, 0, 0]); gl.uniform1f(u.snow, snow ?? 0); gl.uniform1f(u.planks, st.planks); gl.uniform3fv(u.paper, st.day ? st.bg : [-1, 0, 0]);
       const on = lights.slice(0, 24);
       gl.uniform1i(u.count, on.length);
       if (on.length) { gl.uniform3fv(u.lp, on.flatMap((l) => l.p)); gl.uniform3fv(u.lc, on.flatMap((l) => l.c)); gl.uniform1fv(u.lg, on.map((l) => l.g)); }
@@ -525,7 +540,7 @@
       const mid = focus?.mid, depth = (p) => p[0] * toCam[0] + p[1] * toCam[1];
       const ease1 = (p, goal) => { p.a = Math.abs(goal - p.a) < 0.02 ? goal : p.a + (goal - p.a) * 0.18; if (p.a !== goal) moving = true; };
       for (const p of this.parts) {
-        if (p.outside) { p.a = 1; continue; }
+        if (p.outside) { p.a = p.see ?? 1; continue; }
         if (p.kind === "wall") {
           // Wände, hinter denen man etwas sehen will, werden durchsichtig
           const s = p.n[0] * toCam[0] + p.n[1] * toCam[1] > 0, front = s ? p.A : p.B, back = s ? p.B : p.A;
@@ -731,8 +746,8 @@
 
   /** Bringt einen Plan (eigener oder aus NeonPlan) auf das, was Raumblick braucht. */
   function tidyPlan(b) {
-    const used = new Set((b?.floors ?? []).flatMap((f) => (f.furniture ?? []).map((m) => m.modell))), modelle = Object.fromEntries(Object.entries(b?.modelle ?? {}).filter(([k]) => used.has(k)));
-    return { ...(b?.stil ? { stil: b.stil } : {}), ...houseOf(b), ...(b?.strom !== undefined ? { strom: !!b.strom } : {}), ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
+    const used = new Set((b?.floors ?? []).flatMap((f) => (f.furniture ?? []).map((m) => m.modell))).add(b?.live?.automodell?.modell), modelle = Object.fromEntries(Object.entries(b?.modelle ?? {}).filter(([k]) => used.has(k)));
+    return { ...(b?.stil ? { stil: b.stil } : {}), ...houseOf(b), ...(b?.live && Object.keys(b.live).length ? { live: copy(b.live) } : {}), ...(b?.strom !== undefined ? { strom: !!b.strom } : {}), ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
       ...pick(f, ["id", "name", "height", "elevation"]), id: f.id ?? uid(),
       rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand"]) })),
       openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style"]) })),
@@ -945,15 +960,18 @@
         // Anbauten ohne Etage darüber (Carport, Lager) bekommen ein flaches Dach
         this.group = -1;
         if (dach?.type !== "none" && f !== base?.top) for (const r of rooms) if (!up.some((q) => inside(centroid(r.pts), q.pts))) {
-          this.part({ kind: "site" });
+          this.part(house.live?.platz?.r === r ? { kind: "stuff", see: 0.3 } : { kind: "site" });
           const c = centroid(r.pts), out = r.pts.map(([x, z]) => [x + Math.sign(x - c[0]) * 0.25, z + Math.sign(z - c[1]) * 0.25]), y0 = f.height, y1 = y0 + 0.18;
           for (const t of triangles(out)) this.poly(t.map(([x, z]) => [x, y1, z]), [0, 1, 0], pal.roof);
           for (const t of triangles(out)) this.poly(t.map(([x, z]) => [x, y0, z]), [0, -1, 0], pal.roof);
           out.forEach((p, i) => { const q = out[(i + 1) % out.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, m = [(q[1] - p[1]) / l, 0, -(q[0] - p[0]) / l], s = m[0] * (p[0] - c[0]) + m[2] * (p[1] - c[1]) < 0 ? -1 : 1; this.quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], m.map((v) => v * s), pal.roof); this.line([p[0], y1, p[1]], [q[0], y1, q[1]], hex(st.top)); });
         }
-        for (const p of this.parts.slice(from)) { p.outside = true; for (const l of [p.t, p.l]) for (let i = 1; i < l.length; i += 11) l[i] += f.elevation; }
+        for (const p of this.parts.slice(from)) { p.outside = true; if (p.kind === "wall" && house.live?.platz?.r && (p.A === house.live.platz.r || p.B === house.live.platz.r) && !(p.A && p.B)) p.see = 0.3; for (const l of [p.t, p.l]) for (let i = 1; i < l.length; i += 11) l[i] += f.elevation; }
       }
       if (base && dach && dach.type !== "none") this.roof(base, dach, pal, st);
+      if (house.car) { this.group = -1; this.car({ ...house.car, outside: true }, st); }
+      if (house.live?.stelle) this.bins(house.live.tonnen, house.live.stelle, st);
+      this.group = -1;
       if (u) this.surroundings(u, ground, pal, st, floors);
       else { this.part({ kind: "site" }); const y = -0.2, R = 26, cx = base ? (base.x0 + base.x1) / 2 : 0, cz = base ? (base.z0 + base.z1) / 2 : 0, ring = Array.from({ length: 64 }, (_, i) => [cx + Math.cos((i / 32) * Math.PI) * R, y, cz + Math.sin((i / 32) * Math.PI) * R]); this.poly(ring, [0, 1, 0], pal.green); ring.forEach((p, i) => this.line(p, ring[(i + 1) % 64], pal.contour)); }
       this.upload();
@@ -970,6 +988,7 @@
       for (const g of gables) { const [a, b, c] = g, n = Math.abs(a[0] - b[0]) < 1e-6 ? [Math.sign(a[0] - (base.x0 + base.x1) / 2), 0, 0] : [0, 0, Math.sign(a[2] - (base.z0 + base.z1) / 2)]; this.poly(g, n, hex(st.wallOut)); g.forEach((p, i) => this.line(p, g[(i + 1) % g.length], hex(st.line))); void b; void c; }
       // Photovoltaik: Reihen ab der Traufe, u entlang der Traufe, v die Schräge hinauf
       this.part({ kind: "site" });
+      this.group = -2;
       for (const pv of d.pv ?? []) {
         const f = faces.find((x) => x.key === pv.face && x.o);
         if (!f) continue;
@@ -982,6 +1001,7 @@
           this.line(at(a + w / 2, b, 0.272), at(a + w / 2, b + h, 0.272), pal.pvEdge.map((v, i) => v * 0.45 + pal.pv[i] * 0.55));
         }
       }
+      this.group = -1;
     },
 
     surroundings(u, ground, pal, st, floors) {
@@ -1146,7 +1166,7 @@
       const icon = (a, i) => d.querySelector(`[data-a=${a}]`).append(card._icon(i));
       icon("close", "mdi:close"); icon("undo", "mdi:undo"); icon("redo", "mdi:redo");
       this.cv = d.querySelector("canvas"); this.g = this.cv.getContext("2d"); this.sheet = d.querySelector(".sheet"); this.say = d.querySelector(".say"); this.tools = d.querySelector(".down");
-      for (const [key, i, label] of [["room", "mdi:floor-plan", "Raum"], ["door", "mdi:door", "Tür"], ["window", "mdi:window-closed-variant", "Fenster"], ["stuff", "mdi:sofa", "Möbel"], ["lamp", "mdi:lightbulb", "Lampe"], ["device", "mdi:motion-sensor", "Gerät"], ["scan", "mdi:cube-scan", "LiDAR-Scan"], ["house", "mdi:home-roof", "Haus und Umgebung"], ["look", "mdi:rotate-3d", "In 3D ansehen"], ["more", "mdi:dots-horizontal", "Mehr"]]) {
+      for (const [key, i, label] of [["room", "mdi:floor-plan", "Raum"], ["door", "mdi:door", "Tür"], ["window", "mdi:window-closed-variant", "Fenster"], ["stuff", "mdi:sofa", "Möbel"], ["lamp", "mdi:lightbulb", "Lampe"], ["device", "mdi:motion-sensor", "Gerät"], ["scan", "mdi:cube-scan", "LiDAR-Scan"], ["house", "mdi:home-roof", "Haus und Umgebung"], ["live", "mdi:car-electric", "Live-Daten"], ["look", "mdi:rotate-3d", "In 3D ansehen"], ["more", "mdi:dots-horizontal", "Mehr"]]) {
         const b = document.createElement("button");
         b.className = "b"; b.dataset.a = key; b.append(card._icon(i), label);
         this.tools.append(b);
@@ -1193,7 +1213,7 @@
         this.end(); return this.card._load();
       }
       if (a === "look") { this.hide(); return this.card._preview(this.doc, this.outside ? "#haus" : this.floor.id); }
-      this.outside = a === "house";
+      this.outside = a === "house" || a === "live";
       this.choose(null);
       this.mode = ["room", "door", "window"].includes(a) ? a : null;
       this.bars();
@@ -1204,6 +1224,7 @@
       if (a === "device") this.showDevices();
       if (a === "scan") this.showScan();
       if (a === "house") this.showHouse();
+      if (a === "live") this.showLive();
       if (a === "floors") this.showFloors();
       if (a === "more") this.showMore();
     }
@@ -1395,17 +1416,37 @@
       const fields = (d.pv ??= []).flatMap((p, i) => { const [w, h] = p.hoch === false ? [PV_H, PV_W] : [PV_W, PV_H]; void w; void h; return [this.el("h4", {}, `Modulfeld ${i + 1}: ${p.rows * p.cols - (p.skip?.length ?? 0)} Module`), grid(
         this.select("Dachseite", sides, () => p.face, (v) => (p.face = v)), this.num("Reihen", () => p.rows, (v) => { p.rows = Math.round(v); delete p.skip; }, { min: 1, max: 12, unit: "Anzahl", f: 1 }), this.num("Module je Reihe", () => p.cols, (v) => { p.cols = Math.round(v); delete p.skip; }, { min: 1, max: 40, unit: "Anzahl", f: 1 }),
         this.num("Abstand seitlich", () => p.u, (v) => (p.u = v)), this.num("Abstand zur Traufe", () => p.v, (v) => (p.v = v)), this.select("Ausrichtung", [["1", "hochkant"], ["0", "quer"]], () => (p.hoch === false ? "0" : "1"), (v) => (p.hoch = v !== "0"))), wrap(this.btn("Modulfeld löschen", () => { d.pv.splice(i, 1); again(); }, "bad", "mdi:delete"))]; });
-      const watts = Object.values(this.card._hass.states).filter((s) => s.entity_id.startsWith("sensor.") && s.attributes.device_class === "power").map((s) => [s.entity_id, s.attributes.friendly_name ?? s.entity_id]).sort((a, b) => /pv|solar/i.test(b[1]) - /pv|solar/i.test(a[1]) || a[1].localeCompare(b[1], "de"));
       this.fill(this.head("Haus und Umgebung"), this.btn("Haus von außen ansehen", () => { this.outside = true; this.act("look"); }, "go", "mdi:rotate-3d"),
         this.el("h4", {}, "Dach"), grid(this.select("Dachform", Object.entries(ROOFS), () => d.type, (v) => { d.type = v; setTimeout(() => this.showHouse()); }), d.type !== "flat" && d.type !== "none" && this.num("Neigung", () => d.pitch, (v) => (d.pitch = v), { min: 3, max: 65, unit: "Grad", f: 1 }), d.type !== "none" && this.num("Überstand", () => d.overhang, (v) => (d.overhang = v), { max: 200 }),
           d.type !== "flat" && d.type !== "none" && this.select("First", [["", "längs"], ["1", "quer"]], () => (d.quer ? "1" : ""), (v) => { d.quer = !!v; setTimeout(() => this.showHouse()); })),
         this.el("h4", {}, "Photovoltaik"), ...fields, wrap(this.btn("Modulfeld hinzufügen", () => { const all = info?.faces.filter((x) => x.o).sort((a, b) => b.n[2] - a.n[2]) ?? [], from = (x) => d.pv.filter((p) => p.face === x.key).reduce((m, p) => Math.max(m, p.v + p.rows * ((p.hoch === false ? PV_W : PV_H) + PV_GAP) + 0.05), 0.4), f = all.find((x) => from(x) + PV_H <= x.ls - 0.1); if (!f) return this.tell(all.length ? "Auf dem Dach ist kein Platz mehr für ein Modulfeld." : "Wähle zuerst eine Dachform.", 4000); const v0 = cm(from(f)); const cols = Math.max(1, Math.floor((f.lu - 1) / (PV_W + PV_GAP))); d.pv.push({ id: uid(), face: f.key, u: cm((f.lu - cols * (PV_W + PV_GAP)) / 2), v: v0, rows: Math.max(1, Math.min(2, Math.floor((f.ls - v0 - 0.1) / (PV_H + PV_GAP)))), cols, hoch: true }); again(); }, "", "mdi:solar-panel-large")),
-        this.select("Aktuelle Leistung anzeigen von", [["", "nicht anzeigen"], ...watts], () => d.sensor, (v) => (v ? (d.sensor = v) : delete d.sensor), true),
+this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten“ ein."),
         this.el("h4", {}, "Nachbarschaft und Gelände"),
         u ? this.el("p", {}, `${u.buildings.length} Gebäude im Umkreis von ${u.radius} m. ${u.relief ? `Das Gelände ist geladen, dein Haus liegt auf etwa ${u.relief.meer} m.` : "Das Gelände fehlt noch, die Karte ist flach."}`) : this.el("p", {}, "Zeigt die Häuser, Straßen und Bäume um dein Haus und das echte Gelände. Dafür wird der Standort aus Home Assistant einmal an OpenStreetMap und den Höhendienst geschickt."),
         wrap(this.btn(u ? "Karte neu laden" : "Umgebung laden", () => this.fetchSite(true), u ? "" : "go", "mdi:map"), u && this.btn(u.relief ? "Gelände neu laden" : "Gelände laden", () => this.fetchSite(false), u.relief ? "" : "go", "mdi:terrain"), u && this.btn("Entfernen", () => { delete this.doc.umgebung; again(); }, "bad", "mdi:delete")),
         u && grid(this.num("Drehung zur Nordrichtung", () => u.nord ?? 0, (v) => (u.nord = v), { max: 360, unit: "Grad", f: 1 }), this.num("Karte nach rechts", () => u.x, (v) => (u.x = v), { min: -5000, max: 9000 }), this.num("Karte nach unten", () => u.z, (v) => (u.z = v), { min: -5000, max: 9000 }), u.relief && this.select("Gelände", [["1", "echte Höhen"], ["1.5", "1,5-fach überhöht"], ["2", "2-fach überhöht"], ["0", "flach"]], () => String(u.relief.stark ?? 1), (v) => (u.relief.stark = parseFloat(v)))),
         u && this.el("p", {}, "Passt die Karte nicht unter dein Haus, drehe oder verschiebe sie. Auf dem Plan siehst du die Gebäude als Umrisse."));
+    }
+    /** Wetter, Auto, Energie, Haushalt, Musik, Kameras: an, aus und woher die Werte kommen. */
+    showLive() {
+      const c = (this.doc.live ??= {}), h = this.card._hass, st = h.states, found = findLive(h, c), again = () => { this.done(); this.showLive(); };
+      const grid = (...x) => this.el("div", { className: "grid" }, ...x), wrap = (...x) => this.el("div", { className: "wrap" }, ...x), nm = (id) => titleOf(st[id]);
+      const ck = (k, text, dflt = true) => this.el("label", { className: "ck" }, this.el("input", { type: "checkbox", checked: dflt ? c[k] !== false : !!c[k], onchange: (e) => { if (e.target.checked === dflt) delete c[k]; else c[k] = e.target.checked; again(); } }), text);
+      const watts = Object.values(st).filter((s) => s.entity_id.startsWith("sensor.") && s.attributes.device_class === "power").map((s) => [s.entity_id, titleOf(s)]).sort((a, b) => a[1].localeCompare(b[1], "de")), pickW = (label, k, auto) => this.select(label, [["", auto ? `automatisch: ${nm(auto)}` : "nicht gefunden"], ...watts], () => c[k], (v) => { v ? (c[k] = v) : delete c[k]; setTimeout(() => this.showLive()); }, true);
+      const plan = this.card._live?.platz, spot = c.autoplatz, tonne = this.card._live?.stelle, bin = c.tonnenplatz, place = (key, from, label) => { const p = () => c[key] ?? from ?? { x: 0, z: 0, rot: 0 }, set = (k, v) => { c[key] = { x: cm(p().x), z: cm(p().z), rot: Math.round(c[key] ? c[key].rot ?? 0 : ((from?.rot ?? 0) * 180) / Math.PI), [k]: v }; }; return grid(this.num(`${label} nach rechts`, () => p().x, (v) => set("x", v), { min: -5000, max: 9000 }), this.num(`${label} nach unten`, () => p().z, (v) => set("z", v), { min: -5000, max: 9000 }), this.num("Drehung", () => (c[key] ? c[key].rot ?? 0 : ((p().rot ?? 0) * 180) / Math.PI), (v) => set("rot", v), { min: -360, max: 360, unit: "Grad", f: 1 })); };
+      void spot; void bin;
+      this.fill(this.head("Live-Daten"), this.btn("Haus von außen ansehen", () => { this.outside = true; this.act("look"); }, "go", "mdi:rotate-3d"),
+        this.el("h4", {}, "Wetter"), ck("wetter_an", found.wetter ? `Himmel, Regen und Schnee nach ${nm(found.wetter)}` : "Kein Wetterdienst gefunden"),
+        this.el("h4", {}, "Energie"), ck("fluss", "Stromfluss als Leitungen zeigen"), pickW("Photovoltaik", "pv", findLive(h, { ...c, pv: null }).pv), pickW("Netz (Bezug und Einspeisung)", "netz", findLive(h, { ...c, netz: null }).netz), ck("netz_umgekehrt", "Netz: positiver Wert heißt Einspeisung", false), pickW("Hausakku", "akku", findLive(h, { ...c, akku: null }).akku),
+        this.el("h4", {}, "Auto"), found.auto ? this.el("p", {}, `${found.auto.name} mit Akkustand${found.box ? ", Wallbox gefunden" : ""}.`) : this.el("p", {}, "Kein Auto mit Akkustand und Reichweite gefunden."), ck("auto_an", "Auto anzeigen, wenn es zu Hause steht"),
+        found.auto && this.select("Farbe", [["", "Weiß"], ["#2b2f33", "Schwarz"], ["#8d949a", "Grau"], ["#8f2430", "Rot"], ["#2d4a78", "Blau"]], () => c.autofarbe, (v) => { v ? (c.autofarbe = v) : delete c.autofarbe; }), found.auto && place("autoplatz", plan, "Auto"),
+        found.auto && wrap(this.btn(c.automodell ? "Anderes 3D-Modell laden" : "Eigenes 3D-Modell laden", () => this.file(".glb,.gltf,model/gltf-binary", async (f) => {
+          this.tell("Modell wird gelesen …");
+          const buf = await f.arrayBuffer(), text = new Uint8Array(buf, 0, 1)[0] === 123, { json, bin: b2 } = text ? { json: JSON.parse(new TextDecoder().decode(buf)) } : openGlb(buf), { size, data } = shrinkModel(await readModel(json, b2), 9000), long = Math.max(size[0], size[2]), k = 4.85 / long, key = uid();
+          (this.doc.modelle ??= {})[key] = data; c.automodell = { modell: key, name: f.name, w: cm(size[0] * k), h: cm(size[1] * k), d: cm(size[2] * k) }; again(); this.tell("Modell geladen und auf 4,85 m Länge gebracht. Steht es quer, ändere die Drehung.", 7000);
+        }), "", "mdi:file-import"), c.automodell && this.btn("Eingebautes Auto nehmen", () => { delete c.automodell; again(); }, "bad", "mdi:delete")),
+        this.el("h4", {}, "Haushalt"), ck("haushalt_an", [found.tonnen.length && `${found.tonnen.length} Tonnen`, found.geraete.length && found.geraete.map((g) => g.name).join(", "), found.post && "Briefkasten"].filter(Boolean).join(", ") || "Nichts Passendes gefunden"), found.tonnen.length > 0 && place("tonnenplatz", tonne, "Tonnen"),
+        this.el("h4", {}, "Musik und Kameras"), ck("musik_an", `${this.card._players().length} Lautsprecher`), ck("kamera_an", found.kamera.map((k) => k.name).join(", ") || "Keine Kamera gefunden"));
     }
     async fetchSite(map) {
       if (this.busy) return;
@@ -1778,6 +1819,134 @@
     }
   }
 
+  /* ================= Live-Daten: Wetter, Energie, Auto, Haushalt, Musik, Kameras ================= */
+
+  const LIVE = { wetter: ["Wetter", "mdi:weather-partly-cloudy"], energie: ["Energie", "mdi:solar-power"], auto: ["Auto", "mdi:car-electric"], haushalt: ["Haushalt", "mdi:broom"], musik: ["Musik", "mdi:speaker"], kamera: ["Kameras", "mdi:cctv"] };
+  const SKY = {
+    "clear-night": ["Klare Nacht", "mdi:weather-night", 0.05], cloudy: ["Bewölkt", "mdi:weather-cloudy", 0.9], fog: ["Nebel", "mdi:weather-fog", 0.8], hail: ["Hagel", "mdi:weather-hail", 0.95], lightning: ["Gewitter", "mdi:weather-lightning", 0.95],
+    "lightning-rainy": ["Gewitter mit Regen", "mdi:weather-lightning-rainy", 1], partlycloudy: ["Teils bewölkt", "mdi:weather-partly-cloudy", 0.45], pouring: ["Starkregen", "mdi:weather-pouring", 1], rainy: ["Regen", "mdi:weather-rainy", 0.9], snowy: ["Schnee", "mdi:weather-snowy", 0.9],
+    "snowy-rainy": ["Schneeregen", "mdi:weather-snowy-rainy", 0.95], sunny: ["Sonnig", "mdi:weather-sunny", 0], windy: ["Windig", "mdi:weather-windy", 0.3], "windy-variant": ["Windig und bewölkt", "mdi:weather-windy-variant", 0.7], exceptional: ["Unwetter", "mdi:alert", 0.9],
+  };
+  const FALL = { rainy: ["regen", 0.5], pouring: ["regen", 1], "lightning-rainy": ["regen", 0.9], hail: ["schnee", 0.4], snowy: ["schnee", 0.8], "snowy-rainy": ["beides", 0.6] };
+  const BINS = [[/bio/i, "Biotonne", "#7a5230"], [/papier|altpapier|blaue/i, "Papiertonne", "#2f6fb5"], [/gelb|wertstoff|verpack/i, "Gelber Sack", "#e8c02c"], [/rest|haus ?müll|schwarze/i, "Restmüll", "#4a5058"], [/glas/i, "Glas", "#3f8a5a"], [/grün|garten|laub/i, "Grünabfall", "#5c8f3a"]];
+  const WASH = /wasch|trockn|spül|spuel|washer|dryer|dishwash/i;
+  const ok = (s) => !!s && !OFF.includes(s.state);
+  const titleOf = (s) => s?.attributes.friendly_name ?? s?.entity_id ?? "";
+  const clock = (t) => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  const socColor = (v) => (v >= 50 ? "#4fd08a" : v >= 20 ? "#ffc871" : "#ff6f5c");
+
+  /** Tage bis zur Abholung aus „heute“, „in 3 Tagen“, einer Zahl oder einem Datum. */
+  function daysTo(s) {
+    const v = String(s?.state ?? "").trim(), n = /(?:in\s+)?(\d+)\s*(?:tag|day)|^(\d{1,3})$/i.exec(v);
+    if (/heute|today/i.test(v)) return 0;
+    if (/übermorgen/i.test(v)) return 2;
+    if (/morgen|tomorrow/i.test(v)) return 1;
+    if (n) return +(n[1] ?? n[2]);
+    const d = /^\d{4}-\d\d-\d\d/.test(v) ? new Date(v.length === 10 ? v + "T00:00" : v) : /(\d{1,2})\.(\d{1,2})\.(\d{4})/.test(v) ? new Date(+RegExp.$3, RegExp.$2 - 1, +RegExp.$1) : null;
+    return d && !isNaN(d) ? Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5) : null;
+  }
+  const dayText = (n) => (n === 0 ? "heute" : n === 1 ? "morgen" : n === 2 ? "übermorgen" : `in ${n} Tagen`);
+
+  /** Sucht die passenden Geräte in Home Assistant; `own` (aus dem Editor) geht vor. */
+  function findLive(hass, own = {}, hide = new Set()) {
+    const { states, entities = {}, devices = {} } = hass, all = Object.values(states).filter((s) => !hide.has(s.entity_id)), cls = (s) => s.attributes.device_class, dev = new Map(), out = { kamera: [], musik: [], tonnen: [], geraete: [], warn: [], post: null };
+    for (const e of Object.values(entities)) if (e.device_id && states[e.entity_id] && !hide.has(e.entity_id)) dev.has(e.device_id) ? dev.get(e.device_id).push(states[e.entity_id]) : dev.set(e.device_id, [states[e.entity_id]]);
+    const is = (s, d, c) => domainOf(s.entity_id) === d && (!c || cls(s) === c), text = (s) => `${s.entity_id} ${titleOf(s)}`;
+    const off = (k) => own[k] === false || own[`${k}_an`] === false;
+    if (!off("wetter")) out.wetter = states[own.wetter]?.entity_id ?? all.find((s) => is(s, "weather") && ok(s))?.entity_id ?? null;
+    // Auto: ein Gerät mit Akkustand und Reichweite
+    if (!off("auto")) {
+      const cars = [...dev].filter(([, l]) => l.some((s) => is(s, "sensor", "battery")) && l.some((s) => is(s, "sensor") && /reichweite|range/i.test(text(s)) && (cls(s) === "distance" || /km|mi/.test(s.attributes.unit_of_measurement ?? "")))).sort((a, b) => b[1].filter(ok).length / b[1].length - a[1].filter(ok).length / a[1].length);
+      const hit = cars.find(([id]) => id === own.auto) ?? cars[0];
+      if (hit) {
+        const [id, l] = hit, find = (d, c, re) => l.find((s) => is(s, d, c) && (!re || re.test(text(s))))?.entity_id ?? null, name = devices[id]?.name_by_user ?? devices[id]?.name ?? "Auto";
+        out.auto = { device: id, name, area: devices[id]?.area_id ?? entities[l[0].entity_id]?.area_id ?? null, soc: find("sensor", "battery"), range: find("sensor", null, /reichweite|range/i), lock: find("lock"), climate: find("climate"), charging: find("binary_sensor", "battery_charging"), plug: find("binary_sensor", "plug"),
+          state: find("sensor", null, /fahrzeugzustand|vehicle.?state|zustand/i), rest: find("sensor", "duration", /restlade|remaining|verbleib/i), limit: find("sensor", null, /ladelimit|charge.?limit/i), odo: find("sensor", null, /kilometerstand|odometer/i), inside: find("sensor", "temperature", /innen|inside|cabin/i), tracker: find("device_tracker"), last: find("sensor", "timestamp", /letzte|last/i),
+          open: l.filter((s) => is(s, "binary_sensor") && ["door", "window", "opening"].includes(cls(s))).map((s) => s.entity_id) };
+      }
+      const box = [...dev].filter(([id, l]) => id !== out.auto?.device && l.some((s) => is(s, "binary_sensor", "battery_charging")) && l.some((s) => is(s, "sensor", "power"))).sort((a, b) => b[1].filter(ok).length / b[1].length - a[1].filter(ok).length / a[1].length)[0];
+      if (box) { const l = box[1], find = (d, c, re) => l.find((s) => is(s, d, c) && ok(s) && (!re || re.test(text(s))))?.entity_id ?? null; out.box = { power: find("sensor", "power"), charging: find("binary_sensor", "battery_charging"), plug: find("binary_sensor", "plug"), start: l.find((s) => is(s, "button") && /start/i.test(text(s)) && !/neu ?start|restart/i.test(text(s)))?.entity_id, stop: l.find((s) => is(s, "button") && /stop/i.test(text(s)))?.entity_id }; }
+      out.mode = all.find((s) => ["input_select", "select"].includes(domainOf(s.entity_id)) && /lademodus|charge.?mode/i.test(text(s)) && ok(s))?.entity_id ?? null;
+    }
+    if (!off("energie")) {
+      const watts = all.filter((s) => is(s, "sensor", "power")), pick1 = (...res) => { for (const re of res) { const q = watts.filter((s) => re.test(s.entity_id) || re.test(titleOf(s))), l = q.find(ok) ?? null; if (l) return l.entity_id; } return null; };
+      const good = (id) => (states[id] ? id : null);
+      out.pv = good(own.pv) ?? pick1(/(pv|solar|photovoltaik)[ _-]*(power|leistung|erzeugung)$/i);
+      out.netz = good(own.netz) ?? pick1(/netzleistung|net_power|netzbezug$/i, /grid[ _-]*power$/i);
+      out.akku = good(own.akku) ?? pick1(/(hausbatterie|batterie|battery)[ _-]*(power|leistung)$/i);
+      out.soc = good(own.soc) ?? null;
+      out.forecast = all.find((s) => is(s, "sensor", "energy") && /production_today$/.test(s.entity_id))?.entity_id ?? null;
+    }
+    if (!off("haushalt")) {
+      const seen = new Set();
+      for (const s of all) { if (!is(s, "sensor") || daysTo(s) === null || !/m[uü]ll|muell|tonne|abfall|waste|sack|papier/i.test(text(s))) continue; const b = BINS.find(([re]) => re.test(text(s))); if (b && !seen.has(b[1])) { seen.add(b[1]); out.tonnen.push({ id: s.entity_id, name: b[1], farbe: b[2] }); } }
+      out.post = all.find((s) => is(s, "binary_sensor") && /briefkasten|postkasten|mailbox/i.test(text(s)) && cls(s) !== "battery")?.entity_id ?? null;
+      const named = new Set();
+      for (const s of all) if (is(s, "sensor", "power") && WASH.test(text(s))) { const n = devices[entities[s.entity_id]?.device_id]?.name_by_user ?? titleOf(s).replace(/ (Leistung|Power)$/i, ""); if (!named.has(n)) { named.add(n); out.geraete.push({ id: s.entity_id, name: n }); } }
+      const mobile = new Set([...dev].filter(([id, l]) => id === out.auto?.device || l.some((s) => is(s, "device_tracker")) || l.some((s) => /battery_state$/.test(s.entity_id))).map(([id]) => id));
+      out.warn = all.filter((s) => (is(s, "binary_sensor") && (["moisture", "smoke", "gas", "carbon_monoxide"].includes(cls(s)) || (["door", "opening"].includes(cls(s)) && /k[uü]hlschr|gefrier|fridge|freezer/i.test(text(s))))) || (is(s, "sensor", "battery") && s.attributes.unit_of_measurement === "%" && !mobile.has(entities[s.entity_id]?.device_id) && !/iphone|ipad|watch|handy|phone|macbook/i.test(text(s)))).map((s) => s.entity_id);
+    }
+    if (!off("kamera")) {
+      // Eine Kamera mit mehreren Auflösungen erscheint einmal, mit der kleineren als Vorschau
+      const by = new Map();
+      for (const s of all) if (is(s, "camera")) { const k = entities[s.entity_id]?.device_id ?? s.entity_id; by.has(k) ? by.get(k).push(s.entity_id) : by.set(k, [s.entity_id]); }
+      out.kamera = [...by].map(([k, l]) => { const low = l.find((id) => /standard|sub|niedrig|low|fluent/i.test(`${id} ${titleOf(states[id])}`)) ?? l[0], area = hass.areas?.[devices[k]?.area_id]?.name; return { id: low, name: l.length > 1 && area ? area : titleOf(states[low]).replace(/ (Standardauflösung|Hochauflösung|Fluent|Clear)$/i, "") }; });
+    }
+    if (!off("musik")) out.musik = all.filter((s) => is(s, "media_player")).map((s) => s.entity_id);
+    return out;
+  }
+
+  /** Laufzeiten eines Geräts aus dem Leistungsverlauf: läuft es noch, und wann war es fertig? */
+  function lastRun(list, now, over = 8, gap = 6 * 60) {
+    let start = null, end = null, on = null;
+    const runs = [];
+    for (let i = 0; i < list.length; i++) {
+      const [t, w] = list[i];
+      if (w > over) { if (start === null) start = t; else if (end !== null && t - end > gap) { runs.push([start, end]); start = t; } end = null; on = t; }
+      else if (start !== null && end === null) end = t;
+    }
+    if (start === null) return null;
+    const live = end === null || now - end <= gap;
+    void on;
+    if (live && now - start >= 60) return { laeuft: true, start };
+    if (live) { const r = runs.filter(([a, b]) => b - a >= 600).at(-1); return r ? { laeuft: false, start: r[0], end: r[1] } : null; }
+    runs.push([start, end]);
+    const r = runs.filter(([a, b]) => b - a >= 600).at(-1);
+    return r ? { laeuft: false, start: r[0], end: r[1] } : null;
+  }
+
+  Object.assign(Scene.prototype, {
+    /** Schlichter Geländewagen, Schnauze in Richtung +z, 4,85 m lang. */
+    car(c, st) {
+      const co = Math.cos(c.rot), si = Math.sin(c.rot), at = (x, y, z) => [c.x + x * co - z * si, (c.y ?? 0) + y, c.z + x * si + z * co], dir = (x, y, z) => [x * co - z * si, y, x * si + z * co], paint = hex(c.farbe ?? (st === STYLES.neon ? "#cfdcff" : "#ffffff")), glass = st === STYLES.neon ? hex("#0d1a3a") : hex("#262c33"), lc = hex(st.line), dark = hex("#17191d");
+      this.part({ kind: "stuff", high: false, outside: c.outside, room: c.room });
+      if (c.modell) { this.o = { x: c.x, y: c.y ?? 0, z: c.z, rot: c.rot }; const own = this.own; this.own = null; this.model(c.modell); this.own = own; this.o = { x: 0, y: 0, z: 0, rot: 0 }; return; }
+      const face = (pts, n, col) => this.poly(pts.map((p) => at(...p)), dir(...n), col), side = [[-2.38, 0.34], [-2.43, 0.78], [-2.33, 1.08], [1.0, 1.1], [2.18, 0.98], [2.42, 0.68], [2.38, 0.32]], W = 0.95;
+      for (const s of [-1, 1]) for (const t of triangles(side)) face(t.map(([z, y]) => [s * W, y, z]), [s, 0, 0], paint);
+      side.forEach(([z, y], i) => { const [z1, y1] = side[(i + 1) % side.length], l = Math.hypot(z1 - z, y1 - y) || 1; face([[-W, y, z], [W, y, z], [W, y1, z1], [-W, y1, z1]], [0, Math.abs(z1 - z) / l * (i === side.length - 1 ? -1 : 1), i < 2 ? -(y1 - y) / l : i > 2 ? Math.abs(y1 - y) / l : 0], paint); for (const s of [-1, 1]) this.line(at(s * W, y, z), at(s * W, y1, z1), lc); this.line(at(-W, y, z), at(W, y, z), lc); });
+      const B = [[-2.28, 1.08], [1.0, 1.1]], T = [[-1.85, 1.62], [0.1, 1.68]], w0 = 0.92, w1 = 0.72;
+      for (const s of [-1, 1]) { const q = [[s * w0, B[0][1], B[0][0]], [s * w0, B[1][1], B[1][0]], [s * w1, T[1][1], T[1][0]], [s * w1, T[0][1], T[0][0]]]; face(q, [s * 0.9, 0.4, 0], glass); q.forEach((p, i) => this.line(at(...p), at(...q[(i + 1) % 4]), lc)); this.line(at(s * w0, 1.09, -0.6), at(s * w1, 1.655, -0.6), lc); }
+      face([[-w0, B[1][1], B[1][0]], [w0, B[1][1], B[1][0]], [w1, T[1][1], T[1][0]], [-w1, T[1][1], T[1][0]]], [0, 0.8, 0.6], glass);
+      face([[-w0, B[0][1], B[0][0]], [w0, B[0][1], B[0][0]], [w1, T[0][1], T[0][0]], [-w1, T[0][1], T[0][0]]], [0, 0.7, -0.7], glass);
+      face([[-w1, T[0][1], T[0][0]], [w1, T[0][1], T[0][0]], [w1, T[1][1], T[1][0]], [-w1, T[1][1], T[1][0]]], [0, 1, 0], paint);
+      for (const s of [-1, 1]) for (const z of [-1.5, 1.48]) { const ring = Array.from({ length: 16 }, (_, i) => [s * (W + 0.02), 0.38 + Math.sin((i / 8) * Math.PI) * 0.38, z + Math.cos((i / 8) * Math.PI) * 0.38]); face(ring, [s, 0, 0], dark); face(ring.map(([x, y, q]) => [x + s * 0.01, 0.38 + (y - 0.38) * 0.55, z + (q - z) * 0.55]), [s, 0, 0], hex("#a9afb5")); ring.forEach((p, i) => { const q = ring[(i + 1) % 16]; this.quad(at(...p), at(...q), at(q[0] - s * 0.22, q[1], q[2]), at(p[0] - s * 0.22, p[1], p[2]), dir(0, p[1] - 0.38, p[2] - z), dark); }); }
+      for (const s of [-1, 1]) { face([[s * 0.55, 0.74, 2.41], [s * 0.92, 0.74, 2.36], [s * 0.92, 0.84, 2.3], [s * 0.55, 0.84, 2.33]], [0, 0.3, 1], hex("#fff4d8")); face([[s * 0.45, 0.84, -2.44], [s * 0.94, 0.84, -2.42], [s * 0.94, 0.94, -2.4], [s * 0.45, 0.94, -2.41]], [0, 0, -1], hex("#d6362f")); }
+    },
+
+    /** Mülltonnen nebeneinander. */
+    bins(list, p, st) {
+      this.part({ kind: "stuff", high: false, outside: true });
+      this.group = -1;
+      list.forEach((b, i) => {
+        this.o = { x: p.x + Math.cos(p.rot) * (i - (list.length - 1) / 2) * 0.72, y: p.y ?? -0.2, z: p.z + Math.sin(p.rot) * (i - (list.length - 1) / 2) * 0.72, rot: p.rot };
+        const col = hex(b.farbe);
+        if (/sack/i.test(b.name)) return this.tube(0, 0, 0, 0.26, 0.6, col, 0.55);
+        this.box(0, 0.06, 0, 0.5, 0.86, 0.54, hex(st === STYLES.neon ? "#1d2a4d" : "#3d4247")); this.box(0, 0.92, 0.01, 0.56, 0.1, 0.62, col); this.box(0, 0, -0.2, 0.52, 0.16, 0.12, hex("#17191d"));
+      });
+      this.o = { x: 0, y: 0, z: 0, rot: 0 };
+    },
+  });
+
   class RaumblickCard extends HTMLElement {
     constructor() {
       super();
@@ -1834,6 +2003,9 @@
     get hass() { return this._hass; }
 
     connectedCallback() {
+      if (this._live) this._runs();
+      this._onShow ??= () => { if (!document.hidden) { this._frame(); if (this._live) this._runs(); } };
+      document.addEventListener("visibilitychange", this._onShow);
       this._ro ??= new ResizeObserver(() => this._resize());
       this._ro.observe(this);
       if (this._hass && !this._unsub) this._subscribe();
@@ -1848,7 +2020,8 @@
       window.removeEventListener("resize", this._onWin);
       cancelAnimationFrame(this._raf);
       this._raf = 0;
-      clearTimeout(this._idle);
+      clearTimeout(this._idle); clearTimeout(this._runT); clearTimeout(this._fxT); clearInterval(this._shotT);
+      document.removeEventListener("visibilitychange", this._onShow);
       this._unsub?.then((stop) => stop?.()).catch(() => {});
       this._unsub = null;
     }
@@ -1858,13 +2031,14 @@
     _build() {
       const root = this.shadowRoot;
       if (!this._card) {
-        root.innerHTML = `<style>${CSS}${EDITOR_CSS}</style><ha-card><div class="neo"></div><canvas class="gl" aria-hidden="true"></canvas><canvas class="cv" aria-hidden="true"></canvas><div class="marks"></div><div class="top"></div>
+        root.innerHTML = `<style>${CSS}${EDITOR_CSS}</style><ha-card><div class="neo"></div><canvas class="sky" aria-hidden="true"></canvas><canvas class="gl" aria-hidden="true"></canvas><canvas class="fx" aria-hidden="true"></canvas><canvas class="cv" aria-hidden="true"></canvas><div class="marks"></div><div class="dock"></div><div class="top"></div>
           <p class="hint"></p><nav class="rooms" aria-label="Räume"></nav>
           <section class="panel" aria-live="off"><div class="head"><h2></h2><span></span><button class="x" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="list"></div></section></ha-card>`;
         this._card = root.querySelector("ha-card");
         this._cv = root.querySelector(".cv");
         this._gl = root.querySelector(".gl");
         this._ctx = this._cv.getContext("2d");
+        this._skyCv = root.querySelector(".sky"); this._skyG = this._skyCv.getContext("2d"); this._fxCv = root.querySelector(".fx"); this._fxG = this._fxCv.getContext("2d");
         this._panel = root.querySelector(".panel");
         this._list = root.querySelector(".list");
         root.querySelector(".x").onclick = () => this._leave();
@@ -1900,7 +2074,7 @@
     _sun() {
       const a = this._hass?.states["sun.sun"]?.attributes ?? {}, day = !!STYLES[this._style()].day, up = typeof a.elevation === "number" && a.elevation > 0;
       const az = ((up && day ? a.azimuth : 140) * Math.PI) / 180, el = ((up && day ? clamp(a.elevation, 22, 65) : 45) * Math.PI) / 180, u = this._floor.data?.umgebung, to = mapper({ nord: u?.nord, x: 0, z: 0 }), [x, z] = to([Math.sin(az), Math.cos(az)]);
-      return [x * Math.cos(el), Math.sin(el), z * Math.cos(el), day ? 0.8 : this._style() === "neon" ? 0.45 : 0.5];
+      return [x * Math.cos(el), Math.sin(el), z * Math.cos(el), (day ? 0.8 : this._style() === "neon" ? 0.45 : 0.5) * (1 - 0.7 * this._weather().cloud)];
     }
     _home() { return this._floor?.outside ? { yaw: -0.55, pitch: 0.5 } : HOME; }
 
@@ -2228,7 +2402,8 @@
           this._watch.push(...room.items, ...room.scenes, ...room.contacts, ...(room.temp ? [room.temp] : []), ...room.items.flatMap((id) => states[id].attributes.is_hue_group ? states[id].attributes.entity_id ?? [] : []));
         }
       }
-      if (this._room) this._openPanel();
+      this._linkLive();
+      if (this._room) this._openPanel(); else if (this._topic) this._live[this._topic] || this._topic === "energie" || this._topic === "haushalt" ? this._openTopic(this._topic) : this._leave();
     }
 
     _rank(room, id) {
@@ -2285,16 +2460,16 @@
     }
 
     _enter(room) {
-      this._room = room;
+      this._room = room; this._topic = null; this._card.classList.remove("topic");
       this._openPanel();
       this._refresh();
       this._fly();
     }
 
     _leave() {
-      if (!this._room) return;
-      this._room = null;
-      this._card.classList.remove("open");
+      if (!this._room && !this._topic) return;
+      this._room = this._topic = null;
+      this._card.classList.remove("open", "topic");
       this._cam.yaw = ((this._cam.yaw + Math.PI) % (2 * Math.PI)) - Math.PI;
       this._refresh();
       this._fly(this._home());
@@ -2312,7 +2487,7 @@
         const b = document.createElement("button"), n = document.createElement("i");
         b.className = "floor";
         b.append(f.name, n);
-        b.onclick = () => { this._floor = f; this._room = null; this._card.classList.remove("open"); this._roomNav(); this._refresh(); this._fly(this._home(), true); };
+        b.onclick = () => { this._floor = f; this._room = this._topic = null; this._card.classList.remove("open", "topic"); this._roomNav(); this._refresh(); this._fly(this._home(), true); };
         if (f.outside) { b.classList.add("whole"); b.setAttribute("aria-label", "Haus von außen"); b.replaceChildren(this._icon("mdi:home"), n); }
         top.append(b);
         return { f, b, n };
@@ -2361,7 +2536,7 @@
         bar.append(on, off);
         this._list.append(bar);
       }
-      for (const id of room.items) this._list.append(this._row(room, id, el));
+      for (const id of room.items) this._list.append(domainOf(id) === "media_player" ? this._media(el, id) : this._row(room, id, el));
       if (room.scenes.length) {
         const bar = el("div", "chips");
         for (const id of room.scenes) {
@@ -2490,26 +2665,30 @@
       if (this._room) {
         this.shadowRoot.querySelector(".head span").textContent = this._temp(this._room) ?? "";
         this._rows.forEach((f) => f());
-      }
+      } else if (this._topic) this._rows.forEach((f) => f());
+      this._dock();
       this._frame();
     }
 
     /** Symbole der platzierten Geräte: Zustand und Farbe. Ihre Lage folgt der Kamera in _markPlaces. */
     _markStates() {
-      const box = this.shadowRoot.querySelector(".marks"), hide = new Set(this._config.ausblenden ?? []), marks = (this._floor.marks ?? []).filter((m) => !hide.has(m.id));
+      const box = this.shadowRoot.querySelector(".marks"), hide = new Set(this._config.ausblenden ?? []), marks = [...(this._floor.marks ?? []).filter((m) => !m.sun), ...(this._floor.autos ?? [])].filter((m) => !hide.has(m.id));
       if (this._marksOf !== this._floor) {
         this._marksOf = this._floor;
-        this._marks = marks.map((m) => { const b = document.createElement("button"), i = this._icon("mdi:eye"), t = document.createElement("span"); b.className = "mark"; b.append(i, t); b.onclick = () => this._info(m.id); return { m, b, i, t }; });
+        this._marks = marks.map((m) => { const b = document.createElement("button"), i = this._icon("mdi:eye"), t = document.createElement("span"); b.className = "mark"; b.append(i, t); b.onclick = () => (m.kind ? (m.kind === "musik" && m.room ? this._enter(m.room) : this._openTopic(m.kind)) : domainOf(m.id) === "camera" && this._live?.kamera.length ? this._openTopic("kamera") : this._info(m.id)); return { m, b, i, t }; });
         box.replaceChildren(...this._marks.map((x) => x.b));
       }
       for (const { m, b, i, t } of this._marks) {
-        if (m.sun) { b.className = "mark sun"; i.setAttribute("icon", "mdi:solar-power"); t.hidden = false; t.textContent = wattText(wattOf(this._hass, m.id)); b.setAttribute("aria-label", `Photovoltaik: ${t.textContent}`); continue; }
+        if (m.kind) { this._liveMark({ m, b, i, t }); continue; }
         const s = this._hass.states[m.id], d = domainOf(m.id), gone = !s || ["unavailable", "unknown"].includes(s.state), on = !gone && ["on", "open", "unlocked", "playing", "opening", "heat", "cleaning", "triggered"].includes(s.state);
         const word = gone ? "nicht erreichbar" : this._hass.formatEntityState?.(s) ?? s.state, n = parseFloat(s?.state);
         i.setAttribute("icon", markIcon(s));
         const watt = this._strom && m.power ? wattOf(this._hass, m.power) : null, plug = m.power && (d === "switch" || m.id === m.power);
         if (plug) i.setAttribute("icon", m.thing || m.id === m.power ? "mdi:flash" : "mdi:power-socket-de");
         t.textContent = plug && this._strom ? wattText(watt) : d === "sensor" && Number.isFinite(n) ? `${n.toLocaleString("de-DE", { maximumFractionDigits: 1 })} ${s.attributes.unit_of_measurement ?? ""}`.trim() : "";
+        const run = this._live?.lauf[m.power];
+        if (run && !run.laeuft && this._seen(m.power) < run.end) { t.textContent = "Fertig!"; m.fertig = true; } else m.fertig = false;
+        if (d === "media_player") this._cover(b, this._hass.states[this._twins(m.id)]);
         t.hidden = !t.textContent;
         b.className = `mark${plug && this._strom ? wattClass(watt) : on ? " on" : ""}${gone ? " off" : ""}${on && ["motion", "occupancy", "presence"].includes(s.attributes.device_class) ? " move" : ""}`;
         b.setAttribute("aria-label", `${m.name || s?.attributes.friendly_name || m.id}: ${plug && this._strom ? wattText(watt) : word}`);
@@ -2520,8 +2699,8 @@
     _markPlaces() {
       for (const { m, b } of this._marks ?? []) {
         const [x, y] = this._pt(m.x, m.y ?? markHeight(this._hass, m.id), m.z), away = this._room && m.room !== this._room;
-        b.hidden = away || (m.thing && !this._strom) || x < -40 || y < -40 || x > this._w + 40 || y > this._h + 40;
-        b.tabIndex = this._room || m.sun ? 0 : -1;
+        b.hidden = away || m.weg || (m.wand && this._behind([m.x, 1.5, m.z])) || (this._topic && this._topic !== m.kind) || (m.thing && !this._strom) || x < -40 || y < -40 || x > this._w + 40 || y > this._h + 40;
+        b.tabIndex = this._room || m.kind ? 0 : -1;
         const x0 = (this._marks.find((q) => q.b === b).at = b.hidden ? null : { x, y });
         if (x0) b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
       }
@@ -2556,7 +2735,7 @@
       this._fillScreen();
       const w = this._card.clientWidth, h = this._card.clientHeight, r = Math.min(window.devicePixelRatio || 1, 2);
       if (!w || !h) return;
-      for (const c of [this._cv, this._gl]) if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+      for (const c of [this._cv, this._gl, this._skyCv, this._fxCv]) if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
       this._w = w; this._h = h; this._dpr = r;
       this._card.classList.toggle("slim", w < 620);
       this._fly({}, true);
@@ -2574,14 +2753,14 @@
     }
 
     _view(over = {}) {
-      const open = !!this._room, slim = this._w < 620;
+      const open = !!this._room, panel = open || !!this._topic, car = this._topic === "auto" && this._live?.platz && (this._floor.outside || this._live.platz.floor === this._floor) ? this._live.platz : null, slim = this._w < 620;
       const cam = { yaw: this._cam.yaw, pitch: this._cam.pitch, ...over, ox: 0, oy: 0 };
-      const pts = open ? this._room.pts : this._extent(), tops = this._floor.outside ? this._floor.top : this._floor.rooms.some((r) => r.walls) ? WALL_H : 0.5;
-      const box = { l: 14, t: 62, r: 14, b: open ? 24 : 34 };
-      if (open && slim) box.b = Math.min(this._h * 0.52, this._panel.offsetHeight || this._h * 0.45) + 14;
-      else if (open) box[this._side] += 312;
+      const pts = open ? this._room.pts : car ? [[car.x - 4, car.z - 4], [car.x + 4, car.z - 4], [car.x + 4, car.z + 4], [car.x - 4, car.z + 4]] : this._extent(), tops = car ? 2 : this._floor.outside ? this._floor.top : this._floor.rooms.some((r) => r.walls) ? WALL_H : 0.5;
+      const box = { l: 14, t: 62, r: 14, b: panel ? 24 : this._card.classList.contains("has-dock") ? 84 : 34 };
+      if (panel && slim) box.b = Math.min(this._h * (open ? 0.52 : 0.58), this._panel.offsetHeight || this._h * 0.45) + 14;
+      else if (panel) box[this._side] += 312;
       const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
-      cam.x = (Math.min(...xs) + Math.max(...xs)) / 2; cam.z = (Math.min(...zs) + Math.max(...zs)) / 2; cam.y = open ? 0.9 : this._floor.outside ? 3 : 1;
+      cam.x = (Math.min(...xs) + Math.max(...xs)) / 2; cam.z = (Math.min(...zs) + Math.max(...zs)) / 2; cam.y = open || car ? 0.9 : this._floor.outside ? 3 : 1;
       const aw = Math.max(60, this._w - box.l - box.r), ah = Math.max(60, this._h - box.t - box.b);
       const frame = (dist) => { cam.dist = dist; const ax = this._axes(cam), q = pts.flatMap(([x, z]) => [this._project(ax, cam, x, 0, z), this._project(ax, cam, x, tops, z)]), X = q.map((p) => p[0]), Y = q.map((p) => p[1]); return { x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) }; };
       const reach = Math.max(...xs) - Math.min(...xs) + Math.max(...zs) - Math.min(...zs);
@@ -2647,6 +2826,8 @@
     _isDay() { const s = this._hass?.states["sun.sun"], e = s?.attributes.elevation, h = new Date().getHours(); return typeof e === "number" ? e > -4 : s ? s.state === "above_horizon" : h >= 7 && h < 19; }
 
     /** Hebt die Kamera an, wenn ein Hang zwischen ihr und dem Haus liegt. */
+    /** Dunst in der Ferne und Schnee auf Dächern und Wiesen. */
+    _air() { const t = this._skyTone(), w = this._weather(), R = this._floor.data?.umgebung?.radius ?? 60, thick = w.state === "fog" ? 0.011 : FALL[w.state] ? 0.0022 : 0.0009; return { fog: [...t.low.map((v) => v / 255), Math.min(thick, 60 / Math.max(this._cam.dist, 30) * thick * 3)], snow: this._style() === "neon" ? (FALL[w.state]?.[0] === "schnee" ? 0.28 : 0) : FALL[w.state]?.[0] === "schnee" && w.state !== "hail" ? 0.8 : 0, R }; }
     _overHill() {
       const u = this._floor.data?.umgebung, c = this._cam;
       if (!u?.relief) return;
@@ -2662,7 +2843,9 @@
         if (!this._noGl) { this._noGl = true; console.warn("Raumblick:", err); const h = this.shadowRoot.querySelector(".hint"); h.textContent = "Dieses Gerät kann die 3D-Ansicht nicht zeigen."; }
         return false;
       }
-      const key = this._floor.id + this._style() + (this._floor.outside ? this._loads : this._linked);
+      const L = this._live, home = this._carHome() && L?.platz, parked = home && L.platz.floor === this._floor ? L.platz : null;
+      if (this._floor.outside) this._floor.data.car = home || null; else this._floor.car = parked;
+      const key = this._floor.id + this._style() + !!home + (this._floor.outside ? `${this._loads}.${this._linked}` : this._linked);
       if (this._built !== key) { this._built = key; this._floor.outside ? this._scene.buildHouse(this._floor.data, this._style()) : this._scene.build(this._floor, this._style()); this._card.classList.toggle("day", !!STYLES[this._style()].day); }
       const c = this._cam, ax = this._axes(), { _w: w, _h: h } = this, near = this._floor.outside ? Math.max(0.3, c.dist * 0.03) : 0.1, far = c.dist * 3 + (this._floor.outside ? 900 : 60);
       const row = (v) => [v[0], v[1], v[2], -(v[0] * ax.at[0] + v[1] * ax.at[1] + v[2] * ax.at[2])], R = row(ax.r), U = row(ax.u), Z = row(ax.f);
@@ -2681,7 +2864,10 @@
         halos.push({ x, y, v: v * (0.25 + 0.75 * (r.vis ?? 1)), c: col });
       }
       lights.sort((a, b) => b.own - a.own);
-      const more = this._scene.draw({ matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1), lit: (r) => !!r?.lights && this._lampsOn(r).length > 0, sun: this._floor.outside ? this._sun() : null });
+      const more = this._scene.draw({ matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1), lit: (r) => !!r?.lights && this._lampsOn(r).length > 0, sun: this._floor.outside ? this._sun() : null, ...(this._floor.outside ? this._air() : {}) });
+      if (this._floor.outside) this._paintSky();
+      this._skyCv.style.display = this._floor.outside ? "" : "none";
+      clearTimeout(this._fxT); cancelAnimationFrame(this._fxR); this._fx();
       const g = this._ctx, rad = clamp((ax.F / c.dist) * 0.55, 14, 90);
       g.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
       g.clearRect(0, 0, w, h);
@@ -2698,7 +2884,7 @@
       const placed = new Set((this._marks ?? []).map((q) => q.m.power).filter(Boolean));
       // Raumnamen weichen den Gerätesymbolen aus
       const used = (this._marks ?? []).filter((q) => q.at).map(({ at, b }) => { const w = (b.offsetWidth || 26) + 4; return { x: at.x - w / 2, y: at.y - 15, w, h: 30 }; });
-      for (const r of this._room ? [] : [...this._floor.rooms].sort((a, b) => this._depth(...b.mid) - this._depth(...a.mid))) {
+      for (const r of this._room || this._topic ? [] : [...this._floor.rooms].sort((a, b) => this._depth(...b.mid) - this._depth(...a.mid))) {
         const [x, y] = this._pt(r.mid[0], 0.05, r.mid[1]), size = this._w < 620 ? 12.5 : 14.5;
         g.font = `600 ${size}px Roboto,system-ui,sans-serif`;
         const use = this._strom ? this._watts([r], placed) : null, temp = [this._temp(r), use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), words = r.label.split(/ |(?<=\/)/);
@@ -2776,6 +2962,9 @@
 
     _tap(p) {
       if (!this._floor) return;
+      // Symbole wie Auto oder Lautsprecher: Tippen öffnet sie, Wischen und Zoomen geht auch über ihnen
+      const sign = this._room ? null : (this._marks ?? []).filter((q) => q.m.kind && q.at && Math.abs(q.at.x - p[0]) < q.b.offsetWidth / 2 + 6 && Math.abs(q.at.y - p[1]) < q.b.offsetHeight / 2 + 6).at(-1);
+      if (sign) return sign.b.onclick();
       if (this._floor.outside) {
         // Tipp aufs Haus öffnet die getroffene Etage; das Dach gehört zur obersten
         const { floors } = this._floor.data, { base, top } = this._floor;
@@ -2796,6 +2985,442 @@
       if (hit !== this._room) this._enter(hit);
     }
   }
+
+
+  Object.assign(RaumblickCard.prototype, {
+    /* ---------- Live-Daten: suchen und im Plan verankern ---------- */
+
+    _liveConf() { return (this._editor?.showing ? this._editor.doc.live : this._config.live ?? this._raw?.live) ?? {}; },
+
+    _linkLive() {
+      const conf = this._liveConf(), { states, areas = {} } = this._hass, house = this._floors[0]?.outside ? this._floors[0] : null, plans = this._floors.filter((f) => !f.outside), old = this._live;
+      const L = (this._live = findLive(this._hass, conf, new Set(this._config.ausblenden ?? [])));
+      if (!conf.pv && ok(states[house?.data.dach?.sensor])) L.pv = house.data.dach.sensor;
+      L.lauf = old?.lauf ?? {}; L.fahrt = old?.fahrt ?? null;
+      for (const f of this._floors) { f.autos = []; f.car = null; }
+      const rooms = plans.flatMap((f) => f.rooms.map((r) => ({ f, r }))), named = (re) => rooms.find(({ r }) => re.test(r.label ?? r.name ?? ""));
+      const technik = named(/technik|hausanschluss|heizraum|keller/i), base = house?.base;
+      L.hub = technik ? [technik.r.mid[0], technik.f.elevation + 1.2, technik.r.mid[1]] : base ? [(base.x0 + base.x1) / 2, 1.2, (base.z0 + base.z1) / 2] : null;
+      if (L.auto) {
+        const at = conf.autoplatz, spot = rooms.find(({ r }) => at && inside([at.x, at.z], r.pts)) ?? rooms.find(({ r }) => L.auto.area && r.area === L.auto.area) ?? named(/carport|garage|stellplatz|einfahrt/i);
+        if (spot || at) {
+          const pts = spot?.r.pts ?? [], len = [0, 1].map((k) => Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k])));
+          L.platz = at ? { x: at.x, z: at.z, rot: ((at.rot ?? 0) * Math.PI) / 180 } : { x: spot.r.mid[0], z: spot.r.mid[1], rot: len[0] > len[1] ? -Math.PI / 2 : 0 };
+          const mod = conf.automodell, plan = (this._editor?.showing ? this._editor.doc : this._raw)?.modelle; if (mod && plan?.[mod.modell]) L.platz.modell = { modell: plan[mod.modell], w: mod.w, d: mod.d, h: mod.h };
+          L.platz.farbe = conf.autofarbe;
+          L.platz.y = spot ? spot.f.elevation : -0.2; L.platz.floor = spot?.f ?? null; L.platz.r = spot?.r ?? null;
+        }
+      }
+      // Tonnen neben dem Haus, an einer freien Stelle
+      if (house && L.tonnen.length) {
+        const b = base, m = (b.z0 + b.z1) / 2, tries = [[b.x1 + 0.7, m, Math.PI / 2], [b.x0 - 0.7, m, -Math.PI / 2], [(b.x0 + b.x1) / 2, b.z1 + 0.7, 0], [(b.x0 + b.x1) / 2, b.z0 - 0.7, Math.PI]], own = conf.tonnenplatz, free = tries.find(([x, z]) => !rooms.some(({ r }) => inside([x, z], r.pts))) ?? tries[0];
+        L.stelle = own ? { x: own.x, z: own.z, rot: ((own.rot ?? 0) * Math.PI) / 180 } : { x: free[0], z: free[1], rot: free[2] };
+      }
+      if (house) {
+        house.data.live = L;
+        const d = house.data, top = house.top;
+        if (L.pv) house.autos.push({ kind: "energie", rolle: "pv", x: (base.x0 + base.x1) / 2, y: top + 1.6, z: (base.z0 + base.z1) / 2 });
+        // Netz: von der nächsten Straße, sonst von der Grundstücksseite
+        let best = null; const u = d.umgebung;
+        if (u) { const to = mapper(u); for (const w of u.ways) if (w.k === "road") w.p.forEach((q, i) => { const e = w.p[i + 1]; if (!e) return; for (let k = 0; k <= 1; k += 0.1) { const m = [q[0] + (e[0] - q[0]) * k, q[1] + (e[1] - q[1]) * k], p = to(m), l = Math.hypot(p[0] - L.hub[0], p[1] - L.hub[2]); if (l < 60 && (!best || l < best.l)) best = { l, p, y: groundAt(u)(m[0], m[1]) }; } }); }
+        L.strasse = best ? [best.p[0], best.y + 0.5, best.p[1]] : [base.x0 - 9, 0.2, L.hub[2]];
+        if (L.netz) house.autos.push({ kind: "energie", rolle: "netz", x: L.strasse[0], y: L.strasse[1] + 1.6, z: L.strasse[2] });
+        if (L.platz) house.autos.push({ kind: "auto", x: L.platz.x, y: L.platz.y + 2.9, z: L.platz.z });
+        if (L.stelle) house.autos.push({ kind: "haushalt", rolle: "tonne", x: L.stelle.x, y: 1.5, z: L.stelle.z });
+      }
+      if (L.platz?.floor) L.platz.floor.autos.push({ kind: "auto", room: L.platz.r, x: L.platz.x, y: L.platz.y - L.platz.floor.elevation + 2.1, z: L.platz.z });
+      // Spielende Lautsprecher ohne eigenes Symbol erscheinen in der Raummitte
+      for (const f of plans) for (const r of f.rooms) { const id = r.items?.find((i) => domainOf(i) === "media_player"); if (id && !(f.marks ?? []).some((m) => domainOf(m.id) === "media_player" && m.room === r)) f.autos.push({ kind: "musik", id, room: r, x: r.mid[0], y: 1.9, z: r.mid[1] - 0.5, spielt: true }); }
+      void areas;
+      this._watch.push(...[L.wetter, L.pv, L.netz, L.akku, L.soc, L.mode, L.post, ...Object.values(L.auto ?? {}), ...(L.auto?.open ?? []), ...Object.values(L.box ?? {}), ...L.tonnen.map((t) => t.id), ...L.geraete.map((g) => g.id), ...L.warn, ...L.musik, ...L.kamera.map((k) => k.id)].filter((v) => typeof v === "string" && v.includes(".")));
+      this._marksOf = null;
+      if (!old) this._runs();
+    },
+
+    /** Steht das Auto zu Hause? Ohne Standort gilt „geparkt“ als zu Hause. */
+    _carHome() {
+      const a = this._live?.auto, st = this._hass.states, t = st[a?.tracker], s = st[a?.state];
+      if (!a) return false;
+      if (ok(t)) return t.state === "home";
+      if (ok(s) && /driv|fahr|moving|unterwegs/i.test(s.state)) return false;
+      if (st[a.plug]?.state === "on" && st[this._live.box?.plug]?.state === "on") return true;
+      const p = this._live.fahrt, own = this._seen("auto-ort");
+      if (own && own.t === (p?.ende ?? 0)) return own.da;
+      return p?.da ?? true;
+    },
+
+    /**
+     * Ohne Standort im Auto: Wer während der letzten Fahrt nicht zu Hause war und beim Abstellen zu Hause ankam,
+     * hat das Auto mitgebracht. Kam niemand an, steht es woanders.
+     */
+    async _whereCar(now) {
+      const L = this._live, a = L?.auto; if (!a?.state || a.tracker) return;
+      const people = Object.keys(this._hass.states).filter((id) => id.startsWith("person.") && ["home", "not_home"].includes(this._hass.states[id].state) || (id.startsWith("person.") && ok(this._hass.states[id])));
+      const got = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(now - 72 * 36e5).toISOString(), end_time: new Date(now).toISOString(), entity_ids: [a.state, ...people], minimal_response: true, no_attributes: true, significant_changes_only: false });
+      const list = (got[a.state] ?? []).map((q) => [q.lc ?? q.lu, /driv|fahr|moving/i.test(q.s) ? 1 : OFF.includes(q.s) ? null : 0]).filter((q) => q[1] !== null);
+      let von = null, ende = null; for (let i = 1; i < list.length; i++) { if (list[i][1] && !list[i - 1][1]) von = list[i][0]; if (!list[i][1] && list[i - 1][1]) ende = list[i][0]; }
+      if (von === null || ende === null || ende < von) return void (L.fahrt = { ende: 0, da: null });
+      const at = (l, t) => l.filter((q) => (q.lc ?? q.lu) <= t && !OFF.includes(q.s)).at(-1)?.s, out = people.map((id) => got[id] ?? []).filter((l) => l.length && [at(l, von - 60), ...l.filter((q) => (q.lc ?? q.lu) >= von - 60 && (q.lc ?? q.lu) <= ende).map((q) => q.s)].some((v) => v && v !== "home" && !OFF.includes(v)));
+      L.fahrt = { ende: Math.round(ende), da: out.length ? out.some((l) => at(l, Math.min(now / 1000, ende + 600)) === "home") : null };
+    },
+
+    /** Liest alle paar Minuten den Leistungsverlauf: Was läuft, was ist fertig, wann war Post da? */
+    async _runs() {
+      clearTimeout(this._runT);
+      if (!this.isConnected) return;
+      this._runT = setTimeout(() => this._runs(), 150000);
+      const L = this._live, now = Date.now(), ids = [...(L?.geraete ?? []).map((g) => g.id), ...(L?.post ? [L.post] : [])];
+      if (document.hidden) return;
+      try { await this._whereCar(now); this._refresh(); } catch { /* ohne Verlauf gilt „zu Hause“ */ }
+      if (!ids.length) return;
+      try {
+        const got = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(now - 14 * 36e5).toISOString(), end_time: new Date(now).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false });
+        const lauf = {};
+        for (const g of L.geraete) { const k = { kW: 1000 }[this._hass.states[g.id]?.attributes.unit_of_measurement] ?? 1, run = lastRun((got[g.id] ?? []).map((q) => [q.lu ?? q.lc, parseFloat(q.s) * k]).filter((q) => Number.isFinite(q[1])), now / 1000); if (run) lauf[g.id] = run; }
+        const day = new Date().setHours(0, 0, 0, 0) / 1000, hits = (got[L.post] ?? []).filter((q, i) => i && q.s === "on" && (q.lc ?? q.lu) > day);
+        if (hits.length) lauf.post = (hits.at(-1).lc ?? hits.at(-1).lu);
+        this._live.lauf = lauf;
+        this._refresh();
+      } catch { /* ohne Verlauf bleibt es bei der aktuellen Leistung */ }
+    },
+
+    _seen(key, at) { try { const v = JSON.parse(localStorage.getItem("raumblick-gesehen") ?? "{}"); if (at === undefined) return v[key] ?? 0; v[key] = at; localStorage.setItem("raumblick-gesehen", JSON.stringify(v)); } catch { (this._seenHere ??= {})[key] = at ?? this._seenHere?.[key] ?? 0; } return this._seenHere?.[key] ?? 0; },
+
+    /** Was im Haushalt gerade zu tun ist: { text, sub, icon, art, key, at }. */
+    _todo() {
+      const L = this._live, st = this._hass.states, out = [];
+      if (!L) return out;
+      for (const id of L.warn) {
+        const s = st[id], c = s?.attributes.device_class;
+        if (!ok(s)) continue;
+        if (c === "battery") { const v = parseFloat(s.state); if (v <= 15) out.push({ art: "batterie", icon: "mdi:battery-alert", text: titleOf(s).replace(/ (Batterie|Battery|Batteriestand)$/i, ""), sub: `Batterie bei ${Math.round(v)} %`, id }); }
+        else if (s.state === "on") out.push({ art: "alarm", icon: c === "moisture" ? "mdi:water-alert" : ["door", "opening"].includes(c) ? "mdi:fridge-alert" : "mdi:smoke-detector-alert", text: titleOf(s), sub: c === "moisture" ? "Wasser erkannt" : ["door", "opening"].includes(c) ? `offen seit ${clock(s.last_changed)}` : "Alarm", id });
+      }
+      for (const t of L.tonnen) { const n = daysTo(st[t.id]); if (n === 0 || n === 1) out.push({ art: "tonne", icon: "mdi:trash-can", farbe: t.farbe, text: t.name, sub: n ? "wird morgen abgeholt" : "wird heute abgeholt", id: t.id }); }
+      for (const g of L.geraete) { const r = L.lauf[g.id]; if (r && !r.laeuft && this._seen(g.id) < r.end) out.push({ art: "fertig", icon: "mdi:check-circle", text: g.name, sub: `fertig seit ${clock(r.end * 1000)}`, id: g.id, key: g.id, at: r.end }); }
+      if (L.lauf.post && this._seen("post") < L.lauf.post) out.push({ art: "post", icon: "mdi:email", text: "Briefkasten", sub: `bewegt um ${clock(L.lauf.post * 1000)}`, id: L.post, key: "post", at: L.lauf.post });
+      return out;
+    },
+
+    /** Leistungen in Watt; Netz: positiv = Bezug. */
+    _power() {
+      const L = this._live ?? {}, c = this._liveConf(), v = (id) => (id ? wattOf(this._hass, id) : null), turn = (w, f) => (w === null ? null : f ? -w : w);
+      const pv = v(L.pv), netz = turn(v(L.netz), c.netz_umgekehrt), akku = turn(v(L.akku), c.akku_umgekehrt), auto = v(L.box?.power);
+      return { pv, netz, akku, auto, haus: netz === null ? null : Math.max(0, (pv ?? 0) + netz + (akku ?? 0) - (auto ?? 0)) };
+    },
+
+    /* ---------- Leiste unten ---------- */
+
+    _dock() {
+      const box = this.shadowRoot.querySelector(".dock"), L = this._live, st = this._hass.states;
+      if (!box) return;
+      const out = !!this._floor?.outside, chips = [], todo = this._todo(), add = (kind, icon, text, cls = "") => chips.push({ kind, icon, text, cls });
+      if (L && this._floors[0]?.outside && !this._neo) {
+        if (out) {
+          const w = st[L.wetter];
+          if (ok(w)) add("wetter", SKY[w.state]?.[1] ?? "mdi:weather-partly-cloudy", w.attributes.temperature != null ? `${Math.round(w.attributes.temperature)} °C` : SKY[w.state]?.[0] ?? "Wetter");
+          const p = this._power();
+          if (p.pv !== null || p.netz !== null) add("energie", (p.pv ?? 0) > 20 ? "mdi:solar-power" : "mdi:transmission-tower", (p.pv ?? 0) > 20 ? wattText(p.pv) : p.haus !== null ? wattText(p.haus) : wattText(p.pv));
+          if (L.auto) { const soc = parseFloat(st[L.auto.soc]?.state), lädt = st[L.auto.charging]?.state === "on" || st[L.box?.charging]?.state === "on"; add("auto", lädt ? "mdi:ev-station" : "mdi:car-electric", Number.isFinite(soc) ? `${Math.round(soc)} %` : L.auto.name); }
+          if (L.kamera.length) add("kamera", "mdi:cctv", L.kamera.length > 1 ? `${L.kamera.length} Kameras` : "Kamera");
+        }
+        const sings = this._players().find((id) => st[id].state === "playing");
+        if (out || sings) if (L.musik.length) add("musik", "mdi:speaker", sings ? st[sings].attributes.media_title ?? "Musik läuft" : "Musik");
+        const hot = todo.filter((t) => t.art !== "batterie");
+        if (out && (L.tonnen.length || L.geraete.length || L.warn.length)) add("haushalt", todo.some((t) => t.art === "alarm") ? "mdi:alert" : "mdi:broom", todo.length ? `${todo.length} im Haushalt` : "Haushalt", todo.some((t) => t.art === "alarm") ? "rot" : hot.length ? "an" : "");
+        else if (hot.length) add("haushalt", hot[0].icon, hot.length > 1 ? `${hot[0].text} und ${hot.length - 1} mehr` : hot[0].art === "tonne" ? `${hot[0].text}: ${/morgen/.test(hot[0].sub) ? "morgen" : "heute"}` : hot[0].art === "fertig" ? `${hot[0].text} fertig` : hot[0].text, hot[0].art === "alarm" ? "rot" : "an");
+      }
+      const key = chips.map((c) => c.kind).join();
+      if (this._dockKey !== key) { this._dockKey = key; box.replaceChildren(...chips.map((c) => { const b = document.createElement("button"), t = document.createElement("span"); b.append(this._icon(c.icon), t); b.onclick = () => this._openTopic(c.kind); return b; })); }
+      [...box.children].forEach((b, i) => { const c = chips[i]; b.className = c.cls; b.firstChild.setAttribute("icon", c.icon); b.lastChild.textContent = c.text; b.setAttribute("aria-label", `${LIVE[c.kind][0]}: ${c.text}`); });
+      this._card.classList.toggle("has-dock", !!chips.length);
+    },
+
+    /** Lautsprecher im Haus; derselbe aus mehreren Integrationen nur einmal, der spielende zuerst. */
+    _twins(id) { const st = this._hass.states, n = titleOf(st[id]), r = (i) => (st[i].state === "playing" ? 0 : st[i].state === "paused" ? 1 : OFF.includes(st[i].state) ? 4 : 2) + (st[i].attributes.entity_picture ? 0 : 0.5); return (this._live?.musik ?? []).filter((i) => st[i] && titleOf(st[i]) === n).sort((a, b) => r(a) - r(b))[0] ?? id; },
+    _players() { const seen = new Set(), st = this._hass.states; return (this._live?.musik ?? []).filter((id) => st[id] && !seen.has(titleOf(st[id])) && seen.add(titleOf(st[id]))).map((id) => this._twins(id)); },
+
+    /* ---------- Karten in der Ecke ---------- */
+
+    _openTopic(kind) {
+      const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+      const same = this._topic === kind, top = same ? this._list.scrollTop : 0;
+      this._room = null; this._topic = kind; this._shown = null; this._rows = [];
+      this._card.classList.add("open", "topic");
+      this.shadowRoot.querySelector(".head h2").textContent = kind === "haushalt" ? "Heute im Haushalt" : kind === "auto" ? this._live.auto?.name ?? "Auto" : LIVE[kind][0];
+      this.shadowRoot.querySelector(".head span").textContent = "";
+      this._list.replaceChildren();
+      this[`_topic_${kind}`](el);
+      this._list.scrollTop = top;
+      this._refresh();
+      if (!same) this._fly(kind === "auto" && this._live.platz && (this._floor.outside || this._live.platz.floor === this._floor) ? { yaw: this._floor.outside ? this._carYaw() : this._cam.yaw, pitch: this._floor.outside ? 0.5 : 0.8 } : {});
+    },
+
+    /** Blickrichtung aufs Auto, bei der das Haus dahinter liegt. */
+    _carYaw() { const b = this._floor.base, c = this._live.platz, a = Math.atan2(c.x - (b.x0 + b.x1) / 2, c.z - (b.z0 + b.z1) / 2) + 0.6; return a; },
+
+    /** Zeile mit Beschriftung und Wert, die sich selbst aktualisiert. */
+    _fact(el, label, read, id, icon) {
+      const b = el(id ? "button" : "div", "fact"), v = el("b");
+      if (icon) b.append(this._icon(icon));
+      b.append(el("span", "", label), v);
+      if (id) b.onclick = () => this._info(id);
+      this._rows.push(() => { const t = read(); b.hidden = t == null; v.textContent = t ?? ""; });
+      this._list.append(b);
+      return b;
+    },
+    _say(id) { const s = this._hass.states[id]; if (!ok(s)) return null; const t = this._hass.formatEntityState?.(s) ?? s.state, u = s.attributes.unit_of_measurement; return u && !String(t).includes(u) ? `${(+s.state).toLocaleString("de-DE", { maximumFractionDigits: 1 })} ${u}` : t; },
+    _chips(el, list) { const bar = el("div", "chips"); for (const [t, fn] of list) { const b = el("button", "", t); b.onclick = () => fn(b); bar.append(b); } this._list.append(bar); return bar; },
+
+    _topic_wetter(el) {
+      const id = this._live.wetter, s = () => this._hass.states[id], a = () => s().attributes, days = el("div", "days"), big = el("button", "big"), i = this._icon("mdi:weather-sunny"), t = el("span", "txt"), b = el("b"), sm = el("small");
+      t.append(b, sm); big.append(i, t); big.onclick = () => this._info(id); this._list.append(big);
+      this._rows.push(() => { i.setAttribute("icon", SKY[s().state]?.[1] ?? "mdi:weather-partly-cloudy"); b.textContent = a().temperature != null ? `${a().temperature.toLocaleString("de-DE")} ${a().temperature_unit ?? "°C"}` : "–"; sm.textContent = SKY[s().state]?.[0] ?? s().state; });
+      this._list.append(days);
+      this._fact(el, "Wind", () => (a().wind_speed != null ? `${Math.round(a().wind_speed)} ${a().wind_speed_unit ?? "km/h"}` : null), null, "mdi:weather-windy");
+      this._fact(el, "Luftfeuchte", () => (a().humidity != null ? `${Math.round(a().humidity)} %` : null), null, "mdi:water-percent");
+      this._fact(el, "Bewölkung", () => (a().cloud_coverage != null ? `${Math.round(a().cloud_coverage)} %` : null), null, "mdi:weather-cloudy");
+      this._fact(el, "Mond", () => moonName(moonPhase()), null, "mdi:moon-waning-crescent");
+      this._hass.callWS({ type: "call_service", domain: "weather", service: "get_forecasts", service_data: { type: "daily" }, target: { entity_id: id }, return_response: true }).then((r) => {
+        for (const d of (r?.response?.[id]?.forecast ?? []).slice(0, 5)) { const c = el("div"); c.append(el("span", "", new Date(d.datetime).toLocaleDateString("de-DE", { weekday: "short" })), this._icon(SKY[d.condition]?.[1] ?? "mdi:weather-cloudy"), el("b", "", `${Math.round(d.temperature)}°`), el("span", "", d.templow != null ? `${Math.round(d.templow)}°` : "")); days.append(c); }
+      }).catch(() => {});
+    },
+
+    _topic_energie(el) {
+      const L = this._live, box = el("div", "use"), rows = [["pv", "Photovoltaik", "mdi:solar-power", "#ffd75e", L.pv], ["netz", "Netz", "mdi:transmission-tower", "#b79bff", L.netz], ["akku", "Hausakku", "mdi:battery", "#4fd08a", L.akku], ["haus", "Haus", "mdi:home", "#8fd3ff", null], ["auto", "Auto lädt", "mdi:ev-station", "#5fe0d0", L.box?.power]].map(([k, n, ic, c, id]) => { const b = el("button", "flow"), name = el("span", "", n), w = el("b"), bar = el("i"); b.append(name, w, bar); void ic; bar.style.setProperty("--w", c); if (id) b.onclick = () => this._info(id); box.append(b); return { k, b, name, w, bar }; });
+      this._list.append(box);
+      this._rows.push(() => {
+        const p = this._power(), top = Math.max(100, ...Object.values(p).map((v) => Math.abs(v ?? 0)));
+        for (const r of rows) { const v = p[r.k]; r.b.hidden = v === null || (r.k === "auto" && v < 5); if (v === null) continue; r.w.textContent = wattText(Math.abs(v)); r.bar.style.setProperty("--p", `${(Math.abs(v) / top) * 100}%`); if (r.k === "netz") r.bar.style.setProperty("--w", v < -5 ? "#4fd08a" : "#b79bff"); if (r.k === "netz") r.name.textContent = v > 5 ? "Aus dem Netz" : v < -5 ? "Ins Netz" : "Netz"; if (r.k === "akku") r.name.textContent = v > 5 ? "Aus dem Hausakku" : v < -5 ? "In den Hausakku" : "Hausakku"; }
+      });
+      this._fact(el, "Anteil Solarstrom gerade", () => { const p = this._power(), use = (p.haus ?? 0) + (p.auto ?? 0); return p.netz === null || !use ? null : `${Math.round(clamp(1 - Math.max(0, p.netz) / use, 0, 1) * 100)} %`; }, null, "mdi:white-balance-sunny");
+      if (L.soc) this._fact(el, "Hausakku", () => this._say(L.soc), L.soc, "mdi:battery");
+      if (L.forecast) this._fact(el, "Sonnenprognose heute", () => this._say(L.forecast), L.forecast, "mdi:weather-sunny");
+      const meters = [...new Map(this._floors.flatMap((f) => f.rooms).flatMap((r) => [...(r.power ?? [])]))].filter(([id]) => id !== L.box?.power);
+      const now = el("div", "use"), h = el("h3", "", "Geräte gerade"); now.append(h); this._list.append(now);
+      const list = meters.map(([id, name]) => { const b = el("button"), w = el("b"), bar = el("i"); b.append(el("span", "", name), w, bar); b.onclick = () => this._info(id); now.append(b); return { id, b, w, bar }; });
+      this._rows.push(() => { const v = list.map((r) => ({ ...r, v: wattOf(this._hass, r.id) })), top = Math.max(1, ...v.map((r) => r.v ?? 0)); now.hidden = !v.some((r) => r.v >= 0.5); for (const r of v) { r.b.hidden = !(r.v >= 0.5); r.w.textContent = wattText(r.v); r.bar.style.setProperty("--p", `${((r.v ?? 0) / top) * 100}%`); } });
+    },
+
+    _topic_auto(el) {
+      const L = this._live, a = L.auto, x = L.box, st = () => this._hass.states, big = el("button", "big soc"), t = el("span", "txt"), b = el("b"), sm = el("small"), bar = el("i");
+      t.append(b, sm); big.append(this._icon("mdi:car-electric"), t, bar); big.onclick = () => this._info(a.soc); this._list.append(big);
+      const loads = () => st()[a.charging]?.state === "on" || st()[x?.charging]?.state === "on";
+      this._rows.push(() => { const v = parseFloat(st()[a.soc]?.state); b.textContent = Number.isFinite(v) ? `${Math.round(v)} %` : "–"; sm.textContent = [this._say(a.range) && `${this._say(a.range)} Reichweite`, loads() ? "lädt" : (st()[a.plug]?.state === "on" || st()[x?.plug]?.state === "on") ? "angesteckt" : null, this._carHome() ? null : "unterwegs"].filter(Boolean).join(" · "); bar.style.setProperty("--p", `${v || 0}%`); bar.style.setProperty("--w", socColor(v)); });
+      const bars = [];
+      if (a.lock) bars.push(["Verriegeln", (btn) => {
+        const open = st()[a.lock]?.state === "unlocked";
+        if (open) return this._call("lock", "lock", a.lock);
+        if (!btn.sure) { btn.sure = true; btn.textContent = "Wirklich entriegeln?"; setTimeout(() => { btn.sure = false; this._refresh(); }, 4000); return; }
+        btn.sure = false; this._call("lock", "unlock", a.lock);
+      }]);
+      const climateOn = () => ok(st()[a.climate]) && st()[a.climate].state !== "off";
+      if (a.climate) bars.push(["Klima an", () => { const s = st()[a.climate], f = s.attributes.supported_features ?? 0, on = climateOn(); if (f & (on ? 128 : 256)) this._call("climate", on ? "turn_off" : "turn_on", a.climate); else this._call("climate", "set_hvac_mode", a.climate, { hvac_mode: on ? "off" : (s.attributes.hvac_modes ?? []).find((m) => m !== "off") ?? "heat_cool" }); }]);
+      if (x?.start && x?.stop) bars.push(["Laden", () => this._call("button", "press", loads() ? x.stop : x.start)]);
+      const row = bars.length ? this._chips(el, bars) : null;
+      this._rows.push(() => { for (const c of row?.children ?? []) { if (c.sure) continue; const i = [...row.children].indexOf(c), k = bars[i][0]; if (k === "Verriegeln") c.textContent = st()[a.lock]?.state === "unlocked" ? "Verriegeln" : "Entriegeln"; if (k === "Klima an") c.textContent = climateOn() ? "Klima aus" : "Klima an"; if (k === "Laden") { c.textContent = loads() ? "Laden stoppen" : "Laden starten"; c.hidden = !loads() && st()[x.plug]?.state === "off"; } } });
+      if (L.mode) { const s = st()[L.mode]; this._list.append(el("p", "note", titleOf(s))); const m = this._chips(el, (s.attributes.options ?? []).map((o) => [o, () => this._call(domainOf(L.mode), "select_option", L.mode, { option: o })])); this._rows.push(() => { for (const c of m.children) c.setAttribute("aria-pressed", String(c.textContent === st()[L.mode]?.state)); }); }
+      this._fact(el, "Türen", () => (ok(st()[a.lock]) ? (st()[a.lock].state === "locked" ? "verriegelt" : "nicht verriegelt") : null), a.lock, "mdi:lock");
+      this._fact(el, "Offen", () => { const l = a.open.filter((id) => st()[id]?.state === "on").map((id) => titleOf(st()[id]).replace(a.name, "").trim()); const fine = l.filter((n) => !/^(Türen|Fenster)$/i.test(n)); return (fine.length ? fine : l).join(", ") || null; }, null, "mdi:car-door");
+      this._fact(el, "Ladeleistung", () => { const w = this._power().auto; return w > 5 ? wattText(w) : null; }, x?.power, "mdi:flash");
+      this._fact(el, "Restladezeit", () => { const v = parseFloat(st()[a.rest]?.state); return loads() && v > 0 ? `${Math.floor(v / 60) ? `${Math.floor(v / 60)} Std. ` : ""}${Math.round(v % 60)} Min.` : null; }, a.rest, "mdi:timer-outline");
+      this._fact(el, "Ladelimit", () => this._say(a.limit), a.limit, "mdi:battery-charging-80");
+      this._fact(el, "Innen", () => this._say(a.inside), a.inside, "mdi:thermometer");
+      this._fact(el, "Kilometerstand", () => this._say(a.odo), a.odo, "mdi:counter");
+      this._fact(el, "Letzte Meldung", () => (ok(st()[a.last]) ? new Date(st()[a.last].state).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null), a.last, "mdi:clock-outline");
+      if (a.state && !a.tracker) {
+        const f = this._fact(el, "Steht", () => (/driv|fahr/i.test(st()[a.state]?.state ?? "") ? "unterwegs" : `${this._carHome() ? "zu Hause" : "woanders"} (vermutet)`), null, "mdi:map-marker");
+        const fix = el("button", "done", "Stimmt nicht"); fix.onclick = () => { this._seen("auto-ort", { t: this._live.fahrt?.ende ?? 0, da: !this._carHome() }); this._refresh(); }; f.append(fix);
+        this._rows.push(() => { fix.hidden = /driv|fahr/i.test(st()[a.state]?.state ?? ""); });
+      }
+      if (a.tracker) this._fact(el, "Standort", () => this._say(a.tracker), a.tracker, "mdi:map-marker");
+    },
+
+    _topic_haushalt(el) {
+      const box = el("div", "todo"), L = this._live, st = () => this._hass.states;
+      this._list.append(box);
+      this._rows.push(() => {
+        const list = this._todo(), key = JSON.stringify(list);
+        if (box.key === key) return;
+        box.key = key;
+        box.replaceChildren(...list.map((t) => { const r = el("div", `row ${t.art}`), line = el("div", "line"), m = el("button", "main"), i = this._icon(t.icon), x = el("span", "txt"); if (t.farbe) i.style.color = t.farbe; x.append(el("b", "", t.text), el("small", "", t.sub)); m.append(i, x); m.onclick = () => this._info(t.id); line.append(m); if (t.key) { const d = el("button", "done", "Erledigt"); d.onclick = () => { this._seen(t.key, t.at); this._refresh(); }; line.append(d); } r.append(line); return r; }));
+        if (!list.length) box.append(el("p", "note", "Gerade ist nichts zu tun."));
+      });
+      for (const g of L.geraete) this._fact(el, g.name, () => { const r = this._live.lauf[g.id], w = wattOf(this._hass, g.id); return r?.laeuft || w > 8 ? `läuft${r?.laeuft ? ` seit ${clock(r.start * 1000)}` : ""}, ${wattText(w)}` : "aus"; }, g.id, /trockn/i.test(g.name) ? "mdi:tumble-dryer" : /wasch/i.test(g.name) ? "mdi:washing-machine" : "mdi:dishwasher");
+      const bins = L.tonnen.map((t) => ({ ...t, n: daysTo(st()[t.id]) })).sort((a, b) => a.n - b.n);
+      if (bins.length) this._list.append(el("p", "note", "Nächste Abholung"));
+      for (const t of bins) { const b = this._fact(el, t.name, () => { const n = daysTo(st()[t.id]); return n === null ? null : dayText(n); }, t.id, "mdi:trash-can"); b.firstChild.style.color = t.farbe; }
+    },
+
+    _media(el, first) {
+      const st = this._hass.states, card = el("div", "media"), pic = el("button", "pic"), t = el("span", "txt"), b = el("b"), sm = el("small"), bar = el("div", "keys"), s = () => { const i = this._twins(first); return this._hass.states[i]; }, f = () => s().attributes.supported_features ?? 0, call = (srv, data) => this._call("media_player", srv, s().entity_id, data);
+      const key = (icon, label, fn) => { const k = el("button", "act"); k.append(this._icon(icon)); k.setAttribute("aria-label", label); k.onclick = fn; bar.append(k); return k; };
+      const prev = key("mdi:skip-previous", "Voriger Titel", () => call("media_previous_track")), play = key("mdi:play", "Wiedergabe oder Pause", () => call("media_play_pause")), next = key("mdi:skip-next", "Nächster Titel", () => call("media_next_track")), mute = key("mdi:volume-high", "Stumm", () => call("volume_mute", { is_volume_muted: !s().attributes.is_volume_muted }));
+      const vol = el("input"); Object.assign(vol, { type: "range", min: 0, max: 100 }); vol.setAttribute("aria-label", "Lautstärke");
+      vol.oninput = () => { vol.busy = true; vol.style.setProperty("--p", `${vol.value}%`); }; vol.onchange = () => { call("volume_set", { volume_level: vol.value / 100 }); setTimeout(() => (vol.busy = false), 1500); };
+      const line = el("i", "zeit"); t.append(b, sm); pic.append(this._icon("mdi:speaker")); pic.setAttribute("aria-label", "Mehr zum Lautsprecher"); pic.onclick = () => this._info(s().entity_id);
+      card.append(pic, t, bar, line, vol); void st;
+      this._rows.push(() => {
+        const q = s(), a = q.attributes, on = q.state === "playing", url = ["playing", "paused"].includes(q.state) ? a.entity_picture : null;
+        card.className = `media${on ? " on" : ""}${OFF.includes(q.state) ? " off" : ""}`;
+        if (pic.url !== url) { pic.url = url; pic.style.backgroundImage = url ? `url("${this._url(url).replace(/"/g, "%22")}")` : ""; pic.classList.toggle("bild", !!url); }
+        const live = ["playing", "paused"].includes(q.state) && a.media_title;
+        b.textContent = live ? a.media_title : titleOf(q);
+        sm.textContent = live ? [a.media_artist, titleOf(q)].filter(Boolean).join(" · ") : OFF.includes(q.state) ? "Nicht erreichbar" : this._hass.formatEntityState?.(q) ?? q.state;
+        play.firstChild.setAttribute("icon", on ? "mdi:pause" : "mdi:play"); play.hidden = !(f() & 16385); prev.hidden = !(f() & 16) || !live; next.hidden = !(f() & 32) || !live; mute.hidden = !(f() & 8); mute.firstChild.setAttribute("icon", a.is_volume_muted ? "mdi:volume-off" : "mdi:volume-high");
+        vol.hidden = !(f() & 4) || a.volume_level == null; if (!vol.busy && !vol.hidden) { vol.value = Math.round(a.volume_level * 100); vol.style.setProperty("--p", `${vol.value}%`); }
+        const pos = live && a.media_duration > 0 && a.media_position != null ? clamp((a.media_position + (on && a.media_position_updated_at ? (Date.now() - new Date(a.media_position_updated_at)) / 1000 : 0)) / a.media_duration, 0, 1) : null; line.hidden = pos === null; line.style.setProperty("--p", `${(pos ?? 0) * 100}%`);
+      });
+      return card;
+    },
+    _url(p) { return /^(https?:|data:|blob:)/.test(p) ? p : this._hass.hassUrl?.(p) ?? p; },
+
+    _topic_musik(el) { const l = this._players().sort((a, b) => (OFF.includes(this._hass.states[a].state) ? 1 : 0) - (OFF.includes(this._hass.states[b].state) ? 1 : 0)); for (const id of l) this._list.append(this._media(el, id)); if (!l.length) this._list.append(el("p", "note", "Home Assistant kennt noch keinen Lautsprecher.")); },
+
+    _topic_kamera(el) {
+      const wall = el("div", "wall");
+      for (const k of this._live.kamera) {
+        const box = el("figure"), img = el("img"), cap = el("figcaption"), name = el("span", "", k.name), go = el("button", "", "Live"), more = el("button"), hold = el("div", "bild"), s = () => this._hass.states[k.id];
+        img.alt = `Standbild ${k.name}`; more.append(this._icon("mdi:fullscreen")); more.setAttribute("aria-label", `${k.name} groß zeigen`); more.onclick = () => this._info(k.id);
+        const shot = () => { const p = s()?.attributes.entity_picture; if (p && !box.live && !document.hidden) img.src = /^data:/.test(p) ? p : `${this._url(p)}${p.includes("?") ? "&" : "?"}t=${Math.floor(Date.now() / 1000)}`; };
+        img.onerror = () => { box.classList.add("leer"); }; img.onload = () => { box.classList.remove("leer"); };
+        go.onclick = async () => {
+          if (box.live) { box.live.remove(); box.live = null; go.textContent = "Live"; img.hidden = false; return shot(); }
+          try { const h = await window.loadCardHelpers(), c = h.createCardElement({ type: "picture-entity", entity: k.id, camera_view: "live", show_name: false, show_state: false, tap_action: { action: "none" } }); c.hass = this._hass; box.live = c; hold.append(c); img.hidden = true; go.textContent = "Standbild"; }
+          catch { this._info(k.id); }
+        };
+        hold.append(img); cap.append(name, go, more); box.append(hold, cap); wall.append(box); shot();
+        this._shots ??= []; this._shots.push({ shot, box });
+        this._rows.push(() => { if (box.live) box.live.hass = this._hass; });
+      }
+      this._list.append(wall);
+      clearInterval(this._shotT);
+      this._shotT = setInterval(() => { this._shots = this._shots.filter((q) => q.box.isConnected); if (!this._shots.length || !this.isConnected) return clearInterval(this._shotT); this._shots.forEach((q) => q.shot()); }, 10000);
+    },
+
+    /* ---------- Symbole im Plan ---------- */
+
+    _liveMark({ m, b, i, t }) {
+      const L = this._live, st = this._hass.states; let cls = "mark tap", icon = LIVE[m.kind][1], text = "", hide = false;
+      if (m.kind === "auto") { const v = parseFloat(st[L.auto?.soc]?.state), on = st[L.auto?.charging]?.state === "on" || st[L.box?.charging]?.state === "on"; hide = !L.auto; icon = on ? "mdi:ev-station" : this._carHome() ? "mdi:car-electric" : "mdi:map-marker-distance"; text = [Number.isFinite(v) ? `${Math.round(v)} %` : null, this._carHome() ? this._say(L.auto?.range) : "unterwegs"].filter(Boolean).join(" · "); b.style.setProperty("--k", socColor(v)); cls += ` car${on ? " move" : ""}`; }
+      if (m.rolle === "pv") { const w = this._power().pv; hide = !(w >= 1); icon = "mdi:solar-power"; text = wattText(w); cls += w > 20 ? " sun" : ""; }
+      if (m.rolle === "netz") { const w = this._power().netz; hide = w === null; icon = "mdi:transmission-tower"; text = w === null ? "" : `${w < -5 ? "Einspeisung" : "Bezug"} ${wattText(Math.abs(w))}`; }
+      if (m.rolle === "tonne") { const l = this._todo().filter((q) => q.art === "tonne"); hide = !l.length; icon = "mdi:trash-can"; text = l.length ? `${/morgen/.test(l[0].sub) ? "Morgen" : "Heute"}: ${l.map((q) => q.text).join(", ")}` : ""; cls += " on"; }
+      if (m.kind === "musik") { const s = st[this._twins(m.id)]; hide = s?.state !== "playing"; this._cover(b, s); text = ""; cls += " play"; }
+      b.className = cls + (b.cover ? " bild" : ""); i.setAttribute("icon", icon); t.textContent = text; t.hidden = !text; m.weg = hide; m.wand = this._floor.outside && m.rolle !== "pv"; b.setAttribute("aria-label", `${LIVE[m.kind][0]}: ${text || "öffnen"}`);
+    },
+    _cover(b, s) { const u = s?.state === "playing" ? s.attributes.entity_picture : null; if (b.cover === u) return; b.cover = u; b.style.backgroundImage = u ? `url("${this._url(u).replace(/"/g, "%22")}")` : ""; b.classList.toggle("bild", !!u); },
+  });
+
+  /** Mondphase 0 … 1 (0 = Neumond, 0,5 = Vollmond). */
+  const moonPhase = (t = Date.now()) => ((((t / 864e5 - 10962.76) / 29.530588853) % 1) + 1) % 1;
+  const moonName = (p) => ["Neumond", "zunehmende Sichel", "zunehmender Halbmond", "zunehmender Mond", "Vollmond", "abnehmender Mond", "abnehmender Halbmond", "abnehmende Sichel"][Math.round(p * 8) % 8];
+
+  Object.assign(RaumblickCard.prototype, {
+    /* ---------- Himmel, Niederschlag, Stromfluss ---------- */
+
+    _weather() { const s = this._live?.wetter ? this._hass.states[this._live.wetter] : null; if (!ok(s)) return { cloud: 0.25, state: null }; return { state: s.state, cloud: s.attributes.cloud_coverage != null && !FALL[s.state] ? clamp(s.attributes.cloud_coverage / 100, 0, 1) : SKY[s.state]?.[2] ?? 0.3, wind: s.attributes.wind_speed ?? 5, from: s.attributes.wind_bearing ?? 270 }; },
+
+    /** Farben des Himmels: oben, am Horizont. */
+    _skyTone() {
+      const style = this._style(), a = this._hass.states["sun.sun"]?.attributes ?? {}, el = typeof a.elevation === "number" ? a.elevation : this._isDay() ? 30 : -20, { cloud } = this._weather(), day = clamp((el + 6) / 14, 0, 1), dusk = clamp(1 - Math.abs(el + 1) / 8, 0, 1) * (1 - cloud * 0.7), m = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k);
+      let top = m([9, 14, 32], [74, 138, 206], day), low = m([24, 34, 58], [186, 212, 232], day);
+      top = m(top, m([30, 34, 42], [142, 152, 164], day), cloud * 0.85); low = m(low, m([48, 53, 62], [196, 202, 208], day), cloud * 0.85);
+      low = m(low, [240, 150, 96], dusk * 0.7);
+      if (style === "neon") { top = m([5, 8, 20], [12, 24, 58], day); low = m([16, 24, 52], [36, 58, 116], day); }
+      if (style === "modell") { top = m([196, 200, 206], [226, 230, 233], day); low = [236, 236, 233]; }
+      return { top, low, el, day, cloud };
+    },
+
+    _paintSky() {
+      const c = this._skyCv, g = this._skyG, { _w: w, _h: h } = this, q = this._skyTone(), cam = this._cam, ax = this._axes(), css = (v, a = 1) => `rgba(${v.map((n) => Math.round(n)).join()},${a})`;
+      void c;
+      g.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
+      const hor = cam.oy - ax.F * Math.tan(cam.pitch), grad = g.createLinearGradient(0, hor - h * 0.9, 0, hor);
+      grad.addColorStop(0, css(q.top)); grad.addColorStop(1, css(q.low));
+      g.fillStyle = grad; g.fillRect(0, 0, w, h);
+      const u = this._floor.data?.umgebung, to = mapper({ nord: u?.nord, x: 0, z: 0 }), dir = (az, el) => { const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180, [x, z] = to([Math.sin(a), Math.cos(a)]), d = [x * Math.cos(e), Math.sin(e), z * Math.cos(e)], dot = (v) => d[0] * v[0] + d[1] * v[1] + d[2] * v[2], f = dot(ax.f); return f > 0.05 ? [cam.ox + (ax.F * dot(ax.r)) / f, cam.oy - (ax.F * dot(ax.u)) / f] : null; };
+      if (hor < -60) return;
+      let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      if (q.day < 0.4) for (let i = 0; i < 160; i++) { const p = dir(rnd() * 360, 3 + rnd() * 70), k = rnd(); if (p && p[1] < hor) { g.fillStyle = `rgba(255,255,255,${(0.25 + k * 0.6) * (1 - q.cloud) * (1 - q.day * 2)})`; g.fillRect(p[0], p[1], 0.8 + k, 0.8 + k); } }
+      const sun = this._hass.states["sun.sun"]?.attributes ?? {}, ball = (p, r, col, halo) => { const s = g.createRadialGradient(p[0], p[1], r * 0.6, p[0], p[1], r * 5); s.addColorStop(0, halo); s.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = s; g.fillRect(p[0] - r * 5, p[1] - r * 5, r * 10, r * 10); g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); };
+      const az = sun.azimuth ?? 180;
+      if (q.el > -2) { const p = dir(az, Math.max(1.5, q.el)); if (p) { g.globalAlpha = 1 - q.cloud * 0.7; ball(p, 15, "#fff3c4", "rgba(255,226,140,.6)"); g.globalAlpha = 1; } }
+      if (q.el < 4) {
+        // vereinfachte Mondbahn: Abstand zur Sonne nach der Mondphase
+        const ph = moonPhase(), maz = (az - ph * 360 + 720) % 360, mel = 40 * Math.sin((clamp((maz - 80) / 200, 0, 1)) * Math.PI), p = mel > 2 ? dir(maz, mel) : null;
+        if (p) { g.globalAlpha = 1 - q.cloud * 0.75; ball(p, 11, "#2b3448", "rgba(214,224,245,.28)"); g.fillStyle = "#edf1fa"; g.beginPath(); const s = Math.cos(ph * 2 * Math.PI), wax = ph < 0.5 ? 1 : -1; g.arc(p[0], p[1], 11, -Math.PI / 2, Math.PI / 2, wax < 0); g.ellipse(p[0], p[1], Math.abs(s) * 11, 11, 0, Math.PI / 2, -Math.PI / 2, wax > 0 ? s > 0 : s < 0); g.fill(); g.globalAlpha = 1; }
+      }
+      const puff = q.day > 0.5 ? [255, 255, 255] : [74, 84, 104], tone = puff.map((v, i) => v + ((q.day > 0.5 ? [176, 184, 194] : [50, 56, 68])[i] - v) * q.cloud);
+      if (this._style() !== "modell") for (let i = 0; i < Math.round(q.cloud * 34); i++) { const p = dir((rnd() * 360 + Date.now() / 60000) % 360, 4 + rnd() * 26), r = 26 + rnd() * 46, k = [rnd(), rnd(), rnd(), rnd()]; if (!p || p[1] > hor + 10) continue; for (let j = 0; j < 4; j++) { const x = p[0] + (j - 1.5) * r * 0.8, y = p[1] - k[j] * r * 0.35, s = r * (0.6 + k[j] * 0.5), f = g.createRadialGradient(x, y, 0, x, y, s); f.addColorStop(0, css(tone, 0.5)); f.addColorStop(1, css(tone, 0)); g.fillStyle = f; g.fillRect(x - s, y - s, s * 2, s * 2); } }
+    },
+
+    /** Leitungen des Stromflusses in der Außenansicht. */
+    _flows() {
+      const L = this._live, h = this._floors[0]; if (!L || !h?.outside || !L.hub) return [];
+      const p = this._power(), out = [], hub = L.hub, { base } = h, d = h.data.dach;
+      if (p.pv > 20) {
+        const f = d && d.type !== "none" ? roofFaces(base, d).faces.find((x) => x.key === d.pv?.[0]?.face && x.o) : null, v = d?.pv?.[0];
+        const at = (a, b, k) => [0, 1, 2].map((i) => f.o[i] + f.e[i] * a + f.s[i] * b + f.n[i] * k);
+        if (f) { const w = v.hoch === false ? PV_H : PV_W, a = v.u + (v.cols * w) / 2, low = at(a, 0, 0.35); out.push({ w: p.pv, c: [255, 215, 94], pts: [at(a, v.v + 1.2, 0.4), low, [low[0], 0.4, low[2]], [hub[0], 0.4, hub[2]], hub] }); }
+        else out.push({ w: p.pv, c: [255, 215, 94], pts: [[(base.x0 + base.x1) / 2, h.top + 0.5, (base.z0 + base.z1) / 2], [(base.x0 + base.x1) / 2, 0.4, (base.z0 + base.z1) / 2], hub] });
+      }
+      if (Math.abs(p.netz ?? 0) > 5) { const s = L.strasse, l = [s, [hub[0], 0.4, hub[2]], hub]; out.push({ w: Math.abs(p.netz), c: p.netz > 0 ? [183, 155, 255] : [79, 208, 138], pts: p.netz > 0 ? l : l.reverse() }); }
+      if (p.auto > 5 && L.platz) out.push({ w: p.auto, c: [95, 224, 208], pts: [hub, [hub[0], 0.4, hub[2]], [L.platz.x, 0.4, L.platz.z]] });
+      return out;
+    },
+
+    /** Liegt das Haus zwischen der Kamera und diesem Punkt? */
+    _behind(p) { const b = this._floor.base, e = this._axes().at; for (let k = 0.02; k < 1; k += 0.02) { const q = p.map((v, i) => v + (e[i] - v) * k); if (q[1] > this._floor.top) return false; if (q[0] > b.x0 && q[0] < b.x1 && q[2] > b.z0 && q[2] < b.z1) { const k2 = b.x1 - b.x0 > b.z1 - b.z0 ? 2 : 0, [m, h] = k2 ? [(b.z0 + b.z1) / 2, (b.z1 - b.z0) / 2] : [(b.x0 + b.x1) / 2, (b.x1 - b.x0) / 2]; if (q[1] < b.y + (this._floor.top - b.y) * (1 - Math.abs(q[k2] - m) / h)) return true; } } return false; },
+
+    /** Zeichnet Bewegtes auf eine eigene Ebene, ohne die 3D-Szene neu zu rechnen. */
+    _fx(t = performance.now()) {
+      const g = this._fxG; if (!g || !this._floor || !this._w) return;
+      const still = matchMedia("(prefers-reduced-motion:reduce)").matches, { _w: w, _h: h } = this, ax = this._axes(), c = this._cam, at = (p) => this._project(ax, c, p[0], p[1], p[2]);
+      g.setTransform(this._dpr, 0, 0, this._dpr, 0, 0); g.clearRect(0, 0, w, h);
+      if (this._neo || (this._editor && !this._editor.showing) || !this._live) return;
+      let moving = false; const s = still ? 0 : t / 1000;
+      if (this._floor.outside) {
+        const conf = this._liveConf();
+        // Module schimmern nach ihrer Leistung
+        const d = this._floor.data.dach, pw = this._power().pv, n = (d?.pv ?? []).reduce((q, v) => q + v.rows * v.cols - (v.skip?.length ?? 0), 0), ratio = n && pw > 20 ? clamp(pw / (n * 400), 0.06, 1) : 0;
+        if (ratio) { moving = true; for (const v of d.pv) { const f = roofFaces(this._floor.base, d).faces.find((x) => x.key === v.face && x.o); if (!f) continue; const mid = [0, 1, 2].map((i) => f.o[i] + f.e[i] * v.u), see = f.n.reduce((q, k, i) => q + k * (ax.at[i] - mid[i]), 0) > 0; if (!see) continue; const [mw, mh] = v.hoch === false ? [PV_H, PV_W] : [PV_W, PV_H], P = (a, b) => at([0, 1, 2].map((i) => f.o[i] + f.e[i] * a + f.s[i] * b + f.n[i] * 0.29)); for (let r = 0; r < v.rows; r++) for (let k = 0; k < v.cols; k++) { if (v.skip?.includes(`${r}:${k}`)) continue; const a = v.u + k * (mw + PV_GAP), b = v.v + r * (mh + PV_GAP), q = [P(a, b), P(a + mw, b), P(a + mw, b + mh), P(a, b + mh)], glow = 0.05 + 0.5 * (0.35 + 0.65 * ratio) * Math.max(0, Math.sin(s * 1.5 - k * 0.5 - r * 0.4)) ** 4; g.fillStyle = `rgba(255,236,170,${glow})`; g.beginPath(); q.forEach((z, i) => (i ? g.lineTo(z[0], z[1]) : g.moveTo(z[0], z[1]))); g.fill(); } } }
+        for (const f of conf.fluss === false ? [] : this._flows()) {
+          moving = true; const px = f.pts.map(at), len = f.pts.map((p, i) => (i ? Math.hypot(...p.map((v, k) => v - f.pts[i - 1][k])) : 0)), sum = len.reduce((a, b) => a + b, 0), k = clamp(ax.F / c.dist / 26, 0.5, 1.7);
+          g.lineJoin = g.lineCap = "round"; g.strokeStyle = rgba(f.c, 0.22); g.lineWidth = 7 * k; g.beginPath(); px.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); g.strokeStyle = rgba(f.c, 0.75); g.lineWidth = 1.8 * k; g.stroke();
+          const speed = 1.2 + 3.2 * clamp(Math.log10(f.w) / 4, 0, 1), step = 2.2; g.fillStyle = "#fff";
+          for (let q = (s * speed) % step; q < sum; q += step) { let r = q, i = 1; while (i < len.length - 1 && r > len[i]) r -= len[i++]; const e = len[i] ? r / len[i] : 0, p = at(f.pts[i].map((v, j) => f.pts[i - 1][j] + (v - f.pts[i - 1][j]) * e)); g.fillStyle = rgba(f.c, 0.55); g.beginPath(); g.arc(p[0], p[1], 4.4 * k, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(p[0], p[1], 2 * k, 0, 7); g.fill(); }
+        }
+        const we = this._weather(), fall = FALL[we.state];
+        if (fall) {
+          moving = true;
+          const R = clamp(c.dist * 0.62, 16, 170), H = R * 1.1, N = Math.round((this._w < 620 ? 260 : 420) * fall[1]) + 60, to = mapper({ nord: this._floor.data.umgebung?.nord, x: 0, z: 0 }), a = ((we.from + 180) * Math.PI) / 180, dir = to([Math.sin(a), Math.cos(a)]), blow = clamp((we.wind ?? 5) / 40, 0.05, 1);
+          let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, light = STYLES[this._style()].day;
+          for (let i = 0; i < N; i++) {
+            const rx = rnd(), rz = rnd(), ry = rnd(), rk = rnd(), snow = fall[0] === "schnee" || (fall[0] === "beides" && rk > 0.5), v = snow ? H * (0.06 + rk * 0.05) : H * (0.75 + rk * 0.35), y = H - ((ry * H + s * v) % H), drift = ((H - y) / H) * R * blow * (snow ? 0.8 : 0.3), sway = snow ? Math.sin(s * (0.5 + rk) + i) * R * 0.012 : 0;
+            const x = c.x + (rx * 2 - 1) * R + dir[0] * drift + sway, z = c.z + (rz * 2 - 1) * R + dir[1] * drift, p = at([x, y, z]);
+            if (p[2] < 0.8 || p[0] < -20 || p[0] > w + 20 || p[1] < -20 || p[1] > h + 20) continue;
+            if (snow) { const r = clamp((ax.F * R * 0.0016) / p[2] * (0.6 + rk), 0.8, 5); g.fillStyle = `rgba(255,255,255,${0.55 + rk * 0.4})`; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); if (light) { g.strokeStyle = "rgba(120,140,165,.35)"; g.lineWidth = 0.6; g.stroke(); } }
+            else { const e = at([x - dir[0] * blow * H * 0.012, y + H * 0.04, z - dir[1] * blow * H * 0.012]); g.strokeStyle = light ? `rgba(70,100,135,${0.28 + rk * 0.3})` : `rgba(168,200,235,${0.25 + rk * 0.35})`; g.lineWidth = 1; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(e[0], e[1]); g.stroke(); }
+          }
+        }
+      } else {
+        // Weg der letzten Bewegungen: verbindet die Melder der Etage in der Reihenfolge, in der sie ausgelöst haben
+        const now = Date.now(), hits = (this._floor.marks ?? []).filter((m) => ["motion", "occupancy", "presence"].includes(this._hass.states[m.id]?.attributes.device_class)).map((m) => ({ m, s: this._hass.states[m.id] })).filter(({ s: q }) => ok(q) && q.last_changed).map(({ m, s: q }) => ({ m, age: q.state === "on" ? 0 : (now - new Date(q.last_changed)) / 6e4 })).filter((q) => q.age < 10).sort((a, b) => b.age - a.age);
+        for (let i = 1; i < hits.length; i++) { moving = true; const a = hits[i - 1], b = hits[i], p = at([a.m.x, 0.1, a.m.z]), q = at([b.m.x, 0.1, b.m.z]); g.strokeStyle = `rgba(255,200,113,${0.75 * (1 - a.age / 10)})`; g.lineWidth = 3; g.setLineDash([2, 9]); g.lineCap = "round"; g.lineDashOffset = -s * 14; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); g.setLineDash([]); }
+      }
+      const L = this._live, car = L.platz, here = car && this._carHome() && L.auto && (this._floor.outside || car.floor === this._floor) && !(this._room && this._room !== car.r);
+      if (here && !(this._floor.outside && this._behind([car.x, 0.5, car.z]))) {
+        // Lichtband rund um das Auto in der Farbe des Ladestands, gefüllt bis zum Ladestand
+        const v = parseFloat(this._hass.states[L.auto.soc]?.state), on = this._hass.states[L.auto.charging]?.state === "on" || this._hass.states[L.box?.charging]?.state === "on", y = this._floor.outside ? car.y + 0.06 : 0.06, co = Math.cos(car.rot), si = Math.sin(car.rot), ring = [];
+        const X = 1.18, Z = 2.62; for (const [a, b, e, f] of [[-X, Z, X, Z], [X, Z, X, -Z], [X, -Z, -X, -Z], [-X, -Z, -X, Z]]) for (let k = 0; k < 12; k++) { const x = a + ((e - a) * k) / 12, z = b + ((f - b) * k) / 12; ring.push(at([car.x + x * co - z * si, y, car.z + x * si + z * co])); }
+        const run = (n, style, lw) => { g.strokeStyle = style; g.lineWidth = lw; g.beginPath(); for (let i = 0; i <= n; i++) { const p = ring[i % ring.length]; i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); }, col = hex(socColor(v)).map((q) => q * 255), k = clamp(ax.F / c.dist / 26, 0.5, 1.8);
+        g.lineCap = "round"; run(ring.length, rgba(col, 0.18), 3 * k); if (Number.isFinite(v)) run(Math.round((v / 100) * ring.length), rgba(col, on ? 0.55 + 0.35 * Math.sin(s * 3) : 0.8), 3 * k);
+        if (on) moving = true;
+      }
+      if (moving && !still) { clearTimeout(this._fxT); this._fxT = setTimeout(() => { if (this.isConnected && !document.hidden) this._fxR = requestAnimationFrame((q) => this._fx(q)); }, 40); }
+    },
+  });
 
   if (!customElements.get("raumblick-card")) {
     customElements.define("raumblick-card", RaumblickCard);

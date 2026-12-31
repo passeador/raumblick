@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.0.0";
+  const VERSION = "6.1.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -165,12 +165,12 @@
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
   const VERT = `#version 300 es
-  in vec3 p; in vec3 n; in vec4 c; in float g; uniform mat4 m; out vec3 vp; out vec3 vn; out vec4 vc; flat out float vg;
-  void main(){ vp=p; vn=n; vc=c; vg=g; gl_Position=m*vec4(p,1.); }`;
+  in vec3 p; in vec3 n; in vec4 c; in float g; uniform mat4 m; uniform vec3 mp; uniform vec2 ms; uniform vec2 my; out vec3 vp; out vec3 vn; out vec4 vc; flat out float vg;
+  void main(){ float s=sin(mp.z), k=cos(mp.z); vec2 d=p.xz-mp.xy; vp=vec3(mp.x+k*d.x-s*d.y+ms.x, my.x+(p.y-my.x)*my.y, mp.y+s*d.x+k*d.y+ms.y); vn=vec3(k*n.x-s*n.z, n.y, s*n.x+k*n.z); vc=c; vg=g; gl_Position=m*vec4(vp,1.); }`;
   // c.a kodiert das Material: 0 = glatt, 1 = Holzdielen, 2 = Fliesen
   const FRAG = `#version 300 es
   precision highp float; in vec3 vp; in vec3 vn; in vec4 vc; flat in float vg; out vec4 o;
-  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 paper; uniform vec4 sun; uniform vec4 fog; uniform float snow; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24];
+  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 paper; uniform vec4 sun; uniform vec4 fog; uniform float snow; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24]; uniform float ll[24]; uniform highp sampler2DArray mask; uniform vec4 mb;
   float seam(float x,float w){ float d=abs(fract(x/w)-.5)*w*2.; float f=fwidth(x)*1.5; return smoothstep(w-.012-f,w-.004,d); }
   void main(){
     vec3 b=vc.rgb;
@@ -181,9 +181,14 @@
     vec3 N=normalize(vn); if(snow>0.&&vg>-1.5) b=mix(b,vec3(.95,.97,1.),snow*smoothstep(.55,.9,N.y));
     float sky=.72+.2*N.y+.1*N.x+.06*N.z; sky*=mix(.8,1.,clamp(vp.y/.5+max(N.y,0.),0.,1.));
     vec3 L=vec3(ambient*sky)+max(dot(N,sun.xyz),0.)*sun.w*vec3(1.,.95,.86);
-    for(int i=0;i<count;i++){ if(abs(lg[i]-vg)>.5) continue; vec3 d=lp[i]-vp; float q=dot(d,d); float w=.3+.7*max(dot(N,normalize(d)),0.); L+=lc[i]*w/(1.+.42*q); }
+    for(int i=0;i<count;i++){ vec3 d=lp[i]-vp; float q=dot(d,d), v=1.;
+      if(abs(lg[i]-vg)>.002){ if(vg<0.||q>90.) continue; v=texture(mask,vec3((vp.xz+N.xz*.14-mb.xy)*mb.zw,ll[i])).r; if(abs(floor(lg[i])-floor(vg))<.5) v=mix(.22,1.,v); if(v<.01) continue; }
+      float w=.3+.7*max(dot(N,normalize(d)),0.); L+=lc[i]*v*w/(1.+.42*q); }
     vec3 e=b*L; if(paper.r<0.) e*=dim; vec3 q=1.-exp(-e*1.35); if(paper.r>=0.) q=mix(paper,q,dim); q=mix(q,fog.rgb,mist); o=vec4(q,alpha);
   }`;
+
+  /** So weit schwingt ein offenes Türblatt auf. */
+  const SWING = 1.4;
 
   class Scene {
     constructor(canvas) {
@@ -194,12 +199,61 @@
       const prog = (this.prog = gl.createProgram());
       gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      this.u = Object.fromEntries(["m", "alpha", "dim", "ambient", "planks", "glow", "paper", "sun", "fog", "snow", "count", "lp", "lc", "lg"].map((n) => [n, gl.getUniformLocation(prog, n)]));
+      this.u = Object.fromEntries(["m", "alpha", "dim", "ambient", "planks", "glow", "paper", "sun", "fog", "snow", "count", "lp", "lc", "lg", "ll", "tex", "mask", "mb", "mp", "ms", "my"].map((n) => [n, gl.getUniformLocation(prog, n)]));
       this.a = ["p", "n", "c", "g"].map((n) => gl.getAttribLocation(prog, n));
       this.buf = gl.createBuffer();
       this.vao = gl.createVertexArray();
+      this.shades = gl.createTexture(); this.box2 = [0, 0, 1, 1]; this.setShades(1, 1, 1, new Uint8Array(1));
       this.photos = new Map();
       this.blank = this.texture(new Uint8Array([90, 100, 120, 255]));
+    }
+
+    setShades(w, h, n, data) {
+      const { gl } = this, T = gl.TEXTURE_2D_ARRAY;
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(T, this.shades); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage3D(T, 0, gl.R8, w, h, n, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(T, k, v);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+
+    /**
+     * Rechnet für jede Lampe aus, wohin ihr Licht fällt: an Wänden ist Schluss, durch offene Türen und fehlende Wände
+     * scheint es in den Nachbarraum. Mehrere leicht versetzte Strahlen machen die Schattenkanten weich.
+     */
+    shade(lamps, openOf) {
+      const pts = this.floor.rooms.flatMap((r) => r.pts), n = Math.min(lamps.length, 64);
+      if (!pts.length || !n) return;
+      const lo = [0, 1].map((k) => Math.min(...pts.map((p) => p[k])) - 0.4), hi = [0, 1].map((k) => Math.max(...pts.map((p) => p[k])) + 0.4), cell = Math.max(0.1, Math.max(hi[0] - lo[0], hi[1] - lo[1]) / 192), w = Math.ceil((hi[0] - lo[0]) / cell), h = Math.ceil((hi[1] - lo[1]) / cell);
+      const S = [[lo[0], lo[1], hi[0], lo[1]], [hi[0], lo[1], hi[0], hi[1]], [hi[0], hi[1], lo[0], hi[1]], [lo[0], hi[1], lo[0], lo[1]]];
+      for (const q of this.segs) {
+        if (!q.hole) { S.push([...q.a, ...q.b]); continue; }
+        const k = clamp(openOf(q.hole), 0, 1), mix2 = (t) => [q.a[0] + (q.b[0] - q.a[0]) * t, q.a[1] + (q.b[1] - q.a[1]) * t];
+        if (q.hole.style === "sliding" || k < 0.03) { if (k < 0.97) S.push(q.left ? [...q.a, ...mix2(1 - k)] : [...mix2(k), ...q.b]); }
+        else if (q.leaf) { const t = q.leaf.ang * k, c = Math.cos(t), z = Math.sin(t), { hinge: [x, y], u } = q.leaf; S.push([x, y, x + u[0] * c - u[1] * z, y + u[0] * z + u[1] * c]); }
+      }
+      const cv = (this.shadeCv ??= document.createElement("canvas")); cv.width = w; cv.height = h;
+      const g = cv.getContext("2d", { willReadFrequently: true }), out = new Uint8Array(w * h * n), J = 12;
+      const ends = S.flatMap(([a, b, c, d]) => [[a, b], [c, d]]);
+      for (let i = 0; i < n; i++) {
+        g.globalCompositeOperation = "source-over"; g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter"; g.fillStyle = "rgb(22,22,22)";
+        for (let j = 0; j < J; j++) {
+          const r = 0.05 + 0.2 * (j / J), x = lamps[i].x + Math.cos(j * 2.4) * r, z = lamps[i].z + Math.sin(j * 2.4) * r, rays = [];
+          for (const [ex, ez] of ends) { const a = Math.atan2(ez - z, ex - x); rays.push(a - 1e-4, a, a + 1e-4); }
+          rays.sort((p, q) => p - q);
+          g.beginPath();
+          for (const a of rays) {
+            const dx = Math.cos(a), dz = Math.sin(a); let best = 40;
+            for (const [ax, az, bx, bz] of S) { const ux = bx - ax, uz = bz - az, det = dx * uz - dz * ux; if (Math.abs(det) < 1e-9) continue; const t = ((ax - x) * uz - (az - z) * ux) / det, v = ((ax - x) * dz - (az - z) * dx) / det; if (t > 0 && t < best && v >= -1e-6 && v <= 1.000001) best = t; }
+            g.lineTo((x + dx * best - lo[0]) / cell, (z + dz * best - lo[1]) / cell);
+          }
+          g.fill();
+        }
+        const d = g.getImageData(0, 0, w, h).data;
+        for (let k = 0; k < w * h; k++) out[i * w * h + k] = d[k * 4];
+      }
+      this.box2 = [lo[0], lo[1], 1 / (w * cell), 1 / (h * cell)];
+      this.setShades(w, h, n, out);
     }
 
     texture(data) {
@@ -370,7 +424,7 @@
         const a = r.pts[o.edge], b = r.pts[(o.edge + 1) % r.pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], m = [a[0] + u[0] * o.offset, a[1] + u[1] * o.offset];
         for (const s of [-0.3, 0.3]) { const j = near([m[0] - u[1] * s, m[1] + u[0] * s]); if (j >= 0) up[root(j)] = root(i); }
       }));
-      rooms.forEach((r, i) => { r.group = r.walls ? root(i) : 90 + i; });
+      rooms.forEach((r, i) => { r.group = (r.walls ? root(i) : 90 + i) + (i + 1) / 256; });
       this.o = { x: 0, y: 0, z: 0, rot: 0 };
       for (const r of rooms) {
         this.group = r.group;
@@ -431,7 +485,9 @@
           const mid = at(e, (t0 + t1) / 2);
           if (done.some((q) => Math.hypot(q.mid[0] - mid[0], q.mid[1] - mid[1]) < 0.15 && Math.abs(q.u[0] * e.u[1] - q.u[1] * e.u[0]) < 0.1)) continue;
           done.push({ mid, u: e.u });
-          const full = this.wallTo ?? WALL_H, H = e.h == null ? full : Array.isArray(e.h) ? Math.max(...e.h.map((v) => v ?? full)) : Math.min(e.h, full);
+          // Gemeinsame Wand: Hat einer der beiden Räume sie geöffnet, steht dort keine; sonst gilt die niedrigere Höhe
+          const full = this.wallTo ?? WALL_H, high = (h) => (h == null ? full : Array.isArray(h) ? Math.max(...h.map((v) => v ?? full)) : Math.min(h, full));
+          const H = Math.min(...edges.filter((f) => { if (f === e) return true; const x = mid[0] - f.a[0], z = mid[1] - f.a[1], t = x * f.u[0] + z * f.u[1]; return Math.abs(x * f.u[1] - z * f.u[0]) < 0.12 && t > 0 && t < f.len && Math.abs(f.u[0] * e.u[1] - f.u[1] * e.u[0]) < 0.1; }).map((f) => high(f.h)));
           if (H > 0) this.segment(e, t0, t1, H, at, who, st);
         }
       }
@@ -450,41 +506,66 @@
         if (lo > 0.02) this.quad(P(a, lo, 1), P(b, lo, 1), P(b, lo, -1), P(a, lo, -1), [0, -1, 0], hex(st.wall));
         for (const [t, k] of [[a, -1], [b, 1]]) this.quad(P(t, lo, 1), P(t, hi, 1), P(t, hi, -1), P(t, lo, -1), [e.u[0] * k, 0, e.u[1] * k], hex(st.wall));
       };
+      const block = (a, b, more) => { if (b - a > 0.01) this.segs?.push({ a: at(e, a), b: at(e, b), ...more }); }, tall = H > 1.5;
       const x0 = t0 - (t0 < 0.01 ? half : 0), x1 = t1 + (t1 > e.len - 0.01 ? half : 0);
       let pos = x0;
       for (const o of e.r.openings.filter((o) => o.edge === e.i && o.type !== "gap").sort((p, q) => p.offset - q.offset)) {
         const a = clamp(o.offset - o.width / 2, pos, x1), b = clamp(o.offset + o.width / 2, pos, x1);
         if (b - a < 0.05) continue;
         const lo = Math.min(o.sill ?? 0, H), hi = Math.min(lo + (o.height ?? 2), H);
+        if (tall) { block(pos, a); if (!(o.type === "door" || o.type === "garage")) block(a, b); }
         slab(pos, a, 0, H); slab(a, b, 0, lo); slab(a, b, hi, H);
         for (const s of [1, -1]) { const q = [P(a, lo, s), P(b, lo, s), P(b, hi, s), P(a, hi, s)]; q.forEach((v, i) => this.line(v, q[(i + 1) % 4], lc)); }
         if (o.type === "window") {
           this.group = -1;
-          (seg.glass ??= []).push([P(a, lo, 0), P(b, lo, 0), P(b, hi, 0), P(a, hi, 0)]);
+          (seg.glass ??= []).push({ o, a, b, lo, hi, q: [P(a, lo, 0), P(b, lo, 0), P(b, hi, 0), P(a, hi, 0)] });
           const m = P((a + b) / 2, lo, 0), m2 = P((a + b) / 2, hi, 0);
-          if (b - a > 1.2) this.line(m, m2, lc);
+          if (b - a > 1.2 && !o.contact) this.line(m, m2, lc);
         }
-        if (o.type === "door" && o.own !== false && o.style !== "sliding") (seg.doors ??= []).push({ a, b, lo, hi, room: e.r });
+        const side = (o.of ?? e.r) === B ? -1 : 1, inner = side === 1 ? A : B;
+        if (o.type === "door") {
+          const s = side * (o.swing === "out" ? -1 : 1), left = o.hinge !== "right", q = { o, a, b, lo, hi, s, left, room: (s === 1 ? A : B) ?? inner ?? e.r };
+          (seg.doors ??= []).push(q);
+          const hinge = at(e, left ? a + 0.02 : b - 0.02), w = b - a - 0.04;
+          if (tall) block(a, b, { hole: o, left, leaf: { hinge: [hinge[0] + n[0] * half * s, hinge[1] + n[1] * half * s], u: [e.u[0] * w * (left ? 1 : -1), e.u[1] * w * (left ? 1 : -1)], ang: s * (left ? 1 : -1) * SWING } });
+        }
+        if (o.type === "garage" || o.cover) (seg.blinds ??= []).push({ o, a, b, lo, hi, s: A && B ? 1 : A ? -1 : 1, room: inner ?? e.r });
         pos = b;
       }
+      if (tall) block(pos, x1);
       slab(pos, x1, 0, H);
       for (const s of [1, -1]) { this.line(P(x0, H, s), P(x1, H, s), tc); this.line(P(x0, 0, s), P(x1, 0, s), lc); }
       const corner = (t) => { this.line(P(t, H, 1), P(t, H, -1), tc); for (const s of [1, -1]) this.line(P(t, 0, s), P(t, H, s), lc); };
       if (t0 < 0.01) corner(x0);
       if (t1 > e.len - 0.01) corner(x1);
-      // Türblätter stehen halb offen in ihren Raum hinein
+      // Türblätter: geschlossen gebaut, beim Zeichnen gedreht oder geschoben
+      const rest = () => { this.o = { x: 0, y: 0, z: 0, rot: 0 }; }, face = Math.atan2(e.u[1], e.u[0]);
       for (const q of seg.doors ?? []) {
-        const s = q.room === A ? 1 : -1, w = q.b - q.a - 0.04, hinge = at(e, q.a + 0.02), turn = Math.atan2(e.u[1], e.u[0]) + s * 1.15;
+        const w = q.b - q.a - 0.04, slide = q.o.style === "sliding", hinge = at(e, q.left ? q.a + 0.02 : q.b - 0.02), off = (half + (slide ? 0.035 : 0)) * q.s, k = q.left ? 1 : -1, p = [hinge[0] + n[0] * off, hinge[1] + n[1] * off];
         this.group = q.room.group;
-        this.part({ kind: "stuff", room: q.room, high: false });
-        this.o = { x: hinge[0] + n[0] * half * s, y: q.lo, z: hinge[1] + n[1] * half * s, rot: turn };
+        this.part({ kind: "stuff", room: q.room, high: false, mv: { hole: q.o, leaf: true, at: p, ...(slide ? { slide: [-e.u[0] * k * w * 0.94, -e.u[1] * k * w * 0.94] } : { ang: q.s * k * SWING }) } });
+        this.o = { x: p[0], y: q.lo, z: p[1], rot: face + (q.left ? 0 : Math.PI) };
         this.box(w / 2, 0.01, 0, w, q.hi - q.lo - 0.03, 0.04, "front");
-        this.box(w - 0.08, 1.0, 0, 0.1, 0.02, 0.12, "metal", { line: false });
-        this.o = { x: 0, y: 0, z: 0, rot: 0 };
+        this.box(w - 0.08, 1.0, 0, slide ? 0.03 : 0.1, slide ? 0.2 : 0.02, slide ? 0.06 : 0.12, "metal", { line: false });
+        rest();
       }
-      if (seg.glass) {
-        const glass = this.part({ kind: "glass", wall: seg });
-        for (const q of seg.glass) this.quad(...q, [n[0], 0, n[1]], st.glass.slice(0, 3));
+      // Jalousien und Tore: außen vor der Öffnung, werden nach oben gerafft
+      for (const q of seg.blinds ?? []) {
+        const mid2 = at(e, (q.a + q.b) / 2), off = (half + 0.035) * q.s, w = q.b - q.a, gate = q.o.type === "garage", step = gate ? 0.45 : 0.1;
+        this.group = A && B ? q.room.group : -1;
+        this.part({ kind: "stuff", wall: seg, high: false, mv: { hole: q.o, roll: gate && !q.o.cover ? "tor" : "cover", at: mid2, y: q.hi } });
+        this.o = { x: mid2[0] + n[0] * off, y: 0, z: mid2[1] + n[1] * off, rot: face };
+        for (let y = q.hi - step; y > q.lo - step * 0.6; y -= step) this.box(0, Math.max(q.lo, y), 0, w + 0.04, step * 0.82, 0.025, "metal", { line: gate || st === STYLES.neon });
+        this.part({ kind: "stuff", wall: seg, high: false, mv: null }); // Kasten bleibt oben stehen
+        this.box(0, q.hi - 0.02, 0, w + 0.1, 0.1, 0.09, "metal");
+        rest();
+      }
+      for (const q of seg.glass ?? []) {
+        const side = q.o.of ? (q.o.of === B ? -1 : 1) : A ? 1 : -1, hinge = at(e, q.o.hinge === "right" ? q.b : q.a);
+        this.group = -1;
+        const glass = this.part({ kind: "glass", wall: seg, ...(q.o.contact ? { mv: { hole: q.o, leaf: true, at: hinge, ang: side * (q.o.hinge === "right" ? -1 : 1) * 0.75 } } : {}) });
+        this.quad(...q.q, [n[0], 0, n[1]], st.glass.slice(0, 3));
+        if (q.o.contact) q.q.forEach((v, i) => glass.l.push(...v, 0, 1, 0, ...lc, 0, -1, ...q.q[(i + 1) % 4], 0, 1, 0, ...lc, 0, -1));
       }
     }
 
@@ -522,7 +603,8 @@
 
     /* ---- Zeichnen ---- */
 
-    draw({ matrix, lights, toCam, focus, vis, lit, sun, fog, snow }) {
+    draw({ matrix, lights, toCam, focus, vis, lit, sun, fog, snow, hole }) {
+      this.hole = hole;
       const { gl, u, st } = this;
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       fog ? gl.clearColor(0, 0, 0, 0) : gl.clearColor(...st.bg, 1);
@@ -535,12 +617,15 @@
       gl.uniform1f(u.ambient, st.ambient * (sun ? (st.day ? 1.02 + 0.75 * (1 - sun[3] / 0.8) : 1.05) : 1)); gl.uniform4fv(u.sun, sun ?? [0, 1, 0, 0]); gl.uniform4fv(u.fog, fog ?? [0, 0, 0, 0]); gl.uniform1f(u.snow, snow ?? 0); gl.uniform1f(u.planks, st.planks); gl.uniform3fv(u.paper, st.day ? st.bg : [-1, 0, 0]);
       const on = lights.slice(0, 24);
       gl.uniform1i(u.count, on.length);
-      if (on.length) { gl.uniform3fv(u.lp, on.flatMap((l) => l.p)); gl.uniform3fv(u.lc, on.flatMap((l) => l.c)); gl.uniform1fv(u.lg, on.map((l) => l.g)); }
+      if (on.length) { gl.uniform3fv(u.lp, on.flatMap((l) => l.p)); gl.uniform3fv(u.lc, on.flatMap((l) => l.c)); gl.uniform1fv(u.lg, on.map((l) => l.g)); gl.uniform1fv(u.ll, on.map((l) => l.layer)); }
+      gl.uniform1i(u.tex, 0); gl.uniform1i(u.mask, 1); gl.uniform4fv(u.mb, this.box2); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.shades); gl.activeTexture(gl.TEXTURE0);
+      this.move(null);
       let moving = false;
       const mid = focus?.mid, depth = (p) => p[0] * toCam[0] + p[1] * toCam[1];
       const ease1 = (p, goal) => { p.a = Math.abs(goal - p.a) < 0.02 ? goal : p.a + (goal - p.a) * 0.18; if (p.a !== goal) moving = true; };
       for (const p of this.parts) {
         if (p.outside) { p.a = p.see ?? 1; continue; }
+        if (p.mv?.roll && p.wall) { p.a = p.wall.a; continue; }
         if (p.kind === "wall") {
           // Wände, hinter denen man etwas sehen will, werden durchsichtig
           const s = p.n[0] * toCam[0] + p.n[1] * toCam[1] > 0, front = s ? p.A : p.B, back = s ? p.B : p.A;
@@ -551,13 +636,21 @@
         } else if (p.kind === "stuff" && p.high) ease1(p, focus === p.room ? 0.3 : focus ? 0.12 : 0.5);
       }
       const show = (p, lines, a) => {
+        if (p.mv) this.move(p.mv);
+        const warn = lines && p.mv?.leaf && this.hole?.(p.mv.hole).an;
+        if (warn) this.tint([1, 0.78, 0.44]);
+        paint(p, lines, warn ? Math.max(a, 0.95) : a);
+        if (warn) this.tint(null);
+        if (p.mv) this.move(null);
+      };
+      const paint = (p, lines, a) => {
         const r = p.room, dim = r ? 0.35 + 0.65 * vis(r) : p.kind === "wall" && focus && p.A !== focus && p.B !== focus ? 0.5 : 1;
         gl.uniform1f(u.dim, dim); gl.uniform1f(u.alpha, a);
         if (p.url) gl.bindTexture(gl.TEXTURE_2D, this.photo(p.url));
         if (lines) gl.drawArrays(gl.LINES, p.l0, p.ln); else gl.drawArrays(gl.TRIANGLES, p.t0, p.tn);
       };
       gl.uniform1f(u.glow, 0);
-      const solid = this.parts.filter((p) => p.a > 0.97 && p.kind !== "glass" && p.kind !== "lamp"), clear = this.parts.filter((p) => p.a <= 0.97 && (p.kind === "wall" || p.kind === "stuff"));
+      const solid = this.parts.filter((p) => p.a > 0.97 && p.kind !== "glass" && p.kind !== "lamp"), clear = this.parts.filter((p) => p.a <= 0.97 && (p.kind === "wall" || p.kind === "stuff") && p.tn);
       solid.forEach((p) => show(p, false, 1));
       gl.uniform1f(u.glow, 1);
       for (const p of this.parts) if (p.kind === "lamp") { const c = p.lamp.show ?? [0.3, 0.36, 0.45]; gl.uniform1f(u.alpha, 1); gl.vertexAttrib1f(this.a[3], 0); this.tint(c); gl.drawArrays(gl.TRIANGLES, p.t0, p.tn); this.tint(null); }
@@ -568,9 +661,20 @@
       gl.uniform1f(u.glow, 1);
       for (const p of this.parts) if (p.kind === "glass" && p.outside) { const q = p.wall, on = lit?.(q.A) || lit?.(q.B); this.tint(on ? [1, 0.8, 0.46] : st.glass.slice(0, 3)); show(p, false, on ? 0.95 : 0.75); this.tint(null); }
       for (const p of this.parts) if (p.kind === "glass" && !p.outside) show(p, false, st.glass[3] * (0.35 + 0.65 * p.wall.a));
+      gl.uniform1f(u.dim, 1); for (const p of this.parts) if (p.kind === "glass" && p.ln) show(p, true, st.lineA * (0.3 + 0.7 * (p.wall.a ?? 1)));
       clear.forEach((p) => p.ln && show(p, true, st.lineA * Math.min(1, 0.18 + p.a * 1.1)));
       gl.depthMask(true);
       return moving;
+    }
+
+    /** Stellt ein bewegliches Teil: Türblatt drehen oder schieben, Jalousie nach oben raffen. */
+    move(mv) {
+      const { gl, u } = this;
+      if (!mv) { gl.uniform3f(u.mp, 0, 0, 0); gl.uniform2f(u.ms, 0, 0); gl.uniform2f(u.my, 0, 1); return; }
+      const h = this.hole?.(mv.hole) ?? { auf: 0.6, zu: 1 };
+      gl.uniform3f(u.mp, mv.at[0], mv.at[1], mv.ang ? mv.ang * h.auf : 0);
+      gl.uniform2f(u.ms, mv.slide ? mv.slide[0] * h.auf : 0, mv.slide ? mv.slide[1] * h.auf : 0);
+      gl.uniform2f(u.my, mv.y ?? 0, mv.roll ? Math.max(0.05, mv.roll === "tor" ? 1 - h.auf : h.zu) : 1);
     }
 
     /** Leuchten bekommen ihre Farbe beim Zeichnen: Das Farbattribut wird kurz durch einen festen Wert ersetzt. */
@@ -750,7 +854,7 @@
     return { ...(b?.stil ? { stil: b.stil } : {}), ...houseOf(b), ...(b?.live && Object.keys(b.live).length ? { live: copy(b.live) } : {}), ...(b?.strom !== undefined ? { strom: !!b.strom } : {}), ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
       ...pick(f, ["id", "name", "height", "elevation"]), id: f.id ?? uid(),
       rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand"]) })),
-      openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style"]) })),
+      openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style", "contact", "contact_invert", "cover", "position_inverted", "hinge", "swing", "stand"]) })),
       furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = Object.values(m).find((v) => typeof v === "string" && /^light\./.test(v)); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "mount_y", "name", "farbe", "foto", "modell", "strom"]), ...(light ? { entity: light } : {}) }; }),
       placements: (f.placements ?? []).map((p) => ({ id: uid(), ...pick(p, ["id", "entity_id", "x", "z", "y", "mount", "name", "strom"]) })),
       walls: (f.walls ?? []).map((w) => ({ id: uid(), ...pick(w, ["id", "a", "b", "thickness", "height"]) })),
@@ -966,7 +1070,7 @@
           for (const t of triangles(out)) this.poly(t.map(([x, z]) => [x, y0, z]), [0, -1, 0], pal.roof);
           out.forEach((p, i) => { const q = out[(i + 1) % out.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, m = [(q[1] - p[1]) / l, 0, -(q[0] - p[0]) / l], s = m[0] * (p[0] - c[0]) + m[2] * (p[1] - c[1]) < 0 ? -1 : 1; this.quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], m.map((v) => v * s), pal.roof); this.line([p[0], y1, p[1]], [q[0], y1, q[1]], hex(st.top)); });
         }
-        for (const p of this.parts.slice(from)) { p.outside = true; if (p.kind === "wall" && house.live?.platz?.r && (p.A === house.live.platz.r || p.B === house.live.platz.r) && !(p.A && p.B)) p.see = 0.3; for (const l of [p.t, p.l]) for (let i = 1; i < l.length; i += 11) l[i] += f.elevation; }
+        for (const p of this.parts.slice(from)) { p.outside = true; if (p.mv?.y !== undefined) p.mv.y += f.elevation; if (p.kind === "wall" && house.live?.platz?.r && (p.A === house.live.platz.r || p.B === house.live.platz.r) && !(p.A && p.B)) p.see = 0.3; for (const l of [p.t, p.l]) for (let i = 1; i < l.length; i += 11) l[i] += f.elevation; }
       }
       if (base && dach && dach.type !== "none") this.roof(base, dach, pal, st);
       if (house.car) { this.group = -1; this.car({ ...house.car, outside: true }, st); }
@@ -1255,6 +1359,11 @@
     text(label, get, set, wide = true) { const i = this.el("input", { type: "text", value: get() ?? "" }); i.oninput = () => { set(i.value); this.draw(); }; i.onchange = () => this.done(); return this.el("label", { className: "f" + (wide ? " wide" : "") }, label, i); }
     select(label, options, get, set, wide = false) { const s = this.el("select"); for (const [v, t] of options) s.append(this.el("option", { value: v }, t)); s.value = get() ?? ""; s.onchange = () => { set(s.value || null); this.done(); }; return this.el("label", { className: "f" + (wide ? " wide" : "") }, label, s); }
     color(label, get, set, fallback) { const i = this.el("input", { type: "color", value: get() ?? fallback }); i.oninput = () => set(i.value); i.onchange = () => this.done(); return this.el("label", { className: "f" }, label, i); }
+    /** Auswahl der Sensoren oder Jalousien für eine Öffnung. */
+    holeIds(domain, auto, own) {
+      const st = this.card._hass.states, name = (id) => st[id]?.attributes.friendly_name ?? id, list = Object.values(st).filter((q) => q.entity_id.startsWith(domain + ".") && (domain === "cover" || ["door", "window", "opening", "garage_door"].includes(q.attributes.device_class) || q.entity_id === own)).map((q) => [q.entity_id, name(q.entity_id)]).sort((a, b) => a[1].localeCompare(b[1], "de"));
+      return [["", auto && !own ? `automatisch: ${name(auto)}` : own ? "automatisch" : "nichts verknüpft"], ["-", "nicht verknüpfen"], ...list];
+    }
     areas() { return [["", "kein Bereich"], ...Object.values(this.card._hass.areas ?? {}).map((a) => [a.area_id, a.name]).sort((a, b) => a[1].localeCompare(b[1], "de"))]; }
 
     form() {
@@ -1274,12 +1383,19 @@
           wrap(this.btn("Ecke einfügen", () => { this.mode = "corner"; this.tell("Tippe auf die Wand, die einen Knick bekommen soll."); }, "", "mdi:vector-point-plus"), this.btn("Wand öffnen oder schließen", () => { this.mode = "gap"; this.tell("Tippe auf die Wand dieses Raums."); }, "", "mdi:wall"), del()));
       }
       if (k === "hole") {
+        const auto = this.card._holeAt?.find((q) => q.o.id === it.id)?.o, tick = (need, key, text) => it[need] && it[need] !== "-" && this.el("label", { className: "ck" }, this.el("input", { type: "checkbox", checked: !!it[key], onchange: (e) => { if (e.target.checked) it[key] = true; else delete it[key]; this.done(); } }), text);
         return this.fill(this.head(it.type === "window" ? "Fenster" : "Tür"), grid(
           this.select("Art", [["door", "Tür"], ["window", "Fenster"], ["garage", "Garagentor"]], () => it.type, (v) => { it.type = v; if (v !== "window") it.sill = 0; }),
           this.num("Breite", () => it.width, (v) => (it.width = v), { min: 20, max: 800 }), this.num("Höhe", () => it.height ?? 2, (v) => (it.height = v), { min: 20, max: 300 }),
           this.num("Brüstung", () => it.sill ?? 0, (v) => (it.sill = v), { max: 250 }),
-          it.type === "door" && this.select("Türblatt", [["", "Drehtür"], ["sliding", "Schiebetür"]], () => it.style === "sliding" ? "sliding" : "", (v) => (it.style = v))),
-          this.el("p", {}, "Ziehe sie auf dem Plan an die richtige Stelle."), wrap(del()));
+          it.type === "door" && this.select("Türblatt", [["", "Drehtür"], ["sliding", "Schiebetür"]], () => (it.style === "sliding" ? "sliding" : ""), (v) => (it.style = v)),
+          it.type !== "garage" && this.select(it.style === "sliding" ? "Schiebt nach" : "Anschlag", it.style === "sliding" ? [["left", "zur einen Seite"], ["right", "zur anderen Seite"]] : [["left", "eine Seite"], ["right", "andere Seite"]], () => it.hinge ?? "left", (v) => (it.hinge = v)),
+          it.type === "door" && this.select("Liegt oder öffnet", [["in", "in diesen Raum"], ["out", "in den Nachbarraum"]], () => it.swing ?? "in", (v) => (it.swing = v)),
+          this.select(it.type === "window" ? "Fenstersensor" : "Türsensor", this.holeIds("binary_sensor", auto?.contact, it.contact), () => it.contact, (v) => { v ? (it.contact = v) : delete it.contact; setTimeout(() => this.form()); }, true),
+          it.type === "door" && !(it.contact && it.contact !== "-") && this.select("Ohne Sensor zeigen als", [["", "halb offen"], ["offen", "offen"], ["zu", "geschlossen"]], () => it.stand, (v) => { v ? (it.stand = v) : delete it.stand; }),
+          it.type !== "door" && this.select(it.type === "garage" ? "Torantrieb" : "Jalousie oder Rollladen", this.holeIds("cover", auto?.cover, it.cover), () => it.cover, (v) => { v ? (it.cover = v) : delete it.cover; setTimeout(() => this.form()); }, true)),
+          tick("contact", "contact_invert", "Sensor meldet umgekehrt"), tick("cover", "position_inverted", "Position ist umgekehrt (100 = zu)"),
+          this.el("p", {}, "Ziehe sie auf dem Plan an die richtige Stelle. Mit Sensor öffnet und schließt sie sich in 3D von selbst."), wrap(del()));
       }
       if (k === "place") return this.fill(this.head(it.name || this.card._hass.states[it.entity_id]?.attributes.friendly_name || it.entity_id), grid(this.num("Über Boden", () => it.y ?? markHeight(this.card._hass, it.entity_id), (v) => (it.y = v), { max: 400 }), this.text("Eigener Name", () => it.name, (v) => (it.name = v || undefined)), this.select("Stromverbrauch messen mit", [["", "automatisch"], ...this.powers().slice(1)], () => it.strom, (v) => (v ? (it.strom = v) : delete it.strom), true)), this.el("p", {}, "Ziehe das Gerät an die richtige Stelle. In 3D erscheint es mit seinem aktuellen Zustand."), wrap(del()));
       if (k === "wall") return this.fill(this.head("Einzelne Wand"), grid(this.num("Höhe", () => it.height ?? 2.5, (v) => (it.height = v), { min: 10, max: 300 }), this.num("Dicke", () => it.thickness ?? 0.1, (v) => (it.thickness = v), { min: 2, max: 60 })), wrap(del()));
@@ -1654,6 +1770,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const h = o.width / 2, a = [c[0] - e.u[0] * h, c[1] - e.u[1] * h], b = [c[0] + e.u[0] * h, c[1] + e.u[1] * h];
         path([a, b]); g.lineCap = "butt"; g.lineWidth = wall + 3; g.strokeStyle = o === it ? "#ffc871" : "#0b121b"; g.stroke();
         path([a, b]); g.lineWidth = Math.max(2, wall * 0.45); g.strokeStyle = o.type === "window" ? "#6fd6ea" : "#c89a6a"; g.stroke();
+        if ((o.contact && o.contact !== "-") || (o.cover && o.cover !== "-")) { g.beginPath(); g.arc(...this.px(c), 5, 0, 7); g.fillStyle = "#4fd08a"; g.fill(); }
       }
       const order = [...f.furniture].sort((a, b) => isLamp(a) - isLamp(b) || (a.mount_y ?? 0) - (b.mount_y ?? 0));
       for (const m of order) this.drawThing(m, m === it);
@@ -2243,7 +2360,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       return (b?.floors ?? []).map((f) => {
         const rooms = (f.rooms ?? []).filter((r) => r.points?.length > 2).map((r) => ({
           id: r.id, name: r.name, area: r.area_id, pts: r.points, walls: true, floor: r.floor_material, wand: r.wand, heights: r.wall_heights ?? [],
-          hidden: r.hidden ?? [], extra: r.panel ?? [], openings: (f.openings ?? []).filter((o) => o.room_id === r.id && !o.wall),
+          hidden: r.hidden ?? [], extra: r.panel ?? [], openings: (f.openings ?? []).filter((o) => o.room_id === r.id && !o.wall).map((o) => ({ ...o })),
         }));
         this._shareWalls(rooms);
         const outside = (f.outdoor ?? []).filter((o) => o.area_id && o.points?.length > 2).map((o) => ({
@@ -2272,6 +2389,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const a = r.pts[i], b = r.pts[(i + 1) % r.pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
         return { a, len, u: [(b[0] - a[0]) / len, (b[1] - a[1]) / len], b };
       };
+      rooms.forEach((r) => r.openings.forEach((o) => { o.of = r; }));
       const own = rooms.map((r) => r.openings.slice());
       const foot = (e, p) => { const x = p[0] - e.a[0], z = p[1] - e.a[1]; return { t: x * e.u[0] + z * e.u[1], off: Math.abs(x * e.u[1] - z * e.u[0]) }; };
       rooms.forEach((r, ri) => r.pts.forEach((_, i) => {
@@ -2366,7 +2484,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           const free = (id) => !hide.has(id) && !room.hidden.includes(id) && states[id];
           const auto = entries.filter((e) => !e.hidden && !e.entity_category && free(e.entity_id) && (home.has(e.entity_id) ? home.get(e.entity_id).has(room) : main.get(area.area_id).r === room));
           const placed = floor.spots.filter((s) => inside([s.x, s.z], room.pts)).map((s) => s.id);
-          const more = [...room.extra, ...(this._config.zusatz?.[area?.area_id] ?? []), ...placed.filter((id) => DOMAINS.includes(domainOf(id)) || domainOf(id) === "switch")];
+          const more = [...room.extra, ...room.openings.map((o) => o.cover).filter((id) => id && id !== "-"), ...(this._config.zusatz?.[area?.area_id] ?? []), ...placed.filter((id) => DOMAINS.includes(domainOf(id)) || domainOf(id) === "switch")];
           const ids = [...new Set([...auto.map((e) => e.entity_id).filter((id) => DOMAINS.includes(domainOf(id))), ...more.filter((id) => free(id) && [...DOMAINS, "switch", "input_boolean"].includes(domainOf(id)))])];
           // Wandschalter, der nur den Strom für Hue-Lampen gibt: leuchtet nicht selbst und bleibt bei "Alle aus" an
           room.feeds = new Set(ids.filter((id) => mains.has(area?.area_id) && domainOf(id) === "light" && entities[id]?.platform !== "hue"
@@ -2402,8 +2520,59 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           this._watch.push(...room.items, ...room.scenes, ...room.contacts, ...(room.temp ? [room.temp] : []), ...room.items.flatMap((id) => states[id].attributes.is_hue_group ? states[id].attributes.entity_id ?? [] : []));
         }
       }
+      this._linkHoles();
       this._linkLive();
       if (this._room) this._openPanel(); else if (this._topic) this._live[this._topic] || this._topic === "energie" || this._topic === "haushalt" ? this._openTopic(this._topic) : this._leave();
+    }
+
+    /** Verknüpft Türen und Fenster mit Sensoren und Jalousien: aus dem Editor, sonst nach Namen und Lage. */
+    _linkHoles() {
+      const { states } = this._hass, plain = (t) => (t ?? "").toLowerCase().replace(/(schiebe|haus|zimmer)?t[uü](e)?r(e|kontakt|sensor)?\b|fenster|kontakt|contact|sensor|zustand|offen/g, " ").replace(/[^a-z0-9äöüß]+/g, " ").trim();
+      const kind = { door: "door", window: "window", garage_door: "garage", opening: "door" }, sensors = Object.values(states).filter((q) => domainOf(q.entity_id) === "binary_sensor" && kind[q.attributes.device_class]);
+      this._holeAt = [];
+      for (const f of this._floors) if (!f.outside) {
+        const by = new Map();
+        for (const r of f.rooms) for (const o of r.openings) if (o.type !== "gap" && o.id) {
+          if (!by.has(o.id)) { const a = r.pts[o.edge], b = r.pts[(o.edge + 1) % r.pts.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; by.set(o.id, { o, all: [], rooms: [], x: a[0] + ((b[0] - a[0]) * o.offset) / l, z: a[1] + ((b[1] - a[1]) * o.offset) / l }); }
+          by.get(o.id).all.push(o); by.get(o.id).rooms.push(r);
+        }
+        const set = (h, key, id) => h.all.forEach((o) => { o[key] = id; }), taken = new Set([...by.values()].flatMap((h) => [h.o.contact, h.o.cover]));
+        for (const r of f.rooms) for (const type of ["door", "window", "garage"]) {
+          const holes = [...by.values()].filter((h) => h.rooms.includes(r) && h.o.type === type), name = plain(r.label);
+          const hit = holes.length === 1 && !holes[0].o.contact && name ? sensors.find((q) => kind[q.attributes.device_class] === type && !taken.has(q.entity_id) && plain(q.attributes.friendly_name) === name) : null;
+          if (hit) { set(holes[0], "contact", hit.entity_id); taken.add(hit.entity_id); }
+        }
+        for (const m of f.marks ?? []) if (domainOf(m.id ?? "") === "cover" && !taken.has(m.id)) {
+          const h = [...by.values()].filter((q) => q.o.type !== "door" && !q.o.cover).map((q) => ({ q, d: Math.hypot(q.x - m.x, q.z - m.z) })).sort((a, b) => a.d - b.d)[0];
+          if (h && h.d < 0.9) { set(h.q, "cover", m.id); taken.add(m.id); }
+        }
+        for (const h of by.values()) {
+          for (const key of ["contact", "cover"]) if (h.o[key] === "-" || (h.o[key] && !states[h.o[key]])) set(h, key, null);
+          if (h.o.contact) for (const r of h.rooms) if (!r.contacts.includes(h.o.contact)) r.contacts.push(h.o.contact);
+          if (h.o.contact || h.o.cover) { this._holeAt.push({ f, ...h }); this._watch.push(...[h.o.contact, h.o.cover].filter(Boolean)); }
+        }
+      }
+    }
+
+    /** Soll-Zustand einer Öffnung: auf (0 … 1), zu = heruntergelassene Jalousie (0 … 1), an = laut Sensor offen. */
+    _holeGoal(o) {
+      const st = this._hass.states, c = st[o.contact], b = st[o.cover], known = ok(c);
+      const open = known ? ((c.state === "on") !== !!o.contact_invert ? 1 : 0) : o.type === "door" ? { offen: 1, zu: 0 }[o.stand] ?? 0.6 : 0;
+      let pos = !ok(b) ? 100 : b.attributes.current_position ?? (b.state === "closed" ? 0 : 100);
+      if (o.position_inverted) pos = 100 - pos;
+      return { auf: open, zu: ok(b) ? 1 - pos / 100 : 0, an: known && open === 1 };
+    }
+
+    /** Bewegt Türen und Jalousien sanft zu ihrem Soll; gibt zurück, ob noch etwas in Bewegung ist. */
+    _moveHoles() {
+      const now = (this._holeNow ??= new Map()); let busy = false;
+      for (const p of this._scene.parts) if (p.mv) {
+        const o = p.mv.hole, g = this._holeGoal(o), was = now.get(o.id);
+        if (was?.stamp === this._stamp) continue;
+        const go = (a, b) => { const v = Math.abs(b - a) < 0.012 ? b : a + (b - a) * 0.14; if (v !== b) busy = true; return v; };
+        now.set(o.id, { auf: was ? go(was.auf, g.auf) : g.auf, zu: was ? go(was.zu, g.zu) : g.zu, an: g.an, stamp: this._stamp });
+      }
+      return busy;
     }
 
     _rank(room, id) {
@@ -2847,6 +3016,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (this._floor.outside) this._floor.data.car = home || null; else this._floor.car = parked;
       const key = this._floor.id + this._style() + !!home + (this._floor.outside ? `${this._loads}.${this._linked}` : this._linked);
       if (this._built !== key) { this._built = key; this._floor.outside ? this._scene.buildHouse(this._floor.data, this._style()) : this._scene.build(this._floor, this._style()); this._card.classList.toggle("day", !!STYLES[this._style()].day); }
+      this._stamp = (this._stamp ?? 0) + 1;
+      const swinging = this._moveHoles(), hole = (o) => this._holeNow.get(o.id) ?? { auf: 0.6, zu: 0 };
+      if (!this._floor.outside) {
+        const all = this._floor.rooms.flatMap((r) => r.lamps ?? []), sig = key + this._scene.segs.filter((q) => q.hole).map((q) => Math.round(hole(q.hole).auf * 4)).join("");
+        if (this._shaded !== sig) { this._shaded = sig; all.forEach((l, i) => { l.layer = Math.min(i, 63); }); this._scene.shade(all, (o) => hole(o).auf); }
+      } else this._shaded = null;
       const c = this._cam, ax = this._axes(), { _w: w, _h: h } = this, near = this._floor.outside ? Math.max(0.3, c.dist * 0.03) : 0.1, far = c.dist * 3 + (this._floor.outside ? 900 : 60);
       const row = (v) => [v[0], v[1], v[2], -(v[0] * ax.at[0] + v[1] * ax.at[1] + v[2] * ax.at[2])], R = row(ax.r), U = row(ax.u), Z = row(ax.f);
       const X = R.map((v, i) => (2 * ax.F * v) / w + ((2 * c.ox) / w - 1) * Z[i]), Y = U.map((v, i) => (2 * ax.F * v) / h + (1 - (2 * c.oy) / h) * Z[i]);
@@ -2860,11 +3035,11 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const [x, y] = this._pt(l.x, l.y ?? 1.8, l.z);
         l.hit = [x, y];
         if (!v) continue;
-        lights.push({ p: [l.x, l.y ?? 1.8, l.z], c: col.map((q) => ((q / 255) * (this._style() === "neon" ? 3.6 : 2.2) * v) / Math.sqrt(share)), g: r.group ?? 0, own: r === this._room });
+        lights.push({ p: [l.x, l.y ?? 1.8, l.z], c: col.map((q) => ((q / 255) * (this._style() === "neon" ? 3.6 : 2.2) * v) / Math.sqrt(share)), g: r.group ?? 0, layer: l.layer ?? 0, own: r === this._room });
         halos.push({ x, y, v: v * (0.25 + 0.75 * (r.vis ?? 1)), c: col });
       }
       lights.sort((a, b) => b.own - a.own);
-      const more = this._scene.draw({ matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1), lit: (r) => !!r?.lights && this._lampsOn(r).length > 0, sun: this._floor.outside ? this._sun() : null, ...(this._floor.outside ? this._air() : {}) });
+      const more = this._scene.draw({ matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1), hole, lit: (r) => !!r?.lights && this._lampsOn(r).length > 0, sun: this._floor.outside ? this._sun() : null, ...(this._floor.outside ? this._air() : {}) });
       if (this._floor.outside) this._paintSky();
       this._skyCv.style.display = this._floor.outside ? "" : "none";
       clearTimeout(this._fxT); cancelAnimationFrame(this._fxR); this._fx();
@@ -2874,7 +3049,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       for (const { x, y, v, c: col } of halos) { const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, rgba(col, 0.5 * v)); q.addColorStop(0.35, rgba(col, 0.16 * v)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
       this._markPlaces();
       this._labels();
-      return more;
+      return more || swinging;
     }
 
     _labels() {
@@ -2977,6 +3152,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (this._room) {
         const near = this._room.lamps.map((l) => ({ l, d: l.hit ? Math.hypot(l.hit[0] - p[0], l.hit[1] - p[1]) : 99 })).sort((a, b) => a.d - b.d)[0];
         if (near && near.d < 24) return this._toggle(near.l.id);
+        const door = (this._holeAt ?? []).filter((q) => q.f === this._floor && q.rooms.includes(this._room)).map((q) => ({ q, d: Math.min(...[0.6, 1.1, 1.6].map((y) => { const [x, z] = this._pt(q.x, y, q.z); return Math.hypot(x - p[0], z - p[1]); })) })).sort((a, b) => a.d - b.d)[0];
+        if (door && door.d < 26) return this._info(door.q.o.cover ?? door.q.o.contact);
       }
       // Der kleinste getroffene Raum gewinnt (ein Raum kann in einer Außenfläche liegen)
       const area = (r) => Math.abs(r.pts.reduce((s, [x, z], i) => { const [u, w] = r.pts[(i + 1) % r.pts.length]; return s + x * w - u * z; }, 0));

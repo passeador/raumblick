@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.8.0";
+  const VERSION = "6.8.1";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -1739,8 +1739,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         found.auto && wrap(this.btn(c.automodell ? "Anderes 3D-Modell laden" : "Eigenes 3D-Modell laden", () => this.file(".glb,.gltf,model/gltf-binary", async (f) => {
           this.tell("Modell wird gelesen …");
           const buf = await f.arrayBuffer(), text = new Uint8Array(buf, 0, 1)[0] === 123, { json, bin: b2 } = text ? { json: JSON.parse(new TextDecoder().decode(buf)) } : openGlb(buf), { size, data } = shrinkModel(await readModel(json, b2), 9000), long = Math.max(size[0], size[2]), k = 4.85 / long, key = uid();
-          (this.doc.modelle ??= {})[key] = data; c.automodell = { modell: key, name: f.name, w: cm(size[0] * k), h: cm(size[1] * k), d: cm(size[2] * k) }; again(); this.tell("Modell geladen und auf 4,85 m Länge gebracht. Steht es quer, ändere die Drehung.", 7000);
-        }), "", "mdi:file-import"), c.automodell && this.btn("Eingebautes Auto nehmen", () => { delete c.automodell; again(); }, "bad", "mdi:delete")),
+          (this.doc.modelle ??= {})[key] = data; c.automodell = { modell: key, name: f.name, w: cm(size[0] * k), h: cm(size[1] * k), d: cm(size[2] * k) }; again(); this.tell("Modell geladen und auf 4,85 m Länge gebracht. Zeigt es in die falsche Richtung, tippe auf „Modell drehen“.", 7000);
+        }), "", "mdi:file-import"), c.automodell && this.btn("Modell drehen", () => { const m = c.automodell; m.dreh = ((m.dreh ?? (m.w > m.d ? 90 : 0)) + 90) % 360; again(); this.tell("Um 90 Grad gedreht. Der Stellplatz bleibt, wie er ist.", 3500); }, "", "mdi:rotate-right"), c.automodell && this.btn("Eingebautes Auto nehmen", () => { delete c.automodell; again(); }, "bad", "mdi:delete")),
         this.el("h4", {}, "Wärmepumpe"), found.pumpe ? this.el("p", {}, `Gefunden: ${[nm(found.pumpe.modus ?? found.pumpe.leistung), found.pumpe.strom && nm(found.pumpe.strom)].filter(Boolean).join(", ")}.`) : this.el("p", {}, "Keine Wärmepumpe gefunden."), ck("pumpe_an", "Wärmepumpe anzeigen"),
         found.pumpe && this.select("Eigener Stromzähler", [["", "keiner, Leistung schätzen"], ...watts.filter(([id]) => id !== found.pumpe.leistung)], () => c.pumpe_zaehler, (v) => { v ? (c.pumpe_zaehler = v) : delete c.pumpe_zaehler; }, true),
         found.pumpe && (() => { const p = () => c.pumpenplatz ?? { x: this.card._live?.pumpe?.platz?.[0] ?? 0, z: this.card._live?.pumpe?.platz?.[1] ?? 0 }, set = (k, v) => { c.pumpenplatz = { x: cm(p().x), z: cm(p().z), [k]: v }; }; return grid(this.num("Symbol nach rechts", () => p().x, (v) => set("x", v), { min: -5000, max: 9000 }), this.num("Symbol nach unten", () => p().z, (v) => set("z", v), { min: -5000, max: 9000 })); })(),
@@ -2270,7 +2270,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     car(c, st) {
       const co = Math.cos(c.rot), si = Math.sin(c.rot), at = (x, y, z) => [c.x + x * co - z * si, (c.y ?? 0) + y, c.z + x * si + z * co], dir = (x, y, z) => [x * co - z * si, y, x * si + z * co], paint = hex(c.farbe ?? (st === STYLES.neon ? "#cfdcff" : "#ffffff")), glass = st === STYLES.neon ? hex("#0d1a3a") : hex("#262c33"), lc = hex(st.line), dark = hex("#17191d");
       this.part({ kind: "stuff", high: false, outside: c.outside, room: c.room });
-      if (c.modell) { this.o = { x: c.x, y: c.y ?? 0, z: c.z, rot: c.rot }; const own = this.own; this.own = null; this.model(c.modell); this.own = own; this.o = { x: 0, y: 0, z: 0, rot: 0 }; return; }
+      if (c.modell) { this.o = { x: c.x, y: c.y ?? 0, z: c.z, rot: c.rot + ((c.modell.dreh ?? 0) * Math.PI) / 180 }; const own = this.own; this.own = null; this.model(c.modell); this.own = own; this.o = { x: 0, y: 0, z: 0, rot: 0 }; return; }
       const face = (pts, n, col) => this.poly(pts.map((p) => at(...p)), dir(...n), col), side = [[-2.38, 0.34], [-2.43, 0.78], [-2.33, 1.08], [1.0, 1.1], [2.18, 0.98], [2.42, 0.68], [2.38, 0.32]], W = 0.95;
       for (const s of [-1, 1]) for (const t of triangles(side)) face(t.map(([z, y]) => [s * W, y, z]), [s, 0, 0], paint);
       side.forEach(([z, y], i) => { const [z1, y1] = side[(i + 1) % side.length], l = Math.hypot(z1 - z, y1 - y) || 1; face([[-W, y, z], [W, y, z], [W, y1, z1], [-W, y1, z1]], [0, Math.abs(z1 - z) / l * (i === side.length - 1 ? -1 : 1), i < 2 ? -(y1 - y) / l : i > 2 ? Math.abs(y1 - y) / l : 0], paint); for (const s of [-1, 1]) this.line(at(s * W, y, z), at(s * W, y1, z1), lc); this.line(at(-W, y, z), at(W, y, z), lc); });
@@ -3666,7 +3666,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (spot || at) {
           const pts = spot?.r.pts ?? [], len = [0, 1].map((k) => Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k])));
           L.platz = at ? { x: at.x, z: at.z, rot: ((at.rot ?? 0) * Math.PI) / 180 } : { x: spot.r.mid[0], z: spot.r.mid[1], rot: len[0] > len[1] ? -Math.PI / 2 : 0 };
-          const mod = conf.automodell, plan = (this._editor?.showing ? this._editor.doc : this._raw)?.modelle; if (mod && plan?.[mod.modell]) L.platz.modell = { modell: plan[mod.modell], w: mod.w, d: mod.d, h: mod.h };
+          const mod = conf.automodell, plan = (this._editor?.showing ? this._editor.doc : this._raw)?.modelle; if (mod && plan?.[mod.modell]) L.platz.modell = { modell: plan[mod.modell], w: mod.w, d: mod.d, h: mod.h, dreh: mod.dreh ?? (mod.w > mod.d ? 90 : 0) };
           L.platz.farbe = conf.autofarbe;
           L.platz.y = spot ? spot.f.elevation : -0.2; L.platz.floor = spot?.f ?? null; L.platz.r = spot?.r ?? null;
         }
@@ -4236,7 +4236,13 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       for (const [t, az] of [["N", 0], ["O", 90], ["S", 180], ["W", 270]]) { const w = spot(az, 0, 1.07), p = at(w); if (p[2] < 0.3) continue; g.globalAlpha = hid(w) ? 0.2 : 1; g.font = `700 ${Math.round(13 * clamp(k, 0.85, 1.2))}px Roboto,system-ui,sans-serif`; g.lineWidth = 3; g.strokeStyle = edge; g.strokeText(t, p[0], p[1]); g.fillStyle = t === "N" ? (light ? "#b5401f" : "#ff9c7a") : light ? "#5a4420" : "#e9d3ac"; g.fillText(t, p[0], p[1]); g.globalAlpha = 1; }
       // Bahn: rot am Horizont, hell am Mittag; der Rest des Tages ist blasser
       const tone = (el) => { const q = clamp(el / 28, 0, 1); return light ? [mix(206, 232, q), mix(72, 150, q), mix(28, 20, q)] : [255, mix(104, 224, q), mix(58, 150, q)]; };
-      for (let i = 1; i < V.way.length; i++) { const m = V.way[i - 1], n = V.way[i], q = day.pts[i], f = (n.h ? 0.16 : 1) * (q.t <= now ? 1 : 0.7); if (day.pts[i].t - day.pts[i - 1].t > 12e5) continue; stroke(m, n, rgba(tone(q.el), 0.2 * f), 12 * k); stroke(m, n, rgba(tone(q.el), 0.95 * f), 3.4 * k); }
+      g.lineJoin = "round";
+      for (let i = 1, run = null; i <= V.way.length; i++) {
+        const n = V.way[i], ok2 = n && n.p[2] > 0.3 && V.way[i - 1].p[2] > 0.3 && day.pts[i].t - day.pts[i - 1].t < 12e5, kind = ok2 ? `${n.h}${day.pts[i].t <= now}` : null;
+        if (run && run.kind !== kind) { g.strokeStyle = rgba(tone(run.el / run.n), run.f); g.lineWidth = 12 * k; g.beginPath(); run.l.forEach((p, j) => (j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); run = null; }
+        if (ok2) { run ??= { kind, el: 0, n: 0, f: 0.2 * (n.h ? 0.16 : 1) * (day.pts[i].t <= now ? 1 : 0.7), l: [V.way[i - 1].p] }; run.l.push(n.p); run.el += day.pts[i].el; run.n++; }
+      }
+      for (let i = 1; i < V.way.length; i++) { const m = V.way[i - 1], n = V.way[i], q = day.pts[i], f = (n.h ? 0.16 : 1) * (q.t <= now ? 1 : 0.7); if (day.pts[i].t - day.pts[i - 1].t > 12e5) continue; stroke(m, n, rgba(tone(q.el), 0.95 * f), 3.4 * k); }
       if (pos.el > -0.8) {
         const w = spot(pos.az, pos.el), p = at(w), r = 5 * k, veil = 1 - this._weather().cloud * 0.55;
         if (p[2] > 0.3) { const dim = hid(w) ? 0.3 : 1, s = g.createRadialGradient(p[0], p[1], r * 0.4, p[0], p[1], r * 4.2); s.addColorStop(0, `rgba(255,214,110,${0.75 * veil * dim})`); s.addColorStop(1, "rgba(255,200,90,0)"); g.fillStyle = s; g.beginPath(); g.arc(p[0], p[1], r * 4.2, 0, 7); g.fill(); g.globalAlpha = dim; g.strokeStyle = light ? "#c98a1a" : "#ffe7a8"; for (let i = 0; i < 12; i++) { const q = (i / 12) * Math.PI * 2, n = r * (i % 3 ? 2.1 : 3.3); g.lineWidth = i % 3 ? 1 : 1.6; g.beginPath(); g.moveTo(p[0] + Math.cos(q) * r * 0.9, p[1] + Math.sin(q) * r * 0.9); g.lineTo(p[0] + Math.cos(q) * n, p[1] + Math.sin(q) * n); g.stroke(); } g.fillStyle = light ? "#ffd24a" : "#fffbea"; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); if (light) { g.lineWidth = 1.2; g.stroke(); } g.globalAlpha = 1; }

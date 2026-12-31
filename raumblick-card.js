@@ -28,9 +28,11 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.20.0";
+  const VERSION = "6.21.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
+  /** Kurzform einer Etage für schmale Bildschirme. */
+  const shortFloor = (n) => { const m = /^(erd|ober|dach|unter|keller|zwischen)[- ]?gescho(?:ss|ß)$|^(keller|dachboden)$/i.exec(n.trim()); if (m) return { erd: "EG", ober: "OG", dach: "DG", unter: "UG", keller: "KG", zwischen: "ZG", dachboden: "DB" }[(m[1] ?? m[2]).toLowerCase()]; const k = /^(\d+)\.?\s*(ober|unter)gescho(?:ss|ß)$/i.exec(n.trim()); return k ? `${k[1]}. ${k[2][0].toUpperCase()}G` : null; };
   const HOME = { yaw: -0.52, pitch: 0.86 };
   const ICON = {
     light: "mdi:lightbulb", plug: "mdi:power-socket-de", cover: "mdi:window-shutter", climate: "mdi:thermostat",
@@ -163,6 +165,27 @@
     @media(hover:hover) and (pointer:fine){.farben,.zeile{flex-wrap:wrap;overflow:visible}}
     .zeile button{flex:none;min-height:38px;padding:0 13px;border-radius:11px;background:#24333f;font-size:14px}.zeile [aria-pressed=true]{background:#e8eff5;color:#0c141b}
     .voll.slim .panel,.voll .panel.u{bottom:max(8px, var(--rb-safe, 0px))}.voll .hint{bottom:max(12px, var(--rb-safe, 0px))}
+    .kurz{display:none}.slim .hat-kurz .lang,.quer .hat-kurz .lang,.knapp .hat-kurz .lang{display:none}.slim .hat-kurz .kurz,.quer .hat-kurz .kurz,.knapp .hat-kurz .kurz{display:inline}
+    .rail{position:absolute;top:12px;bottom:max(12px, var(--rb-safe, 0px));right:12px;width:var(--rail,316px);box-sizing:border-box;display:none;flex-direction:column;gap:8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}.rand .rail{display:flex}.rand.links .rail{right:auto;left:12px}
+    .rand.open .rail,ha-card:has(.draft) .rail,.rand .dock{display:none}
+    .rand .top{right:calc(var(--rail,316px) + 24px)}.rand.links .top{left:calc(var(--rail,316px) + 24px);right:12px}.rand .hint{right:calc(var(--rail,316px) + 28px)}.rand.links .hint{left:calc(var(--rail,316px) + 28px);right:14px}ha-card.rand:has(.draft) .top{right:12px;left:12px}
+    .rand .panel{width:var(--rail,316px);top:12px!important;bottom:max(12px, var(--rb-safe, 0px))!important;max-height:none!important}.rand .wahl{right:calc(var(--rail,316px) + 24px);max-height:calc(100% - 90px)}.rand.links .wahl{right:12px}
+    .rail>*{flex:none;box-sizing:border-box;border-radius:16px;background:#0e171fee}.rail [hidden],.rail>[hidden]{display:none}.rail button{text-align:left}
+    .rail .uhr{display:flex;align-items:center;padding:10px 16px;gap:10px}.uhr span{flex:1;display:grid}.uhr b{font-size:42px;font-weight:300;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.uhr small{font-size:15px;color:#a9bac8}.uhr button{display:grid;justify-items:end;min-height:56px;align-content:center;font-size:21px;font-variant-numeric:tabular-nums;--mdc-icon-size:30px;color:#cfe0ec}
+    .rail .hin{display:grid;gap:6px;background:none}.rail .hin button{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 14px;border-radius:16px;font-size:16px;background:#ffc871;color:#281800;--mdc-icon-size:23px}.rail .hin .rot{background:#ff6f5c;color:#2b0500}
+    .rail .leucht{display:flex;align-items:center;padding:6px 8px 6px 0}.leucht>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:52px;padding-left:16px;--mdc-icon-size:26px}.leucht>button:first-child ha-icon{color:#6f8496}.leucht.on>button:first-child ha-icon{color:#ffc871}.leucht .txt b{font-size:17px}.leucht .txt small{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.leucht .txt{overflow:hidden}.leucht .aus{min-height:48px;padding:0 16px;border-radius:14px;background:#ffc871;color:#281800;font-size:16px;font-weight:600}
+    .rail .strom{display:grid;grid-template-columns:repeat(3,1fr);padding:12px 8px;width:100%}.strom span{display:grid;justify-items:center;gap:1px;min-width:0;--mdc-icon-size:22px;color:var(--c)}.strom b{color:#e8eff5;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.strom small{color:#a9bac8;font-size:13.5px}
+    .rail .zeilen{display:grid;padding:4px 6px}.zeilen button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 10px;font-size:16px;--mdc-icon-size:23px}.zeilen button ha-icon{color:#8ea3b4;flex:none}.zeilen button>i{width:15px;height:15px;margin:0 4px;border-radius:50%;flex:none}.zeilen span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zeilen b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}.zeilen button+button{border-top:1px solid #ffffff14}
+    .rail .klang{display:grid;grid-template-columns:56px 1fr auto auto;align-items:center;gap:0 10px;padding:9px 8px 9px 10px}.klang .pic{width:56px;height:56px}.klang .txt b,.klang .txt small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.klang .txt{overflow:hidden}.klang .txt b{font-size:16px}.klang .txt small{font-size:14px}.klang .act{width:48px;height:48px;border-radius:24px;background:#24333f;display:grid;place-items:center;--mdc-icon-size:26px}
+    .gross .top button{min-height:50px;font-size:17px;border-radius:25px;--mdc-icon-size:26px}.gross .top .whole,.gross .top .pen{width:52px}.gross .top i{min-width:25px;height:25px;line-height:25px;border-radius:13px;font-size:15px}
+    .gross .mark:not(.still):not(.bild){height:33px;font-size:15.5px;padding:0 8px;border-radius:17px;--mdc-icon-size:20px}.gross .dock button{min-height:52px;font-size:16.5px;border-radius:26px;max-width:260px;--mdc-icon-size:24px}.gross .list>*{zoom:1.14}.gross .head h2{font-size:22px}.gross .head span{font-size:17px}.gross .x{width:52px;height:52px;--mdc-icon-size:28px}.gross .hint{font-size:14px}.gross .echo{font-size:18px;min-height:58px}.gross .echo button{font-size:18px;min-height:50px}
+    .hoch .panel{left:12px!important;right:12px!important;top:auto!important;bottom:max(12px, var(--rb-safe, 0px))!important;width:auto;max-height:44%!important;transform-origin:50% 100%!important}.hoch .list{display:block;columns:2;column-gap:8px}.hoch .list>*{box-sizing:border-box;width:100%;break-inside:avoid;margin-bottom:6px}.hoch .list>.chips,.hoch .list>.note,.hoch .list>.wall,.hoch .list>:only-child{column-span:all}
+    .quer .top{flex-direction:column;flex-wrap:nowrap;left:max(8px, env(safe-area-inset-left, 0px));right:auto;top:8px;bottom:8px;gap:5px;align-items:flex-start}.quer .top button{min-width:46px;min-height:42px;padding:0 10px;justify-content:center;gap:5px}.quer .top .pen{margin-left:0;min-height:42px;padding:0}.quer .top .anz{margin-top:auto}
+    .quer .dock{left:auto;right:max(8px, env(safe-area-inset-right, 0px));top:8px;bottom:8px;flex-direction:column;align-items:flex-end;padding:0;overflow-x:hidden;overflow-y:auto;width:180px;pointer-events:none}.quer .dock button{pointer-events:auto;max-width:180px;box-sizing:border-box;min-height:42px}
+    .quer .panel{top:8px!important;bottom:8px!important;max-height:none!important;right:max(8px, env(safe-area-inset-right, 0px))}.quer .panel.l{right:auto;left:max(8px, env(safe-area-inset-left, 0px))}.quer .hint{left:66px;right:170px;bottom:5px;font-size:11px}.quer:not(.aussen) .hint{display:none}.quer .wahl{top:8px;max-height:calc(100% - 16px)}.quer .echo{bottom:12px}
+    .slim .mark:not(.tap):not(.still){height:23px;font-size:11.5px;padding:0 4px;--mdc-icon-size:14px}
+    .slim .luft:not(.rot),.quer .luft:not(.rot){order:2}.slim .luft:not(.auf) .kurve,.quer .luft:not(.auf) .kurve{display:none}
+    .slim .head{position:relative;touch-action:none;padding-top:16px;cursor:grab}.slim .head::before{content:"";position:absolute;left:50%;top:7px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:#5b6f7e}.slim .panel.zug{transition:none}
     .rooms{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     @media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
   `;
@@ -2842,7 +2865,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     _build() {
       const root = this.shadowRoot;
       if (!this._card) {
-        root.innerHTML = `<style>${CSS}${EDITOR_CSS}</style><ha-card><div class="neo"></div><canvas class="sky" aria-hidden="true"></canvas><canvas class="gl" aria-hidden="true"></canvas><canvas class="fx" aria-hidden="true"></canvas><canvas class="cv" aria-hidden="true"></canvas><div class="marks"></div><div class="dock"></div><div class="top"></div>
+        root.innerHTML = `<style>${CSS}${EDITOR_CSS}</style><ha-card><div class="neo"></div><canvas class="sky" aria-hidden="true"></canvas><canvas class="gl" aria-hidden="true"></canvas><canvas class="fx" aria-hidden="true"></canvas><canvas class="cv" aria-hidden="true"></canvas><div class="marks"></div><div class="dock"></div><div class="top"></div><aside class="rail" aria-label="Auf einen Blick"></aside>
           <p class="hint"></p><nav class="rooms" aria-label="Räume"></nav>
           <section class="panel" aria-live="off"><div class="head"><h2></h2><span></span><button class="x" aria-label="Schließen"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="list"></div></section></ha-card>`;
         this._card = root.querySelector("ha-card");
@@ -2855,12 +2878,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         root.querySelector(".x").onclick = () => this._leave();
         this._card.addEventListener("pointerdown", () => this._touch(), true);
         this._card.addEventListener("keydown", (e) => { this._touch(); if (e.key === "Escape") this._leave(); });
-        this._bindCanvas();
+        this._bindCanvas(); this._bindSheet();
       }
       const [side, edge] = String(this._config.ecke ?? "rechts-oben").split("-");
       this._side = side === "links" ? "l" : "r";
       this._panel.className = `panel ${this._side} ${edge === "unten" ? "u" : "o"}`;
-      this._card.classList.toggle("voll", !!this._config.voll);
+      this._card.classList.toggle("links", this._side === "l"); this._card.classList.toggle("voll", !!this._config.voll);
       this._full = null;
       this._card.style.setProperty("--rb-h", this._config.voll ? "calc(100dvh - var(--header-height,56px) - 16px)" : `${this._config.hoehe ?? 480}px`);
     }
@@ -2883,7 +2906,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
 
     /** Punkte, die im Bild sein sollen: die Räume der Etage oder das Haus mit etwas Garten. */
-    _extent() { const sun = this._sunOn?.() && this._sunRing(); if (sun) { const r = sun.r * (this._floor.outside ? 1 : 1.08); return Array.from({ length: 16 }, (_, i) => [sun.x + Math.cos((i / 8) * Math.PI) * r, sun.z + Math.sin((i / 8) * Math.PI) * r]); } const b = this._floor.base, far = this._floor.outside && (this._apart || this._brush); return far ? [[b.x0 - 1, b.z0 - 1], [b.x1 + 1, b.z0 - 1], [b.x1 + 1, b.z1 + 1], [b.x0 - 1, b.z1 + 1]] : b ? [[b.x0 - 5, b.z0 - 5], [b.x1 + 5, b.z0 - 5], [b.x1 + 5, b.z1 + 5], [b.x0 - 5, b.z1 + 5]] : this._floor.rooms.flatMap((r) => r.pts); }
+    _extent() { const b0 = this._floor.base; if (this._lay === "slim" && b0 && this._floor.outside && !this._apart && !this._brush) return [[b0.x0 - 2.5, b0.z0 - 2.5], [b0.x1 + 2.5, b0.z0 - 2.5], [b0.x1 + 2.5, b0.z1 + 2.5], [b0.x0 - 2.5, b0.z1 + 2.5]]; const sun = this._sunOn?.() && this._sunRing(); if (sun) { const r = sun.r * (this._floor.outside ? 1 : 1.08); return Array.from({ length: 16 }, (_, i) => [sun.x + Math.cos((i / 8) * Math.PI) * r, sun.z + Math.sin((i / 8) * Math.PI) * r]); } const b = this._floor.base, far = this._floor.outside && (this._apart || this._brush); return far ? [[b.x0 - 1, b.z0 - 1], [b.x1 + 1, b.z0 - 1], [b.x1 + 1, b.z1 + 1], [b.x0 - 1, b.z1 + 1]] : b ? [[b.x0 - 5, b.z0 - 5], [b.x1 + 5, b.z0 - 5], [b.x1 + 5, b.z1 + 5], [b.x0 - 5, b.z1 + 5]] : this._floor.rooms.flatMap((r) => r.pts); }
     /** Richtung zur Sonne im Plan und ihre Stärke; nachts leuchtet der Mond schwach von Südosten. */
     _sun() {
       const a = this._hass?.states["sun.sun"]?.attributes ?? {}, day = !!STYLES[this._style()].day, up = typeof a.elevation === "number" && a.elevation > 0;
@@ -2892,7 +2915,17 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
     /** Etagen auseinanderziehen oder wieder zusammensetzen. */
     _pull(on = !this._apart) { this._apart = on; if (this._topic) this._leave(); this._refresh(); this._fly({ pitch: on ? 0.62 : this._home().pitch }); }
-    _home() { return this._floor?.outside ? { yaw: -0.55, pitch: 0.5 } : HOME; }
+    _home() {
+      if (this._floor?.outside) return { yaw: -0.55, pitch: this._lay === "slim" ? 0.62 : 0.5 };
+      if (!this._w || this._neo || this._room || this._topic || !["slim", "hoch"].includes(this._lay) || !this._floor?.rooms.length) return HOME;
+      // Hochformat: so drehen, dass die lange Seite des Hauses nach hinten läuft, und steiler von oben
+      // Alle Etagen bekommen dieselbe Richtung, damit beim Wechsel nichts kippt
+      const key = `${this._lay}/${this._w}/${this._h}`; if (this._best?.key === key && this._best.of === this._floors) return this._best.cam;
+      const pitch = this._lay === "slim" ? 1.02 : 0.95, now = this._floor; let best = null;
+      for (const [yaw, extra] of [[HOME.yaw, 1], [-0.16, 1.04], [Math.PI / 2 - 0.16, 1.08], [-Math.PI / 2 + 0.16, 1.09]]) { let d = extra; for (const f of this._floors) if (!f.outside && f.rooms.length) { this._floor = f; d *= Math.sqrt(this._view({ yaw, pitch }).dist); } if (!best || d < best.d) best = { d, yaw }; }
+      this._floor = now; this._layout(); this._best = { key, of: this._floors, cam: { yaw: best.yaw, pitch } };
+      return { yaw: best.yaw, pitch };
+    }
 
     async _load() {
       const job = (this._job = {});
@@ -3559,7 +3592,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     _leave() {
       if (!this._room && !this._topic) return;
       const light = this._topic === "geraet";
-      this._room = this._topic = null;
+      this._room = this._topic = null; this._sheet = null; this._panel.style.height = this._panel.style.maxHeight = "";
       this._card.classList.remove("open", "topic", "pick");
       if (light) { this._refresh(); return; }
       this._cam.yaw = ((this._cam.yaw + Math.PI) % (2 * Math.PI)) - Math.PI;
@@ -3578,7 +3611,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this._floorTabs = this._floors.map((f) => {
         const b = document.createElement("button"), n = document.createElement("i");
         b.className = "floor";
-        b.append(f.name, n);
+        const kurz = shortFloor(f.name), voll = document.createElement("span"); voll.className = "lang"; voll.textContent = f.name; b.append(voll);
+        if (kurz) { const k = document.createElement("span"); k.className = "kurz"; k.textContent = kurz; k.setAttribute("aria-hidden", "true"); b.classList.add("hat-kurz"); b.setAttribute("aria-label", f.name); b.append(k); }
+        b.append(n);
         b.onclick = () => { this._floor = f; this._room = this._topic = null; if (this._brush) { const q = this._card.querySelector(".draft [aria-pressed]"); setTimeout(() => this._paintMode(true, q)); } if (this._werk) { const k = this._werk.kind; setTimeout(() => this._editMode(k)); } this._card.classList.remove("open", "topic"); this._roomNav(); this._refresh(); this._fly(this._home(), true); };
         if (f.outside) { b.classList.add("whole"); b.setAttribute("aria-label", "Haus von außen"); this._holdable(b, () => this._dark()); b.replaceChildren(this._icon("mdi:home"), n); }
         top.append(b);
@@ -3618,7 +3653,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     _openPanel() {
       const room = this._room, el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
       const top = this._shown === room.id ? this._list.scrollTop : 0;
-      this._shown = room.id;
+      this._shown = room.id; if (this._lay === "slim") this._sheetPut();
       this._card.classList.add("open");
       this.shadowRoot.querySelector(".head h2").textContent = room.label;
       this._list.replaceChildren();
@@ -3819,8 +3854,10 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           [m.x, m.y, m.z] = [best.a, h, best.d];
         }
         let [x, y] = this._pt(m.x, (m.y ?? markHeight(this._hass, m.id)) + (m.rolle === "pv" ? up * this._floor.data.floors.length : 0), m.z);
+        if (this._lay === "slim" && m.kind && x > -40 && x < this._w + 40) x = clamp(x, b.offsetWidth / 2 + 6, this._w - b.offsetWidth / 2 - 6);
         if (m.kind === "etage") x = Math.min(x + b.offsetWidth * 0.35, this._w - b.offsetWidth / 2 - 8); const away = this._room && m.room !== this._room;
         b.hidden = away || m.weg || (m.kind !== "etage" && !m.fertig && !this._show("symbole")) || (this._floor.outside && this._apart && m.kind !== "etage" && m.rolle !== "pv") || (m.rolle === "netz" && up > 1) || (m.wand && this._behind([m.x, 1.5, m.z])) || (this._topic && this._topic !== "geraet" && this._topic !== m.kind) || (m.thing && !this._strom) || x < -40 || y < -40 || x > this._w + 40 || y > this._h + 40;
+        if (this._lay === "slim" && !this._room && !this._topic && b.classList.contains("still") && this._cam.dist > (this._fit ?? 0) * 0.75) b.hidden = true;
         b.tabIndex = this._room || m.kind ? 0 : -1;
         q.at = null;
         if (b.hidden) continue;
@@ -3853,7 +3890,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
     /** Karte im Raum: Wert, Ampel und Verlauf der letzten zwölf Stunden. */
     _luftBox(el, room) {
-      const box = el("button", "luft"), dot = el("i"), t = el("span", "txt"), b = el("b"), sm = el("small"), pic = el("span", "kurve"); t.append(b, sm); box.append(dot, t, pic); box.onclick = () => this._info(room.air);
+      const box = el("button", "luft"), dot = el("i"), t = el("span", "txt"), b = el("b"), sm = el("small"), pic = el("span", "kurve"); t.append(b, sm); box.append(dot, t, pic); box.onclick = () => { if (["slim", "quer"].includes(this._lay) && !box.classList.contains("auf") && !pic.hidden) box.classList.add("auf"); else this._info(room.air); };
       this._list.prepend(box);
       const draw = () => {
         const l = this._luft(room), H = 12 * 36e5, now = Date.now(), list = (room.airLog?.id === room.air ? room.airLog.list : []).filter((q) => q[0] > now - H); if (!l) return pic.replaceChildren();
@@ -3865,7 +3902,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         pic.hidden = pts.length < 3;
       };
       this._rows.push(() => {
-        const l = this._luft(room); box.hidden = !l; if (!l) return;
+        const l = this._luft(room); box.hidden = !l; if (!l) return; box.classList.toggle("rot", l.stufe === 2);
         const q = (room.airLog?.list ?? []).filter((v) => v[0] <= Date.now() - 20 * 6e4).at(-1), d = q ? l.v - q[1] : 0;
         dot.style.background = l.farbe; b.textContent = l.text; sm.textContent = [l.wort, d > 40 ? "steigt" : d < -40 ? "sinkt" : ""].filter(Boolean).join(", "); box.setAttribute("aria-label", `CO₂: ${b.textContent}, ${sm.textContent}`); draw();
       });
@@ -3909,8 +3946,38 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (!w || !h) return;
       for (const c of [this._cv, this._gl, this._skyCv, this._fxCv]) if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
       this._w = w; this._h = h; this._dpr = r;
-      this._card.classList.toggle("slim", w < 620);
-      this._fly({}, true);
+      const was = this._lay; this._layout();
+      if (was !== this._lay && this._floor && !this._room && !this._topic && !this._brush && !this._werk) this._fly(this._home(), true); else this._fly({}, true);
+    }
+
+    /** Wählt die Anordnung nach Breite und Höhe: slim (Handy hoch), quer (Handy quer), hoch (Tablet hoch), rand (Tablet quer mit Seitenleiste). */
+    _layout() {
+      const w = this._w, h = this._h, c = this._card.classList, quer = w >= 540 && h < 480 && w > h * 1.3, slim = !quer && w < 620, hoch = !slim && !quer && h > w * 1.05, flach = !slim && !quer && !hoch && w >= 780 && h >= 520;
+      this._canRail = flach; const rand = flach && !this._neo && !!this._live && this._show("rand");
+      this._lay = quer ? "quer" : slim ? "slim" : hoch ? "hoch" : rand ? "rand" : "";
+      for (const k of ["slim", "quer", "hoch", "rand"]) c.toggle(k, this._lay === k);
+      this._railW = clamp(Math.round(w * 0.3), 290, 360); this._card.style.setProperty("--rail", `${this._railW}px`);
+      c.toggle("knapp", rand && w - this._railW < 640);
+      c.toggle("gross", !slim && !quer && this._show("gross")); c.toggle("aussen", !!this._floor?.outside);
+      if (this._sheet && !slim) this._panel.style.height = this._panel.style.maxHeight = "";
+    }
+
+    /** Handy: Das Raumfenster lässt sich an der Kopfzeile größer und kleiner ziehen, ganz nach unten schließt es. */
+    _bindSheet() {
+      const head = this.shadowRoot.querySelector(".head"), p = this._panel; let drag = null;
+      const put = (h) => { p.style.height = p.style.maxHeight = h ? `${Math.round(h)}px` : ""; };
+      this._sheetPut = () => put(this._sheet ? this._h * this._sheet : 0);
+      head.addEventListener("pointerdown", (e) => { if (this._lay !== "slim" || e.target.closest(".x")) return; drag = { y: e.clientY, h: p.offsetHeight, v: 0, t: e.timeStamp, last: e.clientY }; head.setPointerCapture(e.pointerId); p.classList.add("zug"); });
+      head.addEventListener("pointermove", (e) => { if (!drag) return; const dt = Math.max(1, e.timeStamp - drag.t); drag.v = (e.clientY - drag.last) / dt; drag.last = e.clientY; drag.t = e.timeStamp; if (Math.abs(e.clientY - drag.y) > 4) drag.moved = true; if (drag.moved) put(clamp(drag.h + drag.y - e.clientY, 60, this._h - 70)); });
+      const end = () => {
+        if (!drag) return; const d = drag; drag = null; p.classList.remove("zug");
+        const now = d.moved ? p.offsetHeight - d.v * 160 : 0, steps = [0.3, 0.52, 0.86];
+        if (d.moved && now < this._h * 0.16) { this._sheet = null; put(0); return this._leave(); }
+        const cur = this._sheet ?? 0.52;
+        this._sheet = d.moved ? steps.reduce((a, b) => (Math.abs(b * this._h - now) < Math.abs(a * this._h - now) ? b : a)) : cur > 0.6 ? 0.52 : 0.86;
+        this._sheetPut(); this._fly({});
+      };
+      head.addEventListener("pointerup", end); head.addEventListener("pointercancel", end);
     }
 
     /** Achsen der Kamera: Standort, Blickrichtung, rechts, oben. */
@@ -3925,12 +3992,16 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
 
     _view(over = {}) {
-      const open = !!this._room, panel = open || !!this._topic, car = this._topic === "auto" && this._live?.platz && (this._floor.outside || this._live.platz.floor === this._floor) ? this._live.platz : null, slim = this._w < 620;
+      this._layout();
+      const open = !!this._room, panel = open || !!this._topic, car = this._topic === "auto" && this._live?.platz && (this._floor.outside || this._live.platz.floor === this._floor) ? this._live.platz : null, lay = this._lay, slim = lay === "slim", big = this._card.classList.contains("gross");
       const cam = { yaw: this._cam.yaw, pitch: this._cam.pitch, ...over, ox: 0, oy: 0 };
       const pts = open ? this._room.pts : car ? [[car.x - 4, car.z - 4], [car.x + 4, car.z - 4], [car.x + 4, car.z + 4], [car.x - 4, car.z + 4]] : this._extent(), spread = this._floor.outside && !car ? this._floor.data.floors.length * LIFT * (this._apart ? 1 : 0) : 0, low = this._floor.below && !open && !car ? -2.2 : 0, tops = car ? 2 : this._floor.outside ? this._floor.top + spread : this._floor.rooms.some((r) => r.walls) ? WALL_H : 0.5;
-      const box = { l: 14, t: 62, r: 14, b: panel ? 24 : this._card.classList.contains("has-dock") ? 84 : 34 };
+      const box = { l: 14, t: big ? 74 : 62, r: 14, b: panel ? 24 : this._card.classList.contains("has-dock") ? 84 : 34 };
       if (this._paintBox) { if (this._paintBox.classList.contains("seite")) { box.r = 406; box.b = 84; } else box.b = this._paintBox.offsetHeight + 82; }
-      if (panel && slim) box.b = Math.min(this._h * (open ? 0.52 : 0.58), this._panel.offsetHeight || this._h * 0.45) + 14;
+      const rail = lay === "rand" && !this._card.querySelector(".draft");
+      if (lay === "quer") { box.t = 10; box.b = this._paintBox ? this._paintBox.offsetHeight + 72 : this._floor.outside ? 34 : 10; box.l = 72; if (!this._paintBox) box.r = panel ? 14 : 100; }
+      if (panel && (slim || lay === "hoch")) box.b = Math.min(this._h * (this._sheet === 0.3 && slim ? 0.3 : lay === "hoch" ? 0.44 : open ? 0.52 : 0.58), this._panel.offsetHeight || this._h * 0.45) + 14;
+      else if (rail) { box[this._side] += this._railW + 10; box.b = panel ? 24 : 38; }
       else if (panel) box[this._side] += 312;
       const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
       cam.x = (Math.min(...xs) + Math.max(...xs)) / 2; cam.z = (Math.min(...zs) + Math.max(...zs)) / 2; cam.y = open || car ? 0.9 : this._floor.outside ? 3 + spread * 0.5 : 1;
@@ -3948,7 +4019,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     _fly(over = {}, now = false) {
       if (!this._floor || (!this._w && !this._neo)) return;
       if (this._neo) return this._syncNeo();
-      const to = this._view(over);
+      const to = this._view(over); this._fit = to.dist;
       if (now || !this._cam.dist || matchMedia("(prefers-reduced-motion:reduce)").matches) { this._cam = to; this._trip = null; }
       else this._trip = { from: { ...this._cam }, to, at: performance.now(), ms: 850 };
       this._frame();
@@ -4002,12 +4073,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
     _show(key) {
       const v = this._mine()[key]; if (v !== undefined) return v;
-      const c = this._liveConf(); return key === "leitung" ? c.fluss !== false : key === "verteilung" ? c.fluss !== false && c.verbraucher !== false : key === "werte" ? !!this._strom : key === "co2" ? c.luft !== false : true;
+      const c = this._liveConf(); return key === "leitung" ? c.fluss !== false : key === "verteilung" ? c.fluss !== false && c.verbraucher !== false : key === "werte" ? !!this._strom : key === "rand" || key === "gross" ? !!this._canRail && matchMedia("(pointer:coarse)").matches : key === "co2" ? c.luft !== false : true;
     }
     _setMine(key, v) {
       const o = this._mine(); if (v === undefined) delete o[key]; else o[key] = v;
       try { localStorage.setItem("raumblick-anzeige", JSON.stringify(o)); } catch { /* gilt dann bis zum Neuladen */ }
-      if (key === "stil") this._built = null; this._link(); this._refresh(); this._frame();
+      if (key === "stil") this._built = null; this._link(); this._refresh(); if (["rand", "gross", "stil"].includes(key)) { this._layout(); this._dock?.(); this._room || this._topic ? this._fly({}) : this._fly(this._home()); } this._frame();
     }
     /** Auswahl „Anzeige“: schaltet sofort um, das Haus bleibt dabei sichtbar. */
     _choice(on) {
@@ -4029,6 +4100,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       part("Plan");
       put("symbole", "mdi:map-marker-outline", "Gerätesymbole"); put("leiste", "mdi:dock-bottom", "Leiste unten");
       if (this._floors[0]?.outside) { if (this._liveConf().sonne !== false) put("sonne", "mdi:weather-sunny", "Sonnenbahn"); put("wetter", "mdi:weather-snowy-rainy", "Regen und Schnee"); }
+      if (this._w >= 620 && this._h >= 480) { part("Tablet an der Wand"); if (this._canRail) put("rand", "mdi:dock-right", "Seitenleiste mit Uhr, Licht und Strom"); put("gross", "mdi:format-size", "Größere Schrift und Knöpfe"); }
       part("Stil"); pick([[undefined, "Wie im Plan"], ["auto", "Tag und Nacht"], ["hell", "Tag"], ["wohnlich", "Abend"], ["neon", "Neon"], ["modell", "Modell"]], () => this._mine().stil, (v) => this._setMine("stil", v));
       const back = el("div", "chips"), all = el("button", "", "Alles zurücksetzen"); all.onclick = () => { for (const k of Object.keys(this._mine())) delete this._own[k]; this._setMine("stil", undefined); sync(); }; back.append(all); roll.append(el("p", "note", "Gilt nur auf diesem Gerät. So kann das Tablet mehr zeigen als das Handy."), back);
       sync(); this._card.append(box);
@@ -4123,7 +4195,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       // Was ein eigenes Symbol im Plan hat, steht nicht noch einmal unter dem Raumnamen
       const placed = new Set((this._marks ?? []).map((q) => q.m.power).filter(Boolean));
       const used = (this._marks ?? []).filter((q) => q.at).map(({ at, b }) => { const w = b.offsetWidth || 26, h = b.offsetHeight || 26; return { x: at.x - w / 2, y: at.y - h / 2, w, h }; });
-      const luftOf = (r) => this._luft(r)?.stufe ?? 0, big = this._w < 620 ? 13 : 15, sizes = [big, big - 1.5, big - 3], area = (r) => (r.area2 ??= Math.abs(r.pts.reduce((q, [x, z], i) => { const [u, w] = r.pts[(i + 1) % r.pts.length]; return q + x * w - u * z; }, 0)));
+      const luftOf = (r) => this._luft(r)?.stufe ?? 0, big = this._w < 620 ? 13 : this._card.classList.contains("gross") ? 18 : 15, sizes = [big, big - 1.5, big - 3], area = (r) => (r.area2 ??= Math.abs(r.pts.reduce((q, [x, z], i) => { const [u, w] = r.pts[(i + 1) % r.pts.length]; return q + x * w - u * z; }, 0)));
       for (const b of this._floor.schirme ?? []) b.schild = null;
       // Von weitem ist der Bildschirm zu klein zum Lesen: Dann steht der Titel darüber
       if (this._show("symbole") && !this._brush && !this._werk && !this._room && !(this._topic && this._topic !== "geraet")) for (const b of this._floor.schirme ?? []) {
@@ -4518,7 +4590,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     _dock() {
       const box = this.shadowRoot.querySelector(".dock"), L = this._live, st = this._hass.states;
       if (!box) return;
-      const out = !!this._floor?.outside, chips = [], todo = this._todo(), add = (kind, icon, text, cls = "") => chips.push({ kind, icon, text, cls });
+      this._layout(); const out = !!this._floor?.outside, chips = [], todo = this._todo(), add = (kind, icon, text, cls = "") => chips.push({ kind, icon, text, cls });
       if (L && this._floors[0]?.outside && !this._neo) {
         if (out) {
           if (this._floor.data.floors.length > 1) chips.push({ kind: "etagen", icon: this._apart ? "mdi:arrow-collapse-vertical" : "mdi:arrow-expand-vertical", text: this._apart ? "Zusammensetzen" : "Auseinanderziehen", cls: "", run: () => this._pull() });
@@ -4540,10 +4612,47 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (!this._show("leiste")) chips.splice(0, chips.length, ...chips.filter((c) => c.cls === "rot"));
       const an = this._neo ? 0 : this._lit().length, wo = chips.findIndex((c) => c.cls !== "rot");
       if (an && this._show("leiste")) chips.splice(wo < 0 ? chips.length : wo, 0, { kind: "licht", icon: "mdi:lightbulb-group", text: `${an} an`, cls: "licht" });
+      this._rail(chips);
       const key = chips.map((c) => c.kind).join();
       if (this._dockKey !== key) { this._dockKey = key; box.replaceChildren(...chips.map((c) => { const b = document.createElement("button"), t = document.createElement("span"); b.append(this._icon(c.icon), t); b.onclick = () => (c.run ? c.run() : this._openTopic(c.kind)); if (c.kind === "licht") { b.title = "Tippen für die Liste, gedrückt halten für alles aus"; this._holdable(b, () => this._dark()); } return b; })); }
       [...box.children].forEach((b, i) => { const c = chips[i]; b.className = c.cls; b.firstChild.setAttribute("icon", c.icon); b.lastChild.textContent = c.text; b.setAttribute("aria-label", LIVE[c.kind] ? `${LIVE[c.kind][0]}: ${c.text}` : c.kind === "etagen" ? `Etagen: ${c.text}` : c.text); });
       this._card.classList.toggle("has-dock", !!chips.length);
+    },
+
+    /** Seitenleiste fürs Tablet im Querformat: Uhr, Wetter, Hinweise, Licht, Strom, Luft und Musik auf einen Blick. */
+    _rail(chips) {
+      const box = this.shadowRoot.querySelector(".rail"); if (this._lay !== "rand") { if (box.firstChild) { box.replaceChildren(); this._railRows = null; } clearTimeout(this._uhrT); return; }
+      if (!this._railRows || this._railOf !== this._floors) this._railBuild(box);
+      this._railChips = chips; this._railRows.forEach((f) => f());
+      clearTimeout(this._uhrT); this._uhrT = setTimeout(() => this.isConnected && this._lay === "rand" && this._rail(this._railChips), 60050 - (Date.now() % 60000));
+    },
+    _railBuild(box) {
+      const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; if (tag === "button") n.type = "button"; return n; }, rows = (this._railRows = []), st = () => this._hass.states, L = this._live, set = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+      this._railOf = this._floors; box.replaceChildren();
+      const uhr = el("div", "uhr"), zeit = el("span"), b = el("b"), tag = el("small"), wetter = el("button"), wi = this._icon("mdi:weather-partly-cloudy"), wt = el("span"); zeit.append(b, tag); wetter.append(wi, wt); wetter.onclick = () => this._openTopic("wetter"); uhr.append(zeit, wetter); box.append(uhr);
+      rows.push(() => { const d = new Date(), w = st()[L.wetter]; set(b, d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })); set(tag, d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })); wetter.hidden = !ok(w); if (ok(w)) { wi.setAttribute("icon", SKY[w.state]?.[1] ?? "mdi:weather-partly-cloudy"); set(wt, w.attributes.temperature != null ? `${Math.round(w.attributes.temperature)} °C` : ""); wetter.setAttribute("aria-label", `Wetter: ${SKY[w.state]?.[0] ?? ""} ${wt.textContent}`); } });
+      const hin = el("div", "hin"); box.append(hin); let old = "";
+      rows.push(() => { const l = (this._railChips ?? []).filter((c) => c.cls === "rot" || c.cls === "an"), key = l.map((c) => c.kind + c.text + c.cls + c.icon).join("|"); hin.hidden = !l.length; if (key === old) return; old = key; hin.replaceChildren(...l.map((c) => { const q = el("button", c.cls); q.append(this._icon(c.icon), el("span", "", c.text)); q.onclick = () => (c.run ? c.run() : this._openTopic(c.kind)); return q; })); });
+      const licht = el("div", "leucht"), lb = el("button"), lt = el("span", "txt"), l1 = el("b"), l2 = el("small"), aus = el("button", "aus", "Alle aus"); lt.append(l1, l2); lb.append(this._icon("mdi:lightbulb-group"), lt); lb.onclick = () => this._openTopic("licht"); aus.onclick = () => this._dark(); licht.append(lb, aus); box.append(licht);
+      rows.push(() => { const l = this._lit(), n = l.length, r = [...new Set(l.map((q) => q.r.label))]; licht.classList.toggle("on", !!n); aus.hidden = !n; set(l1, n ? `${n} ${n === 1 ? "Lampe" : "Lampen"} an` : "Alles dunkel"); set(l2, n ? r.join(", ") : "Keine Lampe brennt"); });
+      if (L.pv || L.netz) {
+        const s = el("button", "strom"), part = (icon, c, name) => { const q = el("span"), v = el("b"), t = el("small", "", name); q.style.setProperty("--c", c); q.append(this._icon(icon), v, t); s.append(q); return { q, v, t }; }, pv = part("mdi:solar-power", "#ffd75e", "Solar"), ha = part("mdi:home-lightning-bolt", "#8fd3ff", "Haus"), ne = part("mdi:transmission-tower", "#b79bff", "Netz");
+        s.onclick = () => this._openTopic("energie"); box.append(s);
+        rows.push(() => { const p = this._power(); for (const [o, v] of [[pv, p.pv], [ha, p.haus], [ne, p.netz]]) { o.q.hidden = v === null; if (v !== null) set(o.v, wattText(Math.abs(v))); } if (p.netz !== null) { set(ne.t, p.netz < -5 ? "ins Netz" : "vom Netz"); ne.q.style.setProperty("--c", p.netz < -5 ? "#4fd08a" : "#b79bff"); } });
+      }
+      const zeilen = el("div", "zeilen"), zeile = (lead, name, run, read) => { const q = el("button"), t = el("span", "", name), v = el("b"); q.append(lead, t, v); q.onclick = run; zeilen.append(q); rows.push(() => { const r = read(lead, t); q.hidden = r == null; if (r != null) set(v, r); }); };
+      for (const f of this._floors) if (!f.outside) for (const r of f.rooms.filter((q) => q.air).slice(0, 4)) zeile(el("i"), r.label, () => { this._floorTabs.find((t) => t.f === f)?.b.click(); this._enter(r); }, (dot) => { const l = this._show("co2") ? this._luft(r) : null; if (!l) return null; dot.style.background = LUFT[l.stufe]; return l.text; });
+      if (L.auto) zeile(this._icon("mdi:car-electric"), L.auto.name ?? "Auto", () => this._openTopic("auto"), (i) => { const soc = parseFloat(st()[L.auto.soc]?.state), on = st()[L.auto.charging]?.state === "on" || st()[L.box?.charging]?.state === "on"; i.setAttribute("icon", on ? "mdi:ev-station" : "mdi:car-electric"); return Number.isFinite(soc) ? `${on ? "lädt · " : ""}${Math.round(soc)} %` : null; });
+      if (L.pumpe) zeile(this._icon("mdi:heat-pump"), "Wärmepumpe", () => this._openTopic("pumpe"), () => { const w = this._pump(); return w ? (w.fault ? "Störung" : w.text || "") : null; });
+      if (L.tonnen.length || L.geraete.length || L.warn.length) zeile(this._icon("mdi:broom"), "Haushalt", () => this._openTopic("haushalt"), () => { const n = this._todo().length; return (this._railChips ?? []).some((c) => c.kind === "haushalt" && c.cls) ? null : n ? `${n} offen` : "alles erledigt"; });
+      if (L.kamera.length) zeile(this._icon("mdi:cctv"), L.kamera.length > 1 ? "Kameras" : "Kamera", () => this._openTopic("kamera"), () => (L.kamera.length > 1 ? String(L.kamera.length) : ""));
+      if (this._floors[0]?.outside && this._floors[0].data.floors.length > 1) zeile(this._icon("mdi:layers-triple-outline"), "Etagen auseinanderziehen", () => this._pull(), (i, t) => { if (!this._floor.outside) return null; set(t, this._apart ? "Etagen zusammensetzen" : "Etagen auseinanderziehen"); return ""; });
+      if (zeilen.children.length) box.append(zeilen);
+      if (L.musik.length) {
+        const k = el("div", "klang"), pic = el("button", "pic"), t = el("button", "txt"), k1 = el("b"), k2 = el("small"), play = el("button", "act"), next = el("button", "act"), pi = this._icon("mdi:play"); let id = null;
+        pic.append(this._icon("mdi:speaker")); t.append(k1, k2); play.append(pi); next.append(this._icon("mdi:skip-next")); next.setAttribute("aria-label", "Nächster Titel"); pic.setAttribute("aria-label", "Musik öffnen"); pic.onclick = t.onclick = () => this._openTopic("musik"); play.onclick = () => this._call("media_player", "media_play_pause", id); next.onclick = () => this._call("media_player", "media_next_track", id); k.append(pic, t, play, next); box.append(k);
+        rows.push(() => { const all = this._players(); id = all.find((i) => st()[i].state === "playing") ?? all.find((i) => st()[i].state === "paused") ?? null; const s = st()[id], on = s?.state === "playing"; play.hidden = next.hidden = !s; set(k1, s ? s.attributes.media_title ?? titleOf(s) : "Musik"); set(k2, s ? [on ? null : "Pause", s.attributes.media_title ? titleOf(s) : null].filter(Boolean).join(" · ") : `${all.length} Lautsprecher`); pi.setAttribute("icon", on ? "mdi:pause" : "mdi:play"); play.setAttribute("aria-label", on ? "Pause" : "Weiter"); this._cover(pic, s, ["playing", "paused"]); });
+      }
     },
 
     /** Lautsprecher im Haus; derselbe aus mehreren Integrationen nur einmal, der spielende zuerst. */
@@ -4559,7 +4668,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
       const one = kind === "geraet", same = this._topic === kind, top = same ? this._list.scrollTop : 0;
       this._room = null; this._topic = kind; this._shown = null; this._rows = [];
-      this._card.classList.add("open", "topic"); this._card.classList.toggle("pick", one);
+      if (this._lay === "slim") this._sheetPut(); this._card.classList.add("open", "topic"); this._card.classList.toggle("pick", one);
       this.shadowRoot.querySelector(".head h2").textContent = one ? this._one.room?.label ?? "Gerät" : kind === "haushalt" ? "Heute im Haushalt" : kind === "auto" ? this._live.auto?.name ?? "Auto" : LIVE[kind][0];
       this.shadowRoot.querySelector(".head span").textContent = "";
       this._list.replaceChildren();

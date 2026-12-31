@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.5.0";
+  const VERSION = "6.6.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -127,17 +127,21 @@
     .open:not(.pick) .mark{pointer-events:auto;height:38px;min-width:38px;justify-content:center;padding:0 10px;border-radius:19px;font-size:14px;--mdc-icon-size:21px}.open:not(.pick) .mark::after{content:"";position:absolute;inset:-4px}
     .dock{position:absolute;left:0;right:0;bottom:max(34px, calc(var(--rb-safe, 0px) + 24px));display:flex;gap:6px;padding:0 12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.dock::-webkit-scrollbar{display:none}.open .dock{display:none}ha-card:has(.draft) .dock{display:none}
     .dock button{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;max-width:210px;padding:0 14px 0 11px;border-radius:22px;background:#0c141be0;font-size:14px;font-variant-numeric:tabular-nums;--mdc-icon-size:20px}.dock span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dock .an{background:#ffc871;color:#281800}.dock .rot{background:#ff6f5c;color:#2b0500}
-    .marks .mark.etage{height:auto;padding:6px 13px 7px 10px;border-radius:14px;background:#e8eff5;color:#0c141b;font-weight:600;font-size:14px;--mdc-icon-size:18px;gap:8px}.mark.etage span{display:grid;line-height:1.2}.mark.etage small{font-weight:400;font-size:12px;color:#40505c}
+    .mark.ruhig{width:32px;padding:0;justify-content:center}.open .mark.ruhig{min-width:38px}.marks .mark.etage{height:auto;padding:6px 13px 7px 10px;border-radius:14px;background:#e8eff5;color:#0c141b;font-weight:600;font-size:14px;--mdc-icon-size:18px;gap:8px}.mark.etage span{display:grid;line-height:1.2}.mark.etage small{font-weight:400;font-size:12px;color:#40505c}
     .mark.still{height:22px;min-width:22px;padding:0;justify-content:center;border-radius:11px;--mdc-icon-size:14px;background:#0c1626b0}
     .topic.pick .mark{pointer-events:none}
     .mark.tap{height:32px;padding:0 11px;border-radius:16px;font-size:14px;color:#e8eff5}.mark.tap::after{content:"";position:absolute;inset:-6px}.mark.tap.on,.mark.tap.sun{color:#281800}.mark.car{box-shadow:inset 0 -3px 0 var(--k,#4fd08a)}
-    .mark.play{width:44px;height:44px;padding:0;border-radius:22px;justify-content:center;background-size:cover;background-position:center;border:2px solid #fff}.mark.bild ha-icon,.pic.bild ha-icon{visibility:hidden}.mark.play::before{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #8fd3ff;animation:rb-ping 2.2s ease-out infinite}.mark.gut{background:#4fd08a;color:#04210f}
+    .mark.play{width:56px;height:56px;padding:0;border-radius:28px;justify-content:center;background-size:cover;background-position:center;border:2px solid #fff}.mark.bild ha-icon,.pic.bild ha-icon{visibility:hidden}.mark.play::before{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #8fd3ff;animation:rb-ping 2.2s ease-out infinite}.mark.gut{background:#4fd08a;color:#04210f}
     .fact{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px 0 12px;border-radius:12px;background:#1a2631;font-size:15px;text-align:left;--mdc-icon-size:20px}.fact ha-icon{color:#8ea3b4;flex:none}.fact span{flex:1}.fact b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}.fact[hidden],.use [hidden],.media [hidden],.chips [hidden]{display:none}
     .big{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:#1a2631;text-align:left;--mdc-icon-size:44px;flex-wrap:wrap}.big b{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}.big small{font-size:14px}.big>i{flex-basis:100%;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--w,#4fd08a) var(--p,0%),#33444f var(--p,0%))}
     .days{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;border-radius:12px;background:#1a2631;padding:10px 4px;text-align:center;font-size:14px}.days:empty{display:none}.days div{display:grid;gap:4px;justify-items:center}.days span{color:#a9bac8}.days b{font-weight:600}
     .chips button[aria-pressed=true]{background:#e8eff5;color:#0c141b}.done{min-height:36px;padding:0 12px;border-radius:10px;background:#24333f;font-size:13.5px;flex:none;margin-right:4px}
     .todo{display:grid;gap:6px}.row.alarm{background:#5a1f1a}.row.fertig ha-icon{color:#4fd08a}.row.batterie ha-icon,.row.post ha-icon{color:#ffc871}
-    .media{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;align-items:center;border-radius:12px;background:#1a2631;padding:10px 12px;--c:#8fd3ff}.pic{width:64px;height:64px;border-radius:10px;background:#24333f center/cover;display:grid;place-items:center;color:#8ea3b4;--mdc-icon-size:28px}.keys{grid-column:1/-1;display:flex;justify-content:center;gap:6px}.keys .act{background:#24333f;border-radius:22px}.media .zeit{grid-column:1/-1;height:3px;border-radius:2px;background:linear-gradient(90deg,#8fd3ff var(--p,0%),#33444f var(--p,0%))}.media input{grid-column:1/-1;width:100%!important}.media.off{opacity:.55}
+    .media{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;align-items:center;border-radius:12px;background:#1a2631;padding:10px 12px;--c:#8fd3ff}.pic{width:64px;height:64px;border-radius:10px;background:#24333f center/cover;display:grid;place-items:center;color:#8ea3b4;--mdc-icon-size:28px}.keys{grid-column:1/-1;display:flex;justify-content:center;gap:6px}.keys .act{background:#24333f;border-radius:22px}.media .zeit{grid-column:1/-1;height:3px;border-radius:2px;background:linear-gradient(90deg,#8fd3ff var(--p,0%),#33444f var(--p,0%))}.media input{grid-column:1/-1;width:100%!important}.media.off{opacity:.55}.media.on:has(.pic.bild){grid-template-columns:104px 1fr}.media.on .pic.bild{width:104px;height:104px;border-radius:12px}
+    .keys .talk{width:auto;padding:0 16px 0 12px;display:flex;align-items:center;gap:6px;font-size:14px}.keys .talk[aria-pressed=true]{background:#e8eff5;color:#0c141b}
+    .say{grid-column:1/-1;display:grid;gap:8px;padding-top:8px;min-width:0}.say[hidden]{display:none}.say .note{margin:0}.say .bad{color:#ffb3a6}.say.busy{opacity:.7}.line2{display:flex;gap:6px;margin:0;min-width:0}.line2 button{min-height:44px;padding:0 16px;border-radius:12px;background:#ffc871;color:#281800;font-size:15px;font-weight:600;flex:none}
+    .media input.txtin{flex:1;min-width:0;width:auto!important;height:44px;margin:0;box-sizing:border-box;padding:0 12px;border:1px solid #3b4d5b;border-radius:12px;background:#0f1922;color:#e8eff5;font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
+    .say .rec{display:flex;align-items:center;justify-content:center;gap:6px;--mdc-icon-size:20px}.say .rec.an{background:#ff7f5c;color:#2b0a00}
     .wall{display:grid;gap:8px}.wall figure{margin:0;border-radius:12px;overflow:hidden;background:#1a2631}.wall .bild{aspect-ratio:16/9;background:#05090d;overflow:hidden;display:grid}.wall img{width:100%;height:100%;object-fit:cover;display:block}.wall .leer img{opacity:0}.wall .leer .bild::after{content:"Kein Standbild";grid-area:1/1;place-self:center;color:#a9bac8;font-size:14px}.wall figcaption{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 14px;font-size:15px}.wall figcaption span{flex:1}.wall figcaption button{min-height:40px;min-width:40px;padding:0 12px;border-radius:10px;background:#24333f;font-size:14px}
     .slim.topic .panel{max-height:58%}
     @keyframes rb-ping{to{transform:scale(1.7);opacity:0}}
@@ -972,7 +976,7 @@
     .ed .sheet{max-height:46dvh;overflow-y:auto;background:#121d27;border-radius:18px 18px 0 0;padding:14px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:grid;gap:12px;overscroll-behavior:contain}.ed .sheet[hidden]{display:none}
     .ed .sheet h3{margin:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}.ed .sheet h4{margin:4px 0 -4px;font-size:14px;font-weight:500;color:#a9bac8}.ed .sheet p{margin:0;font-size:14.5px;line-height:1.45;color:#c3d2de}
     .ed .top3{display:flex;align-items:center;gap:8px}.ed .top3 h3{flex:1}.ed .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.ed .wrap{display:flex;flex-wrap:wrap;gap:8px}
-    .ed label.f{display:grid;gap:4px;font-size:13px;color:#a9bac8}.ed label.f.wide{grid-column:1/-1}.ed .f input,.ed .f select{font:16px Roboto,system-ui,sans-serif;color:#e8eff5;background:#1f2d3a;border:1px solid #33444f;border-radius:10px;min-height:44px;padding:0 10px;width:100%;min-width:0}.ed .f input[type=color]{padding:4px}
+    .ed label.f{display:grid;gap:4px;font-size:13px;color:#a9bac8}.ed label.f.wide{grid-column:1/-1}.ed .f input,.ed .f select{font:16px Roboto,system-ui,sans-serif;color:#e8eff5;background:#1f2d3a;border:1px solid #33444f;border-radius:10px;min-height:44px;padding:0 10px;width:100%;min-width:0}.ed .f input[type=color]{padding:4px}.ed .f textarea{font:16px/1.4 Roboto,system-ui,sans-serif;color:#e8eff5;background:#1f2d3a;border:1px solid #33444f;border-radius:10px;padding:8px 10px;width:100%;box-sizing:border-box;resize:vertical}
     .ed .pics{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.ed .pic{flex-direction:column;height:auto;padding:8px;white-space:normal;font-size:13px;line-height:1.25;gap:4px}.ed .pic img{width:88px;height:88px;object-fit:contain}.ed .pic small{color:#a9bac8}.ed a{color:#8fd3ff}.ed .devs{display:grid;gap:6px}.ed .dev{justify-content:flex-start;text-align:left;white-space:normal;padding:6px 12px;min-height:50px}.ed .dev span{display:grid;line-height:1.25}.ed .dev small{color:#a9bac8;font-size:13px}
     .ed .ck{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px}.ed .ck input{width:22px;height:22px;accent-color:#ffc871;flex:none}
     @media(min-width:820px){.ed .mid{display:flex;flex:1;min-height:0}.ed .sheet{width:350px;max-height:none;border-radius:0;align-content:start;order:2}}
@@ -1681,7 +1685,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         found.pumpe && this.select("Eigener Stromzähler", [["", "keiner, Leistung schätzen"], ...watts.filter(([id]) => id !== found.pumpe.leistung)], () => c.pumpe_zaehler, (v) => { v ? (c.pumpe_zaehler = v) : delete c.pumpe_zaehler; }, true),
         found.pumpe && (() => { const p = () => c.pumpenplatz ?? { x: this.card._live?.pumpe?.platz?.[0] ?? 0, z: this.card._live?.pumpe?.platz?.[1] ?? 0 }, set = (k, v) => { c.pumpenplatz = { x: cm(p().x), z: cm(p().z), [k]: v }; }; return grid(this.num("Symbol nach rechts", () => p().x, (v) => set("x", v), { min: -5000, max: 9000 }), this.num("Symbol nach unten", () => p().z, (v) => set("z", v), { min: -5000, max: 9000 })); })(),
         this.el("h4", {}, "Haushalt"), ck("haushalt_an", [found.tonnen.length && `${found.tonnen.length} Tonnen`, found.geraete.length && found.geraete.map((g) => g.name).join(", "), found.post && "Briefkasten"].filter(Boolean).join(", ") || "Nichts Passendes gefunden"), found.tonnen.length > 0 && place("tonnenplatz", tonne, "Tonnen"),
-        this.el("h4", {}, "Musik und Kameras"), ck("musik_an", `${this.card._players().length} Lautsprecher`), ck("kamera_an", found.kamera.map((k) => k.name).join(", ") || "Keine Kamera gefunden"));
+        this.el("h4", {}, "Musik und Kameras"), ck("musik_an", `${this.card._players().length} Lautsprecher`), (() => { const a = this.el("textarea", { rows: 4, value: (c.durchsagen ?? SAY).join("\n") }); a.onchange = () => { const l = a.value.split("\n").map((q) => q.trim()).filter(Boolean).slice(0, 12); if (l.length && l.join() !== SAY.join()) c.durchsagen = l; else delete c.durchsagen; this.done(); }; return this.el("label", { className: "f wide" }, "Fertige Durchsagen, eine je Zeile", a); })(), ck("kamera_an", found.kamera.map((k) => k.name).join(", ") || "Keine Kamera gefunden"));
     }
     async fetchSite(map) {
       if (this.busy) return;
@@ -2159,12 +2163,27 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     };
     return p.modus || p.leistung ? p : null;
   }
+  /** Fertige Durchsagen, solange im Editor keine eigenen stehen. */
+  const SAY = ["Das Essen ist fertig!", "Kommst du bitte mal?", "Wir gehen gleich los.", "Bitte Zähne putzen!"];
   const PUMP = [[/defrost|abtau/i, "Taut ab", 1], [/oil|öl/i, "Ölrückführung", 1], [/hot.?water|warmwasser|dhw|_ww/i, "Warmwasser", 1], [/cool|kühl/i, "Kühlt", 1], [/standby|bereit|idle|_off|^off$|^aus$|stop/i, "Bereit", 0], [/heat(ing)?$|heiz/i, "Heizt", 1]];
   /** Laufzeit in Sekunden und Zahl der Starts zwischen a und b aus [[Zeit, läuft], …]. */
   function pumpDay(list, a, b) {
     let sec = 0, starts = 0, was = null;
     list.forEach(([t, on], i) => { const to = Math.min(list[i + 1]?.[0] ?? b, b), at = Math.max(t, a); if (on && to > at) sec += to - at; if (on && was === false && t >= a && t < b) starts++; was = on; });
     return { sec, starts };
+  }
+
+  /** Aufnahme als WAV (mono, 44,1 kHz, 16 Bit): Das spielen HomePod und Netzwerklautsprecher gleichermaßen. */
+  async function toWav(blob) {
+    const ctx = new (window.AudioContext ?? window.webkitAudioContext)(), src = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close?.();
+    if (src.duration < 0.4) throw new Error("Die Aufnahme war zu kurz.");
+    const rate = 44100, off = new OfflineAudioContext(1, Math.ceil(src.duration * rate), rate), node = off.createBufferSource(); node.buffer = src; node.connect(off.destination); node.start();
+    const pcm = (await off.startRendering()).getChannelData(0); let top = 0; for (const v of pcm) top = Math.max(top, Math.abs(v));
+    if (top < 0.002) throw new Error("Auf der Aufnahme ist nichts zu hören.");
+    const gain = Math.min(12, 0.9 / top), v = new DataView(new ArrayBuffer(44 + pcm.length * 2)), put = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+    put(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); put(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, "data"); v.setUint32(40, pcm.length * 2, true);
+    pcm.forEach((q, i) => v.setInt16(44 + i * 2, clamp(q * gain, -1, 1) * 32767, true));
+    return { wav: v.buffer, sec: src.duration };
   }
 
   /** Laufzeiten eines Geräts aus dem Leistungsverlauf: läuft es noch, und wann war es fertig? */
@@ -3097,7 +3116,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const box = this.shadowRoot.querySelector(".marks"), hide = new Set(this._config.ausblenden ?? []), marks = [...(this._floor.marks ?? []).filter((m) => !m.sun), ...(this._floor.autos ?? [])].filter((m) => !hide.has(m.id));
       if (this._marksOf !== this._floor) {
         this._marksOf = this._floor;
-        this._marks = marks.map((m) => { const b = document.createElement("button"), i = this._icon("mdi:eye"), t = document.createElement("span"); b.className = "mark"; b.append(i, t); b.onclick = () => (m.kind === "etage" ? this._floorTabs.find((q) => q.f === m.f)?.b.click() : m.kind ? (m.kind === "musik" && m.room ? this._enter(m.room) : this._openTopic(m.kind)) : domainOf(m.id) === "camera" && this._live?.kamera.length ? this._openTopic("kamera") : this._choose(m.id, m.room)); return { m, b, i, t }; });
+        this._marks = marks.map((m) => { const b = document.createElement("button"), i = this._icon("mdi:eye"), t = document.createElement("span"); b.className = "mark"; b.append(i, t); b.onclick = () => (m.kind === "etage" ? this._floorTabs.find((q) => q.f === m.f)?.b.click() : m.kind ? (m.kind === "musik" && m.id ? this._choose(m.id, m.room) : this._openTopic(m.kind)) : domainOf(m.id) === "camera" && this._live?.kamera.length ? this._openTopic("kamera") : this._choose(m.id, m.room)); return { m, b, i, t }; });
         box.replaceChildren(...this._marks.map((x) => x.b));
       }
       for (const { m, b, i, t } of this._marks) {
@@ -3808,8 +3827,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const prev = key("mdi:skip-previous", "Voriger Titel", () => call("media_previous_track")), play = key("mdi:play", "Wiedergabe oder Pause", () => call("media_play_pause")), next = key("mdi:skip-next", "Nächster Titel", () => call("media_next_track")), mute = key("mdi:volume-high", "Stumm", () => call("volume_mute", { is_volume_muted: !s().attributes.is_volume_muted }));
       const vol = el("input"); Object.assign(vol, { type: "range", min: 0, max: 100 }); vol.setAttribute("aria-label", "Lautstärke");
       vol.oninput = () => { vol.busy = true; vol.style.setProperty("--p", `${vol.value}%`); }; vol.onchange = () => { call("volume_set", { volume_level: vol.value / 100 }); setTimeout(() => (vol.busy = false), 1500); };
+      let say = null;
+      const talk = key("mdi:bullhorn", "Durchsage", () => { if (say && !say.hidden) { say.close(); say.hidden = true; } else if (say) say.hidden = false; else card.append((say = this._sayBox(el, first, titleOf(s())))); this._sayOpen = say.hidden ? null : first; talk.setAttribute("aria-pressed", String(!say.hidden)); this._rows.forEach((f) => f()); if (!say.hidden) say.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); });
+      talk.classList.add("talk"); talk.append("Durchsage"); talk.setAttribute("aria-pressed", "false");
       const line = el("i", "zeit"); t.append(b, sm); pic.append(this._icon("mdi:speaker")); pic.setAttribute("aria-label", "Mehr zum Lautsprecher"); pic.onclick = () => this._info(s().entity_id);
       card.append(pic, t, bar, line, vol); void st;
+      if (this._sayOpen === first) { say = this._sayBox(el, first, titleOf(s())); card.append(say); talk.setAttribute("aria-pressed", "true"); }
       this._rows.push(() => {
         const q = s(), a = q.attributes, on = q.state === "playing", url = ["playing", "paused"].includes(q.state) ? a.entity_picture : null;
         card.className = `media${on ? " on" : ""}${OFF.includes(q.state) ? " off" : ""}`;
@@ -3817,12 +3840,86 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const live = ["playing", "paused"].includes(q.state) && a.media_title;
         b.textContent = live ? a.media_title : titleOf(q);
         sm.textContent = live ? [a.media_artist, titleOf(q)].filter(Boolean).join(" · ") : OFF.includes(q.state) ? "Nicht erreichbar" : this._hass.formatEntityState?.(q) ?? q.state;
+        talk.hidden = !this._speaker(first) || !this._speech();
         play.firstChild.setAttribute("icon", on ? "mdi:pause" : "mdi:play"); play.hidden = !(f() & 16385); prev.hidden = !(f() & 16) || !live; next.hidden = !(f() & 32) || !live; mute.hidden = !(f() & 8); mute.firstChild.setAttribute("icon", a.is_volume_muted ? "mdi:volume-off" : "mdi:volume-high");
         vol.hidden = !(f() & 4) || a.volume_level == null; if (!vol.busy && !vol.hidden) { vol.value = Math.round(a.volume_level * 100); vol.style.setProperty("--p", `${vol.value}%`); }
         const pos = live && a.media_duration > 0 && a.media_position != null ? clamp((a.media_position + (on && a.media_position_updated_at ? (Date.now() - new Date(a.media_position_updated_at)) / 1000 : 0)) / a.media_duration, 0, 1) : null; line.hidden = pos === null; line.style.setProperty("--p", `${(pos ?? 0) * 100}%`);
       });
       return card;
     },
+    /** Der Weg, über den ein Lautsprecher am besten eine Durchsage abspielt; null, wenn keiner geht. */
+    _speaker(id) {
+      const st = this._hass.states, en = this._hass.entities ?? {}, n = titleOf(st[id]), rank = (i) => ["music_assistant", "sonos", "linkplay", "apple_tv"].includes(en[i]?.platform) ? 0 : /dlna/.test(en[i]?.platform ?? "") ? 2 : 1;
+      return [...new Set([...(this._live?.musik ?? []), id])].filter((i) => ok(st[i]) && titleOf(st[i]) === n && (st[i].attributes.supported_features ?? 0) & 512).sort((a, b) => rank(a) - rank(b))[0] ?? null;
+    },
+    _speech() { const l = Object.values(this._hass.states).filter((q) => domainOf(q.entity_id) === "tts" && q.state !== "unavailable").map((q) => q.entity_id); return l.find((i) => /cloud/.test(i)) ?? l[0] ?? null; },
+    async _speak(text, to) {
+      const id = this._speech(), lang = this._hass.language ?? this._hass.config?.language ?? "de";
+      if (!id) throw new Error("In Home Assistant ist keine Sprachausgabe eingerichtet.");
+      await this._call("tts", "speak", id, { media_player_entity_id: to, message: text, cache: true, ...(/cloud/.test(id) ? (/^de\b/.test(lang) ? { language: "de-DE" } : {}) : { language: lang.split("-")[0] }) });
+    },
+    /** Eigene Stimme: als WAV ablegen, abspielen und danach wieder löschen. */
+    async _playVoice(blob, to) {
+      const { wav, sec } = await toWav(blob), ws = (m) => this._hass.callWS(m), old = this._voices();
+      for (const o of old) if (o.bis < Date.now()) this._dropVoice(o.id);
+      const root = await ws({ type: "media_source/browse_media", media_content_id: "media-source://media_source" }), folder = [root, ...(root.children ?? [])].map((q) => /^media-source:\/\/media_source\/([^/]+)/.exec(q.media_content_id ?? "")?.[1]).find(Boolean) ?? "local", dir = `media-source://media_source/${folder}`, form = new FormData();
+      form.append("media_content_id", dir); form.append("file", new File([wav], `raumblick-durchsage-${Date.now()}.wav`, { type: "audio/wav" }));
+      const res = await this._hass.fetchWithAuth("/api/media_source/local_source/upload", { method: "POST", body: form });
+      if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? "Aufnahmen darf nur ein Administrator abspielen." : "Home Assistant hat die Aufnahme nicht angenommen.");
+      const { media_content_id: id } = await res.json(), wait = sec * 1000 + 6e4;
+      this._voices([...this._voices(), { id, bis: Date.now() + wait }]);
+      setTimeout(() => this._dropVoice(id), wait);
+      await this._call("media_player", "play_media", to, { media_content_id: id, media_content_type: "music" });
+    },
+    _voices(list) { try { if (list) localStorage.setItem("raumblick-durchsagen", JSON.stringify(list)); return JSON.parse(localStorage.getItem("raumblick-durchsagen") ?? "[]"); } catch { return []; } },
+    async _dropVoice(id) { try { await this._hass.callWS({ type: "media_source/local_source/remove", media_content_id: id }); } catch (err) { if (!/not.?exist|not.?found/i.test(`${err?.code} ${err?.message}`)) return; } this._voices(this._voices().filter((q) => q.id !== id)); },
+
+    /** Durchsage an einen Lautsprecher: fertiger Satz, eigener Text oder eigene Stimme. */
+    _sayBox(el, first, name) {
+      const box = el("div", "say"), info = el("p", "note"), chips = el("div", "chips"), form = el("form", "line2"), input = el("input", "txtin"), send = el("button", "", "Sprechen"), rec = el("button", "rec"), recText = el("span", "", "Aufnehmen"), stop = el("button", "", "Verwerfen"), row = el("div", "chips"), wide = el("button", "", "Auf allen Lautsprechern"), own = this._liveConf().durchsagen;
+      const targets = () => { const all = wide.getAttribute("aria-pressed") === "true" ? this._players().filter((i) => !/apple.?tv/i.test(titleOf(this._hass.states[i]))) : [first]; return [...new Set(all.map((i) => this._speaker(i)).filter(Boolean))]; };
+      const tell = (text, bad) => { info.textContent = text; info.classList.toggle("bad", !!bad); info.hidden = !text; };
+      const run = async (job, done) => {
+        const to = targets();
+        if (!to.length) return tell("Der Lautsprecher ist gerade nicht erreichbar.", true);
+        if (box.busy) return;
+        box.busy = true; box.classList.add("busy"); tell("Wird gesendet …");
+        try { await job(to); tell("Durchsage gesendet."); done?.(); setTimeout(() => info.textContent === "Durchsage gesendet." && tell(""), 5000); }
+        catch (err) { tell(err?.message && typeof err.message === "string" ? err.message : "Die Durchsage hat nicht geklappt.", true); }
+        box.busy = false; box.classList.remove("busy");
+      };
+      for (const text of own?.length ? own : SAY) { const b = el("button", "", text); b.type = "button"; b.onclick = () => run((to) => this._speak(text, to)); chips.append(b); }
+      Object.assign(input, { type: "text", placeholder: "Eigene Nachricht", maxLength: 300, enterKeyHint: "send" }); input.setAttribute("aria-label", `Nachricht für ${name}`);
+      input.value = this._sayText ?? ""; input.oninput = () => { this._sayText = input.value; };
+      form.append(input, send);
+      form.onsubmit = (e) => { e.preventDefault(); const text = input.value.trim(); if (text) run((to) => this._speak(text, to), () => { input.value = this._sayText = ""; }); };
+      wide.type = rec.type = stop.type = "button"; wide.setAttribute("aria-pressed", "false"); wide.onclick = () => wide.setAttribute("aria-pressed", String(wide.getAttribute("aria-pressed") !== "true"));
+      rec.append(this._icon("mdi:microphone"), recText); stop.hidden = true;
+      let live = null;
+      const end = (keep) => { if (!live) return; const l = live; live = null; clearInterval(l.tick); l.keep = keep; if (l.m.state !== "inactive") l.m.stop(); l.stream.getTracks().forEach((t) => t.stop()); recText.textContent = "Aufnehmen"; rec.firstChild.setAttribute("icon", "mdi:microphone"); rec.classList.remove("an"); stop.hidden = true; if (!keep) tell(""); };
+      rec.onclick = async () => {
+        if (live) return end(true);
+        if (box.busy) return;
+        if (this._hass.user && !this._hass.user.is_admin) return tell("Aufnahmen darf nur ein Administrator abspielen. Text geht trotzdem.", true);
+        if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return tell("Das Mikrofon geht nur, wenn Home Assistant über eine https-Adresse geöffnet ist. Text geht trotzdem.", true);
+        let stream;
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { return tell("Kein Zugriff auf das Mikrofon. Erlaube es in den Einstellungen des Geräts.", true); }
+        if (!box.isConnected) return stream.getTracks().forEach((t) => t.stop());
+        const m = new MediaRecorder(stream), parts = [], l = (live = { m, stream, at: Date.now() });
+        m.ondataavailable = (e) => e.data.size && parts.push(e.data);
+        m.onstop = () => { if (l.keep) run((to) => this._playVoice(new Blob(parts, { type: m.mimeType }), to)); };
+        m.start(); tell("Sprich jetzt. Tippe zum Abspielen auf „Fertig“."); rec.classList.add("an"); rec.firstChild.setAttribute("icon", "mdi:send"); stop.hidden = false;
+        const tick = () => { const t = Math.floor((Date.now() - l.at) / 1000); recText.textContent = `Fertig (${t} s)`; if (!box.isConnected || box.hidden) end(false); else if (t >= 30) end(true); };
+        l.tick = setInterval(tick, 250); tick();
+      };
+      stop.onclick = () => end(false);
+      row.append(rec, stop); if (this._players().filter((i) => this._speaker(i)).length > 1) row.append(wide);
+      const hint = el("p", "note"); this._rows.push(() => { hint.hidden = this._hass.states[this._twins(first)]?.state !== "playing"; }); hint.textContent = "Die laufende Musik wird dabei unterbrochen.";
+      info.setAttribute("role", "status"); tell("");
+      box.append(info, chips, form, row, hint); box.close = () => end(false);
+      return box;
+    },
+
     _url(p) { return /^(https?:|data:|blob:)/.test(p) ? p : this._hass.hassUrl?.(p) ?? p; },
 
     _topic_musik(el) { const l = this._players().sort((a, b) => (OFF.includes(this._hass.states[a].state) ? 1 : 0) - (OFF.includes(this._hass.states[b].state) ? 1 : 0)); for (const id of l) this._list.append(this._media(el, id)); if (!l.length) this._list.append(el("p", "note", "Home Assistant kennt noch keinen Lautsprecher.")); },
@@ -3862,7 +3959,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (m.rolle === "netz") { const w = this._power().netz; hide = w === null; icon = "mdi:transmission-tower"; text = w === null ? "" : `${w < -5 ? "Einspeisung" : "Bezug"} ${wattText(Math.abs(w))}`; }
       if (m.rolle === "tonne") { const l = this._todo().filter((q) => q.art === "tonne"); hide = !l.length; icon = "mdi:trash-can"; text = l.length ? `${/morgen/.test(l[0].sub) ? "Morgen" : "Heute"}: ${l.map((q) => q.text).join(", ")}` : ""; cls += " on"; }
       if (m.kind === "pumpe") { const p = this._pump(); hide = !p; icon = p?.fault ? "mdi:alert" : "mdi:heat-pump"; text = [p?.fault ? "Störung" : p?.text, this._say(L.pumpe?.strom)].filter(Boolean).join(" · "); cls += p?.fault || p?.an ? " on" : ""; }
-      if (m.kind === "musik") { const s = st[this._twins(m.id)]; hide = s?.state !== "playing"; this._cover(b, s); text = ""; cls += " play"; }
+      if (m.kind === "musik") { const s = st[this._twins(m.id)]; hide = !ok(s); this._cover(b, s); text = ""; if (s?.state === "playing") cls += " play"; else cls += " ruhig"; }
       b.className = cls + (b.cover ? " bild" : ""); i.setAttribute("icon", icon); t.textContent = text; t.hidden = !text; m.weg = hide; m.wand = this._floor.outside && m.rolle !== "pv"; b.setAttribute("aria-label", `${LIVE[m.kind][0]}: ${text || "öffnen"}`);
     },
     _cover(b, s) { const u = s?.state === "playing" ? s.attributes.entity_picture : null; if (b.cover === u) return; b.cover = u; b.style.backgroundImage = u ? `url("${this._url(u).replace(/"/g, "%22")}")` : ""; b.classList.toggle("bild", !!u); },

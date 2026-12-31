@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.6.0";
+  const VERSION = "6.6.1";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -137,7 +137,7 @@
     .days{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;border-radius:12px;background:#1a2631;padding:10px 4px;text-align:center;font-size:14px}.days:empty{display:none}.days div{display:grid;gap:4px;justify-items:center}.days span{color:#a9bac8}.days b{font-weight:600}
     .chips button[aria-pressed=true]{background:#e8eff5;color:#0c141b}.done{min-height:36px;padding:0 12px;border-radius:10px;background:#24333f;font-size:13.5px;flex:none;margin-right:4px}
     .todo{display:grid;gap:6px}.row.alarm{background:#5a1f1a}.row.fertig ha-icon{color:#4fd08a}.row.batterie ha-icon,.row.post ha-icon{color:#ffc871}
-    .media{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;align-items:center;border-radius:12px;background:#1a2631;padding:10px 12px;--c:#8fd3ff}.pic{width:64px;height:64px;border-radius:10px;background:#24333f center/cover;display:grid;place-items:center;color:#8ea3b4;--mdc-icon-size:28px}.keys{grid-column:1/-1;display:flex;justify-content:center;gap:6px}.keys .act{background:#24333f;border-radius:22px}.media .zeit{grid-column:1/-1;height:3px;border-radius:2px;background:linear-gradient(90deg,#8fd3ff var(--p,0%),#33444f var(--p,0%))}.media input{grid-column:1/-1;width:100%!important}.media.off{opacity:.55}.media.on:has(.pic.bild){grid-template-columns:104px 1fr}.media.on .pic.bild{width:104px;height:104px;border-radius:12px}
+    .media{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;align-items:center;border-radius:12px;background:#1a2631;padding:10px 12px;--c:#8fd3ff}.pic{width:64px;height:64px;border-radius:10px;background:#24333f center/cover;display:grid;place-items:center;color:#8ea3b4;--mdc-icon-size:28px}.keys{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.keys .act{background:#24333f;border-radius:22px}.media .zeit{grid-column:1/-1;height:3px;border-radius:2px;background:linear-gradient(90deg,#8fd3ff var(--p,0%),#33444f var(--p,0%))}.media input{grid-column:1/-1;width:100%!important}.media.off{opacity:.55}.media.on:has(.pic.bild){grid-template-columns:104px 1fr}.media.on .pic.bild{width:104px;height:104px;border-radius:12px}
     .keys .talk{width:auto;padding:0 16px 0 12px;display:flex;align-items:center;gap:6px;font-size:14px}.keys .talk[aria-pressed=true]{background:#e8eff5;color:#0c141b}
     .say{grid-column:1/-1;display:grid;gap:8px;padding-top:8px;min-width:0}.say[hidden]{display:none}.say .note{margin:0}.say .bad{color:#ffb3a6}.say.busy{opacity:.7}.line2{display:flex;gap:6px;margin:0;min-width:0}.line2 button{min-height:44px;padding:0 16px;border-radius:12px;background:#ffc871;color:#281800;font-size:15px;font-weight:600;flex:none}
     .media input.txtin{flex:1;min-width:0;width:auto!important;height:44px;margin:0;box-sizing:border-box;padding:0 12px;border:1px solid #3b4d5b;border-radius:12px;background:#0f1922;color:#e8eff5;font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
@@ -3834,9 +3834,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       card.append(pic, t, bar, line, vol); void st;
       if (this._sayOpen === first) { say = this._sayBox(el, first, titleOf(s())); card.append(say); talk.setAttribute("aria-pressed", "true"); }
       this._rows.push(() => {
-        const q = s(), a = q.attributes, on = q.state === "playing", url = ["playing", "paused"].includes(q.state) ? a.entity_picture : null;
+        const q = s(), a = q.attributes, on = q.state === "playing";
         card.className = `media${on ? " on" : ""}${OFF.includes(q.state) ? " off" : ""}`;
-        if (pic.url !== url) { pic.url = url; pic.style.backgroundImage = url ? `url("${this._url(url).replace(/"/g, "%22")}")` : ""; pic.classList.toggle("bild", !!url); }
+        this._cover(pic, q, ["playing", "paused"]);
         const live = ["playing", "paused"].includes(q.state) && a.media_title;
         b.textContent = live ? a.media_title : titleOf(q);
         sm.textContent = live ? [a.media_artist, titleOf(q)].filter(Boolean).join(" · ") : OFF.includes(q.state) ? "Nicht erreichbar" : this._hass.formatEntityState?.(q) ?? q.state;
@@ -3962,7 +3962,27 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (m.kind === "musik") { const s = st[this._twins(m.id)]; hide = !ok(s); this._cover(b, s); text = ""; if (s?.state === "playing") cls += " play"; else cls += " ruhig"; }
       b.className = cls + (b.cover ? " bild" : ""); i.setAttribute("icon", icon); t.textContent = text; t.hidden = !text; m.weg = hide; m.wand = this._floor.outside && m.rolle !== "pv"; b.setAttribute("aria-label", `${LIVE[m.kind][0]}: ${text || "öffnen"}`);
     },
-    _cover(b, s) { const u = s?.state === "playing" ? s.attributes.entity_picture : null; if (b.cover === u) return; b.cover = u; b.style.backgroundImage = u ? `url("${this._url(u).replace(/"/g, "%22")}")` : ""; b.classList.toggle("bild", !!u); },
+    /**
+     * Cover auf ein Element legen. Manche Lautsprecher nennen eine Bildadresse im Heimnetz mit eigenem Zertifikat, die
+     * der Browser ablehnt; darum zuerst der Weg über Home Assistant, dann der Reihe nach alles andere, bis eins lädt.
+     */
+    _cover(b, s, states = ["playing"]) {
+      const all = states.includes(s?.state) ? [s, ...(this._live?.musik ?? []).map((i) => this._hass.states[i]).filter((q) => q && q !== s && titleOf(q) === titleOf(s) && q.state === s.state && (q.attributes.media_title ?? "") === (s.attributes.media_title ?? ""))] : [];
+      const pics = all.map((q) => q.attributes.entity_picture).filter(Boolean), far = (u) => /^https?:/.test(u), urls = [...new Set([...all.map((q) => q.attributes.entity_picture_local).filter(Boolean), ...pics.filter((u) => !far(u)), ...pics.filter(far)])], key = urls.join("|");
+      if (b.art === key) return;
+      b.art = key;
+      const show = (u) => { b.cover = u; b.style.backgroundImage = u ? `url("${u.replace(/"/g, "%22")}")` : ""; b.classList.toggle("bild", !!u); };
+      if (!urls.length) return show(null);
+      let again = true;
+      const next = (k) => {
+        if (b.art !== key) return;
+        if (k >= urls.length) { show(null); if (again) { again = false; setTimeout(() => b.isConnected && next(0), 8000); } return; }
+        const img = new Image(), u = this._url(urls[k]);
+        img.onload = () => b.art === key && (img.naturalWidth > 1 ? show(u) : next(k + 1)); img.onerror = () => next(k + 1);
+        img.src = u;
+      };
+      next(0);
+    },
   });
 
   /** Mondphase 0 … 1 (0 = Neumond, 0,5 = Vollmond). */

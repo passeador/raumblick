@@ -22,13 +22,13 @@
  *   ansicht: eigen             # eigen: die 3D-Ansicht dieser Karte | neonplan: die Karte von NeonPlan 3D einbetten
  *   neonplan: { theme: cozy }  # nur bei ansicht: neonplan, weitere Einstellungen wie bei deren Karte
  *   bereiche:                  # Raum im Grundriss (Name) einem Home-Assistant-Bereich zuordnen
- *     Zimmer 1: zimmer_g
+ *     Raum 1: zimmer_g
  *   plan: main                 # Id des NeonPlan-Grundrisses
  *   grundriss:                 # eigener Grundriss in Metern statt NeonPlan
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.1.0";
+  const VERSION = "6.2.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -124,9 +124,11 @@
     .mark[hidden]{display:none}.mark.on{background:#ffc871;color:#281800}.mark.off{opacity:.45}.mark.move::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid #ffc871;animation:rb-ping 1.6s ease-out infinite}
     .mark.w1{background:#c9e6fb;color:#0b2233}.mark.w2{background:#ffc871;color:#281800}.mark.w3{background:#ff7f5c;color:#2b0a00}
     .use{display:grid;gap:8px;border-radius:12px;background:#1a2631;padding:12px}.use h3{margin:0;font-size:15px;font-weight:500;display:flex;justify-content:space-between}.use button{display:grid;grid-template-columns:1fr auto;gap:4px 10px;text-align:left;font-size:14px;min-height:34px;align-items:center}.use i{grid-column:1/-1;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--w,#8fd3ff) var(--p,0%),#33444f var(--p,0%))}.use b,.use h3 span{font-weight:500;font-variant-numeric:tabular-nums}
-    .open .mark{pointer-events:auto;height:38px;min-width:38px;justify-content:center;padding:0 10px;border-radius:19px;font-size:14px;--mdc-icon-size:21px}.open .mark::after{content:"";position:absolute;inset:-4px}
+    .open:not(.pick) .mark{pointer-events:auto;height:38px;min-width:38px;justify-content:center;padding:0 10px;border-radius:19px;font-size:14px;--mdc-icon-size:21px}.open:not(.pick) .mark::after{content:"";position:absolute;inset:-4px}
     .dock{position:absolute;left:0;right:0;bottom:max(34px, calc(var(--rb-safe, 0px) + 24px));display:flex;gap:6px;padding:0 12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.dock::-webkit-scrollbar{display:none}.open .dock{display:none}ha-card:has(.draft) .dock{display:none}
     .dock button{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;max-width:210px;padding:0 14px 0 11px;border-radius:22px;background:#0c141be0;font-size:14px;font-variant-numeric:tabular-nums;--mdc-icon-size:20px}.dock span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dock .an{background:#ffc871;color:#281800}.dock .rot{background:#ff6f5c;color:#2b0500}
+    .mark.still{height:22px;min-width:22px;padding:0;justify-content:center;border-radius:11px;--mdc-icon-size:14px;background:#0c1626b0}
+    .topic.pick .mark{pointer-events:none}
     .mark.tap{height:32px;padding:0 11px;border-radius:16px;font-size:14px;color:#e8eff5}.mark.tap::after{content:"";position:absolute;inset:-6px}.mark.tap.on,.mark.tap.sun{color:#281800}.mark.car{box-shadow:inset 0 -3px 0 var(--k,#4fd08a)}
     .mark.play{width:44px;height:44px;padding:0;border-radius:22px;justify-content:center;background-size:cover;background-position:center;border:2px solid #fff}.mark.bild ha-icon,.pic.bild ha-icon{visibility:hidden}.mark.play::before{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #8fd3ff;animation:rb-ping 2.2s ease-out infinite}.mark.gut{background:#4fd08a;color:#04210f}
     .fact{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px 0 12px;border-radius:12px;background:#1a2631;font-size:15px;text-align:left;--mdc-icon-size:20px}.fact ha-icon{color:#8ea3b4;flex:none}.fact span{flex:1}.fact b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}.fact[hidden],.use [hidden],.media [hidden],.chips [hidden]{display:none}
@@ -1253,6 +1255,13 @@
     return true;
   }
 
+  /** Mögliche Stellen für den Namen eines Raums, von der Mitte nach außen. */
+  function roomSpots(r) {
+    const x = r.pts.map((p) => p[0]), z = r.pts.map((p) => p[1]), out = [], m = r.mid;
+    for (let a = Math.min(...x) + 0.3; a < Math.max(...x) - 0.2; a += 0.35) for (let b = Math.min(...z) + 0.3; b < Math.max(...z) - 0.2; b += 0.35) if (inside([a, b], r.pts)) out.push([a, b]);
+    return [m, ...out.sort((p, q) => Math.hypot(p[0] - m[0], p[1] - m[1]) - Math.hypot(q[0] - m[0], q[1] - m[1]))];
+  }
+
   class Editor {
     constructor(card, plan) {
       this.card = card;
@@ -1553,7 +1562,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       void spot; void bin;
       this.fill(this.head("Live-Daten"), this.btn("Haus von außen ansehen", () => { this.outside = true; this.act("look"); }, "go", "mdi:rotate-3d"),
         this.el("h4", {}, "Wetter"), ck("wetter_an", found.wetter ? `Himmel, Regen und Schnee nach ${nm(found.wetter)}` : "Kein Wetterdienst gefunden"),
-        this.el("h4", {}, "Energie"), ck("fluss", "Stromfluss als Leitungen zeigen"), pickW("Photovoltaik", "pv", findLive(h, { ...c, pv: null }).pv), pickW("Netz (Bezug und Einspeisung)", "netz", findLive(h, { ...c, netz: null }).netz), ck("netz_umgekehrt", "Netz: positiver Wert heißt Einspeisung", false), pickW("Hausakku", "akku", findLive(h, { ...c, akku: null }).akku),
+        this.el("h4", {}, "Energie"), ck("fluss", "Stromfluss als Leitungen zeigen"), pickW("Photovoltaik", "pv", findLive(h, { ...c, pv: null }).pv), pickW("Netz (Bezug und Einspeisung)", "netz", findLive(h, { ...c, netz: null }).netz), found.netz && this.select("Was stimmt gerade?", (() => { const w = wattOf(h, found.netz) ?? 0, t = wattText(Math.abs(w)); return Math.abs(w) < 1 ? [["", "positiv = Bezug aus dem Netz"], ["umgekehrt", "positiv = Einspeisung"]] : [["", w > 0 ? `Ich beziehe ${t} aus dem Netz` : `Ich speise ${t} ein`], ["umgekehrt", w > 0 ? `Ich speise ${t} ein` : `Ich beziehe ${t} aus dem Netz`]]; })(), () => c.netz_richtung, (q) => { q ? (c.netz_richtung = q) : delete c.netz_richtung; delete c.netz_umgekehrt; }, true), pickW("Hausakku", "akku", findLive(h, { ...c, akku: null }).akku),
         this.el("h4", {}, "Auto"), found.auto ? this.el("p", {}, `${found.auto.name} mit Akkustand${found.box ? ", Wallbox gefunden" : ""}.`) : this.el("p", {}, "Kein Auto mit Akkustand und Reichweite gefunden."), ck("auto_an", "Auto anzeigen, wenn es zu Hause steht"),
         found.auto && this.select("Farbe", [["", "Weiß"], ["#2b2f33", "Schwarz"], ["#8d949a", "Grau"], ["#8f2430", "Rot"], ["#2d4a78", "Blau"]], () => c.autofarbe, (v) => { v ? (c.autofarbe = v) : delete c.autofarbe; }), found.auto && place("autoplatz", plan, "Auto"),
         found.auto && wrap(this.btn(c.automodell ? "Anderes 3D-Modell laden" : "Eigenes 3D-Modell laden", () => this.file(".glb,.gltf,model/gltf-binary", async (f) => {
@@ -2121,7 +2130,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     connectedCallback() {
       if (this._live) this._runs();
-      this._onShow ??= () => { if (!document.hidden) { this._frame(); if (this._live) this._runs(); } };
+      setTimeout(() => this._fillScreen(), 1200);
+      this._onShow ??= () => { if (!document.hidden) { setTimeout(() => this._fillScreen(), 400); this._frame(); if (this._live) this._runs(); } };
       document.addEventListener("visibilitychange", this._onShow);
       this._ro ??= new ResizeObserver(() => this._resize());
       this._ro.observe(this);
@@ -2476,7 +2486,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       for (const floor of this._floors) {
         for (const room of floor.rooms) {
           const area = areaOf(room);
-          // von Hand zugeordnete Räume heißen wie ihr Bereich ("Zimmer 1" -> "Zimmer G")
+          // von Hand zugeordnete Räume heißen wie ihr Bereich ("Raum 1" -> "Gästezimmer")
           const mapped = given.some(([k]) => k === (room.name ?? "").toLowerCase() || k === room.id);
           room.label = (mapped && area?.name) || room.name || area?.name || "Raum";
           room.mid ??= centroid(room.pts);
@@ -2522,7 +2532,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       }
       this._linkHoles();
       this._linkLive();
-      if (this._room) this._openPanel(); else if (this._topic) this._live[this._topic] || this._topic === "energie" || this._topic === "haushalt" ? this._openTopic(this._topic) : this._leave();
+      if (this._room) this._openPanel(); else if (this._topic === "geraet") this._hass.states[this._one?.id] ? this._openTopic("geraet") : this._leave(); else if (this._topic) this._live[this._topic] || this._topic === "energie" || this._topic === "haushalt" ? this._openTopic(this._topic) : this._leave();
     }
 
     /** Verknüpft Türen und Fenster mit Sensoren und Jalousien: aus dem Editor, sonst nach Namen und Lage. */
@@ -2533,7 +2543,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       for (const f of this._floors) if (!f.outside) {
         const by = new Map();
         for (const r of f.rooms) for (const o of r.openings) if (o.type !== "gap" && o.id) {
-          if (!by.has(o.id)) { const a = r.pts[o.edge], b = r.pts[(o.edge + 1) % r.pts.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; by.set(o.id, { o, all: [], rooms: [], x: a[0] + ((b[0] - a[0]) * o.offset) / l, z: a[1] + ((b[1] - a[1]) * o.offset) / l }); }
+          if (!by.has(o.id)) { const a = r.pts[o.edge], b = r.pts[(o.edge + 1) % r.pts.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; by.set(o.id, { o, all: [], rooms: [], u: [(b[0] - a[0]) / l, (b[1] - a[1]) / l], x: a[0] + ((b[0] - a[0]) * o.offset) / l, z: a[1] + ((b[1] - a[1]) * o.offset) / l }); }
           by.get(o.id).all.push(o); by.get(o.id).rooms.push(r);
         }
         const set = (h, key, id) => h.all.forEach((o) => { o[key] = id; }), taken = new Set([...by.values()].flatMap((h) => [h.o.contact, h.o.cover]));
@@ -2618,6 +2628,18 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this._refresh();
     }
 
+    /** Wählt ein Gerät aus: im offenen Raum seine Zeile, sonst eine kleine Karte mit seiner Bedienung. */
+    _choose(id, room = null) {
+      if (this._room) {
+        const row = [...this._list.children].find((q) => q.dataset?.id === id);
+        if (!row) return this._info(id);
+        row.scrollIntoView({ block: "nearest", behavior: "smooth" }); row.animate?.([{ boxShadow: "0 0 0 3px #ffc871" }, { boxShadow: "0 0 0 3px #ffc871", offset: 0.6 }, { boxShadow: "0 0 0 3px #ffc87100" }], 1100);
+        return;
+      }
+      this._one = { id, room }; this._shown = null;
+      this._openTopic("geraet");
+    }
+
     _toggle(id) { if (!this._gone(id)) this._set([id], !this._isOn(id)); }
 
     _info(id) { this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true })); }
@@ -2629,7 +2651,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
 
     _enter(room) {
-      this._room = room; this._topic = null; this._card.classList.remove("topic");
+      this._room = room; this._topic = null; this._card.classList.remove("topic", "pick");
       this._openPanel();
       this._refresh();
       this._fly();
@@ -2637,8 +2659,10 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     _leave() {
       if (!this._room && !this._topic) return;
+      const light = this._topic === "geraet";
       this._room = this._topic = null;
-      this._card.classList.remove("open", "topic");
+      this._card.classList.remove("open", "topic", "pick");
+      if (light) { this._refresh(); return; }
       this._cam.yaw = ((this._cam.yaw + Math.PI) % (2 * Math.PI)) - Math.PI;
       this._refresh();
       this._fly(this._home());
@@ -2739,7 +2763,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     _row(room, id, el) {
       const d = domainOf(id), feed = room.feeds.has(id), lamp = d === "light" && !feed;
-      const row = el("div", "row"), line = el("div", "line"), main = el("button", "main"), txt = el("span", "txt"), b = el("b"), small = el("small");
+      const row = el("div", "row"); row.dataset.id = id; const line = el("div", "line"), main = el("button", "main"), txt = el("span", "txt"), b = el("b"), small = el("small");
       const icon = this._icon(ICON.light);
       txt.append(b, small);
       main.append(icon, txt);
@@ -2844,7 +2868,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const box = this.shadowRoot.querySelector(".marks"), hide = new Set(this._config.ausblenden ?? []), marks = [...(this._floor.marks ?? []).filter((m) => !m.sun), ...(this._floor.autos ?? [])].filter((m) => !hide.has(m.id));
       if (this._marksOf !== this._floor) {
         this._marksOf = this._floor;
-        this._marks = marks.map((m) => { const b = document.createElement("button"), i = this._icon("mdi:eye"), t = document.createElement("span"); b.className = "mark"; b.append(i, t); b.onclick = () => (m.kind ? (m.kind === "musik" && m.room ? this._enter(m.room) : this._openTopic(m.kind)) : domainOf(m.id) === "camera" && this._live?.kamera.length ? this._openTopic("kamera") : this._info(m.id)); return { m, b, i, t }; });
+        this._marks = marks.map((m) => { const b = document.createElement("button"), i = this._icon("mdi:eye"), t = document.createElement("span"); b.className = "mark"; b.append(i, t); b.onclick = () => (m.kind ? (m.kind === "musik" && m.room ? this._enter(m.room) : this._openTopic(m.kind)) : domainOf(m.id) === "camera" && this._live?.kamera.length ? this._openTopic("kamera") : this._choose(m.id, m.room)); return { m, b, i, t }; });
         box.replaceChildren(...this._marks.map((x) => x.b));
       }
       for (const { m, b, i, t } of this._marks) {
@@ -2858,20 +2882,29 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const run = this._live?.lauf[m.power];
         if (run && !run.laeuft && this._seen(m.power) < run.end) { t.textContent = "Fertig!"; m.fertig = true; } else m.fertig = false;
         if (d === "media_player") this._cover(b, this._hass.states[this._twins(m.id)]);
-        t.hidden = !t.textContent;
-        b.className = `mark${plug && this._strom ? wattClass(watt) : on ? " on" : ""}${gone ? " off" : ""}${on && ["motion", "occupancy", "presence"].includes(s.attributes.device_class) ? " move" : ""}`;
+        const idle = !this._room && !on && !m.fertig && !(watt >= 0.5) && (plug || !t.textContent);
+        t.hidden = !t.textContent || (idle && plug);
+        b.className = `mark${plug && this._strom ? wattClass(watt) : on ? " on" : ""}${gone ? " off" : ""}${idle ? " still" : ""}${on && ["motion", "occupancy", "presence"].includes(s.attributes.device_class) ? " move" : ""}`;
         b.setAttribute("aria-label", `${m.name || s?.attributes.friendly_name || m.id}: ${plug && this._strom ? wattText(watt) : word}`);
         b.title = b.getAttribute("aria-label");
       }
     }
 
     _markPlaces() {
-      for (const { m, b } of this._marks ?? []) {
-        const [x, y] = this._pt(m.x, m.y ?? markHeight(this._hass, m.id), m.z), away = this._room && m.room !== this._room;
-        b.hidden = away || m.weg || (m.wand && this._behind([m.x, 1.5, m.z])) || (this._topic && this._topic !== m.kind) || (m.thing && !this._strom) || x < -40 || y < -40 || x > this._w + 40 || y > this._h + 40;
+      const put = [];
+      for (const q of this._marks ?? []) {
+        const { m, b } = q;
+        let [x, y] = this._pt(m.x, m.y ?? markHeight(this._hass, m.id), m.z); const away = this._room && m.room !== this._room;
+        b.hidden = away || m.weg || (m.wand && this._behind([m.x, 1.5, m.z])) || (this._topic && this._topic !== "geraet" && this._topic !== m.kind) || (m.thing && !this._strom) || x < -40 || y < -40 || x > this._w + 40 || y > this._h + 40;
         b.tabIndex = this._room || m.kind ? 0 : -1;
-        const x0 = (this._marks.find((q) => q.b === b).at = b.hidden ? null : { x, y });
-        if (x0) b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+        q.at = null;
+        if (b.hidden) continue;
+        // Symbole, die sich verdecken, rücken nach oben oder unten auseinander
+        const w = b.offsetWidth, h = b.offsetHeight, y0 = y, hits = () => put.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 1 && Math.abs(p.y - y) < (p.h + h) / 2 + 1);
+        for (let d = 4; hits() && d <= 44; d += 4) { y = y0 + d; if (!hits()) break; y = y0 - d; }
+        if (hits()) y = y0;
+        put.push({ x, y, w, h }); q.at = { x, y };
+        b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
       }
     }
 
@@ -2891,11 +2924,15 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const page = document.scrollingElement ?? document.documentElement, top = Math.max(0, Math.round(this._card.getBoundingClientRect().top + page.scrollTop));
       if (top > window.innerHeight * 0.6) return;
       const set = () => { const h = `max(260px, calc(100dvh - ${top + (this._pad ?? 0)}px))`; if (this._full !== h) { this._full = h; this._card.style.setProperty("--rb-h", h); } };
-      if (this._padFor !== window.innerHeight) { this._padFor = window.innerHeight; this._pad = 0; }
-      set();
-      // Unter der Karte lässt Home Assistant am iPhone einen Rand; ohne Abzug ließe sich die Seite ein Stück scrollen
-      const over = page.scrollHeight - window.innerHeight;
-      if (over > 0 && over < 160 && (this._pad ?? 0) + over < 200) { this._pad = (this._pad ?? 0) + over; set(); }
+      const over = () => page.scrollHeight - window.innerHeight;
+      this.style.marginBottom = ""; this._pad = 0; set();
+      // Home Assistant lässt unter der Karte einen Rand. Die Karte legt sich darüber; geht das nicht, wird sie so
+      // viel niedriger, dass die Seite nicht scrollt. Bringt auch das nichts, kommt der Überstand von woanders.
+      const was = over();
+      if (was > 0 && was < 200) {
+        this.style.marginBottom = `${-was}px`;
+        if (over() > 1) { this.style.marginBottom = ""; this._pad = was; set(); if (over() > was / 2) { this._pad = 0; set(); } }
+      }
       this._card.style.setProperty("--rb-safe", (this._pad ?? 0) >= 16 ? "0px" : "max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))");
     }
 
@@ -3047,38 +3084,48 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       g.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
       g.clearRect(0, 0, w, h);
       for (const { x, y, v, c: col } of halos) { const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, rgba(col, 0.5 * v)); q.addColorStop(0.35, rgba(col, 0.16 * v)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+      if (this._topic === "geraet") {
+        const id = this._one.id, at = [...this._floor.rooms.flatMap((r) => r.lamps ?? []).filter((l) => l.id === id).map((l) => l.hit), ...(this._holeAt ?? []).filter((q) => q.f === this._floor && (q.o.cover === id || q.o.contact === id)).map((q) => this._pt(q.x, 1.1, q.z)), ...(this._marks ?? []).filter((q) => q.m.id === id && !(this._holeAt ?? []).some((z) => z.o.cover === id)).map((q) => this._pt(q.m.x, q.m.y ?? markHeight(this._hass, id), q.m.z))];
+        for (const [x, y] of at) { g.beginPath(); g.arc(x, y, 21, 0, 7); g.lineWidth = 5; g.strokeStyle = "rgba(10,14,20,.55)"; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = "#ffc871"; g.stroke(); }
+      }
       this._markPlaces();
       this._labels();
       return more || swinging;
     }
 
     _labels() {
-      const g = this._ctx, light = this._style() !== "neon";
-      g.textAlign = "center"; g.textBaseline = "middle";
+      const g = this._ctx, st = STYLES[this._style()], day = !!st.day;
+      g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
       // Was ein eigenes Symbol im Plan hat, steht nicht noch einmal unter dem Raumnamen
       const placed = new Set((this._marks ?? []).map((q) => q.m.power).filter(Boolean));
-      // Raumnamen weichen den Gerätesymbolen aus
-      const used = (this._marks ?? []).filter((q) => q.at).map(({ at, b }) => { const w = (b.offsetWidth || 26) + 4; return { x: at.x - w / 2, y: at.y - 15, w, h: 30 }; });
-      for (const r of this._room || this._topic ? [] : [...this._floor.rooms].sort((a, b) => this._depth(...b.mid) - this._depth(...a.mid))) {
-        const [x, y] = this._pt(r.mid[0], 0.05, r.mid[1]), size = this._w < 620 ? 12.5 : 14.5;
-        g.font = `600 ${size}px Roboto,system-ui,sans-serif`;
-        const use = this._strom ? this._watts([r], placed) : null, temp = [this._temp(r), use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), words = r.label.split(/ |(?<=\/)/);
-        const lines = g.measureText(r.label).width > 92 && words.length > 1 ? [words.slice(0, -1).join(" "), words.at(-1)] : [r.label];
-        const w = Math.max(...lines.map((t) => g.measureText(t).width), temp ? g.measureText(temp).width * 0.93 : 0) + 16, h = lines.length * (size + 3) + (temp ? size + 2 : 0) + 8;
-        const box = { x: clamp(x - w / 2, 4, this._w - w - 4), y: y - h / 2, w, h };
-        // nächste freie Stelle rund um die Raummitte
-        const bx = box.x, by = box.y, free = () => !used.some((u) => box.x < u.x + u.w + 2 && u.x < box.x + box.w + 2 && box.y < u.y + u.h + 2 && u.y < box.y + box.h + 2);
-        search: for (let d = 0; d <= 90; d += 5) for (const [kx, ky] of d ? [[0, 1], [0, -1], [1, 0], [-1, 0], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8]] : [[0, 0]]) { box.x = clamp(bx + kx * d, 4, this._w - w - 4); box.y = by + ky * d; if (free()) break search; }
-        if (!free()) { box.x = bx; box.y = by; }
-        used.push(box);
+      const used = (this._marks ?? []).filter((q) => q.at).map(({ at, b }) => { const w = b.offsetWidth || 26, h = b.offsetHeight || 26; return { x: at.x - w / 2, y: at.y - h / 2, w, h }; });
+      const big = this._w < 620 ? 13 : 15, sizes = [big, big - 1.5, big - 3], area = (r) => (r.area2 ??= Math.abs(r.pts.reduce((q, [x, z], i) => { const [u, w] = r.pts[(i + 1) % r.pts.length]; return q + x * w - u * z; }, 0)));
+      // Kleine Räume zuerst: Sie haben am wenigsten Ausweichplätze
+      for (const r of this._room || (this._topic && this._topic !== "geraet") ? [] : [...this._floor.rooms].sort((a, b) => area(a) - area(b))) {
+        const spots = (r.spots2 ??= roomSpots(r)).map(([x, z]) => this._pt(x, 0.05, z));
+        const use = this._strom ? this._watts([r], placed) : null, info = [this._temp(r), use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), words = r.label.split(/ |(?<=\/)/);
+        const forms = [[r.label], ...(words.length > 1 ? [[words.slice(0, -1).join(" "), words.at(-1)]] : [])];
+        const px = r.pts.map(([x, z]) => this._pt(x, 0.05, z)[0]), room = Math.max(...px) - Math.min(...px);
+        let hit = null;
+        search: for (const size of sizes) for (const sub of info ? [info, ""] : [""]) for (const lines of forms) {
+          g.font = `600 ${size}px Roboto,system-ui,sans-serif`;
+          const wide = Math.max(...lines.map((t) => g.measureText(t).width)), w = Math.max(wide, sub ? g.measureText(sub).width * 0.9 : 0) + 4, h = lines.length * (size + 2) + (sub ? size + 1 : 0);
+          if (wide > room * 1.05 && !(lines === forms.at(-1) && size === sizes[2] && wide < room * 1.45)) continue;
+          const last = r.spotNow ?? 0;
+          for (const k of [last, ...spots.keys()]) {
+            const p = spots[k]; if (!p) continue;
+            const x = p[0] - w / 2, y = p[1] - h / 2;
+            if (x < 3 || x + w > this._w - 3 || y < 3 || y + h > this._h - 3) continue;
+            if (used.some((u) => x < u.x + u.w + 1 && u.x < x + w + 1 && y < u.y + u.h && u.y < y + h)) continue;
+            r.spotNow = k; hit = { x: p[0], y, w, h, size, sub, lines }; used.push({ x, y, w, h }); break search;
+          }
+        }
+        if (!hit) continue; // kein Platz: Der Name erscheint beim Heranzoomen
         g.globalAlpha = r.vis ?? 1;
-        g.fillStyle = light ? "rgba(28,25,23,.78)" : "rgba(9,15,32,.78)";
-        g.beginPath(); g.roundRect(box.x, box.y, w, h, 9); g.fill();
-        g.fillStyle = "#f4f8fb";
-        let ty = box.y + 4 + (size + 3) / 2;
-        const cx = box.x + w / 2;
-        for (const t of lines) { g.fillText(t, cx, ty); ty += size + 3; }
-        if (temp) { g.font = `400 ${size - 1}px Roboto,system-ui,sans-serif`; g.fillStyle = light ? "#ddd3c6" : "#a9c4e8"; g.fillText(temp, cx, ty); }
+        const write = (t, y, font, col) => { g.font = font; g.lineWidth = 3.5; g.strokeStyle = day ? "rgba(255,255,255,.8)" : "rgba(8,10,16,.78)"; g.strokeText(t, hit.x, y); g.fillStyle = col; g.fillText(t, hit.x, y); };
+        let y = hit.y + (hit.size + 2) / 2;
+        for (const t of hit.lines) { write(t, y, `600 ${hit.size}px Roboto,system-ui,sans-serif`, day ? "#1b2229" : "#f6f9fc"); y += hit.size + 2; }
+        if (hit.sub) write(hit.sub, y, `400 ${hit.size - 1}px Roboto,system-ui,sans-serif`, day ? "#3d4a55" : "#d5dee7");
       }
       g.globalAlpha = 1;
     }
@@ -3135,11 +3182,25 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       cv.addEventListener("pointercancel", up);
     }
 
+    /** Abstand eines Tipps zu einer Tür oder einem Fenster in Bildpunkten; 0 bis 8 heißt getroffen. */
+    _holeHit(q, p) {
+      const w = q.o.width / 2, lo = q.o.sill ?? 0, hi = Math.min(lo + (q.o.height ?? 2), 2.2), c = [[-w, lo], [w, lo], [w, hi], [-w, hi]].map(([t, y]) => this._pt(q.x + q.u[0] * t, y, q.z + q.u[1] * t));
+      const m = [0, 1].map((k) => c.reduce((a, v) => a + v[k], 0) / 4), d = Math.hypot(m[0] - p[0], m[1] - p[1]);
+      return inside(p, c) ? Math.min(8, d) : d;
+    }
+
     _tap(p) {
       if (!this._floor) return;
       // Symbole wie Auto oder Lautsprecher: Tippen öffnet sie, Wischen und Zoomen geht auch über ihnen
-      const sign = this._room ? null : (this._marks ?? []).filter((q) => q.m.kind && q.at && Math.abs(q.at.x - p[0]) < q.b.offsetWidth / 2 + 6 && Math.abs(q.at.y - p[1]) < q.b.offsetHeight / 2 + 6).at(-1);
-      if (sign) return sign.b.onclick();
+      const near2 = (x, y) => Math.hypot(x - p[0], y - p[1]), signs = this._room ? [] : (this._marks ?? []).filter((q) => q.at && Math.abs(q.at.x - p[0]) < Math.max(18, q.b.offsetWidth / 2 + 5) && Math.abs(q.at.y - p[1]) < Math.max(18, q.b.offsetHeight / 2 + 5)).sort((a, b) => near2(a.at.x, a.at.y) - near2(b.at.x, b.at.y));
+      if (!this._room && !this._floor.outside) {
+        // Lampen, Jalousien und verknüpfte Türen lassen sich direkt in der Übersicht auswählen
+        const lamps = this._floor.rooms.flatMap((r) => (r.lamps ?? []).map((l) => ({ id: l.id, r, d: l.hit ? near2(...l.hit) : 99, max: l.spot ? 24 : 17 })));
+        const holes = (this._holeAt ?? []).filter((q) => q.f === this._floor).map((q) => ({ id: q.o.cover ?? q.o.contact, r: q.rooms.at(-1), d: this._holeHit(q, p), max: 20 }));
+        const best = [...lamps, ...holes].filter((q) => q.d < q.max).sort((a, b) => a.d - b.d)[0];
+        if (best && !(signs[0] && near2(signs[0].at.x, signs[0].at.y) < best.d)) return this._choose(best.id, best.r);
+      }
+      if (signs[0]) return signs[0].b.onclick();
       if (this._floor.outside) {
         // Tipp aufs Haus öffnet die getroffene Etage; das Dach gehört zur obersten
         const { floors } = this._floor.data, { base, top } = this._floor;
@@ -3152,8 +3213,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (this._room) {
         const near = this._room.lamps.map((l) => ({ l, d: l.hit ? Math.hypot(l.hit[0] - p[0], l.hit[1] - p[1]) : 99 })).sort((a, b) => a.d - b.d)[0];
         if (near && near.d < 24) return this._toggle(near.l.id);
-        const door = (this._holeAt ?? []).filter((q) => q.f === this._floor && q.rooms.includes(this._room)).map((q) => ({ q, d: Math.min(...[0.6, 1.1, 1.6].map((y) => { const [x, z] = this._pt(q.x, y, q.z); return Math.hypot(x - p[0], z - p[1]); })) })).sort((a, b) => a.d - b.d)[0];
-        if (door && door.d < 26) return this._info(door.q.o.cover ?? door.q.o.contact);
+        const door = (this._holeAt ?? []).filter((q) => q.f === this._floor && q.rooms.includes(this._room)).map((q) => ({ q, d: this._holeHit(q, p) })).sort((a, b) => a.d - b.d)[0];
+        if (door && door.d < 20) return this._choose(door.q.o.cover ?? door.q.o.contact);
       }
       // Der kleinste getroffene Raum gewinnt (ein Raum kann in einer Außenfläche liegen)
       const area = (r) => Math.abs(r.pts.reduce((s, [x, z], i) => { const [u, w] = r.pts[(i + 1) % r.pts.length]; return s + x * w - u * z; }, 0));
@@ -3282,7 +3343,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     /** Leistungen in Watt; Netz: positiv = Bezug. */
     _power() {
       const L = this._live ?? {}, c = this._liveConf(), v = (id) => (id ? wattOf(this._hass, id) : null), turn = (w, f) => (w === null ? null : f ? -w : w);
-      const pv = v(L.pv), netz = turn(v(L.netz), c.netz_umgekehrt), akku = turn(v(L.akku), c.akku_umgekehrt), auto = v(L.box?.power);
+      const pv = v(L.pv), netz = turn(v(L.netz), c.netz_richtung === "umgekehrt"), akku = turn(v(L.akku), c.akku_umgekehrt), auto = v(L.box?.power);
       return { pv, netz, akku, auto, haus: netz === null ? null : Math.max(0, (pv ?? 0) + netz + (akku ?? 0) - (auto ?? 0)) };
     },
 
@@ -3321,16 +3382,25 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     _openTopic(kind) {
       const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-      const same = this._topic === kind, top = same ? this._list.scrollTop : 0;
+      const one = kind === "geraet", same = this._topic === kind, top = same ? this._list.scrollTop : 0;
       this._room = null; this._topic = kind; this._shown = null; this._rows = [];
-      this._card.classList.add("open", "topic");
-      this.shadowRoot.querySelector(".head h2").textContent = kind === "haushalt" ? "Heute im Haushalt" : kind === "auto" ? this._live.auto?.name ?? "Auto" : LIVE[kind][0];
+      this._card.classList.add("open", "topic"); this._card.classList.toggle("pick", one);
+      this.shadowRoot.querySelector(".head h2").textContent = one ? this._one.room?.label ?? "Gerät" : kind === "haushalt" ? "Heute im Haushalt" : kind === "auto" ? this._live.auto?.name ?? "Auto" : LIVE[kind][0];
       this.shadowRoot.querySelector(".head span").textContent = "";
       this._list.replaceChildren();
       this[`_topic_${kind}`](el);
       this._list.scrollTop = top;
       this._refresh();
-      if (!same) this._fly(kind === "auto" && this._live.platz && (this._floor.outside || this._live.platz.floor === this._floor) ? { yaw: this._floor.outside ? this._carYaw() : this._cam.yaw, pitch: this._floor.outside ? 0.5 : 0.8 } : {});
+      if (!same && !one) this._fly(kind === "auto" && this._live.platz && (this._floor.outside || this._live.platz.floor === this._floor) ? { yaw: this._floor.outside ? this._carYaw() : this._cam.yaw, pitch: this._floor.outside ? 0.5 : 0.8 } : {});
+    },
+
+    _topic_geraet(el) {
+      const { id, room } = this._one, d = domainOf(id), s = this._hass.states[id];
+      if (d === "media_player") this._list.append(this._media(el, id));
+      else if (["light", "switch", "input_boolean", "fan", "cover", "climate", "lock"].includes(d) && !(d === "switch" && this._meters?.has(this._hass.entities?.[id]?.device_id))) this._list.append(this._row({ feeds: room?.feeds ?? new Set() }, id, el));
+      else this._fact(el, titleOf(s), () => (d === "sensor" && s.attributes.device_class === "power" ? wattText(wattOf(this._hass, id)) : this._say(id) ?? "nicht erreichbar"), id, markIcon(s));
+      if (room) this._chips(el, [["Raum öffnen", () => this._enter(room)], ["Mehr", () => this._info(id)]]);
+      else this._chips(el, [["Mehr", () => this._info(id)]]);
     },
 
     /** Blickrichtung aufs Auto, bei der das Haus dahinter liegt. */
@@ -3346,7 +3416,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this._list.append(b);
       return b;
     },
-    _say(id) { const s = this._hass.states[id]; if (!ok(s)) return null; const t = this._hass.formatEntityState?.(s) ?? s.state, u = s.attributes.unit_of_measurement; return u && !String(t).includes(u) ? `${(+s.state).toLocaleString("de-DE", { maximumFractionDigits: 1 })} ${u}` : t; },
+    _say(id) { const s = this._hass.states[id]; if (!ok(s)) return null; const t = this._hass.formatEntityState?.(s) ?? s.state, u = s.attributes.unit_of_measurement; if (u && s.entity_id.startsWith("sensor.") && Number.isFinite(+s.state)) return `${(+s.state).toLocaleString("de-DE", { maximumFractionDigits: 1 })} ${u}`; return u && !String(t).includes(u) ? `${(+s.state).toLocaleString("de-DE", { maximumFractionDigits: 1 })} ${u}` : t; },
     _chips(el, list) { const bar = el("div", "chips"); for (const [t, fn] of list) { const b = el("button", "", t); b.onclick = () => fn(b); bar.append(b); } this._list.append(bar); return bar; },
 
     _topic_wetter(el) {

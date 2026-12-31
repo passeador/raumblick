@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.10.0";
+  const VERSION = "6.11.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -112,6 +112,7 @@
     input.k::-moz-range-track{background:linear-gradient(90deg,#ffb35c,#fff3e0,#cfe4ff)}
     input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:11px;background:#fff;box-shadow:0 1px 4px #0008}
     input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:11px;background:#fff}
+    .cap{display:block;font-size:12.5px;color:#a9bac8;margin:4px 0 -4px 4px}.dots{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 4px}.dots button{position:relative;width:34px;height:34px;border-radius:17px;background:var(--f);box-shadow:0 0 10px -1px var(--f)}.dots button::after{content:"";position:absolute;inset:-4px}.dots [aria-pressed=true]{outline:3px solid #fff;outline-offset:2px}
     .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:44px;padding:0 14px;border-radius:12px;background:#24333f;font-size:14px;flex:1 1 auto}
     .note{margin:0;padding:8px 6px;font-size:14px;color:#a9bac8;line-height:1.4}
     .hint{position:absolute;left:14px;bottom:10px;right:14px;font-size:13px;color:#a9bac8;margin:0;pointer-events:none}.open .hint{display:none}.day .hint{color:#3d4247}
@@ -148,6 +149,7 @@
     @keyframes rb-ping{to{transform:scale(1.7);opacity:0}}
     .draft{position:absolute;left:0;right:0;bottom:max(12px, var(--rb-safe, 0px));display:flex;gap:8px;justify-content:center;z-index:2}.draft button{min-height:46px;padding:0 18px;border-radius:23px;background:#e8eff5;color:#0c141b;font-size:15px;font-weight:600}.draft .go{background:#ffc871}.open .draft{display:none}
     ha-card:has(.draft) .hint{display:none}.draft [aria-pressed=true]{background:#8fd3ff}.malen .marks{display:none}.malen .cv{touch-action:none}
+    .alt{position:absolute;left:12px;right:12px;top:66px;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:#ffc871;color:#281800;font-size:14px;line-height:1.35;z-index:3}.alt span{flex:1}.alt button{flex:none;min-height:40px;padding:0 14px;border-radius:12px;background:#281800;color:#ffe9c4;font-size:14px}
     .paint{position:absolute;left:8px;right:8px;bottom:calc(max(12px, var(--rb-safe, 0px)) + 56px);max-width:560px;margin:0 auto;display:grid;gap:8px;padding:10px 12px;border-radius:16px;background:#101a24f2;color:#e8eff5;z-index:2;min-width:0}.paint{user-select:none;-webkit-user-select:none}.paint p{margin:0;font-size:13.5px;color:#a9bac8}
     .farben,.zeile{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0}.farben::-webkit-scrollbar,.zeile::-webkit-scrollbar{display:none}.farben{padding:3px}.farben button,.eigen{flex:none;width:38px;height:38px;border-radius:19px;border:1px solid #ffffff40;box-sizing:border-box}.farben [aria-pressed=true],.eigen.an{box-shadow:0 0 0 2px #101a24,0 0 0 4px #fff}
     .eigen{position:relative;display:grid;place-items:center;background:conic-gradient(#e66,#ee6,#6e6,#6ee,#66e,#e6e,#e66);--mdc-icon-size:18px;color:#101a24;overflow:hidden}.eigen input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.eigen.an ha-icon{visibility:hidden}
@@ -431,7 +433,9 @@
     }
 
     /** Eingelesenes 3D-Modell, auf die Maße des Möbels gebracht. */
+    /** Zeichnet ein eigenes Modell; false, wenn diese Fassung der Karte es nicht lesen kann. */
     model(m) {
+      try { if ((m.modell.v ?? 1) > 2) throw new Error("neueres Format"); unpackModel(m.modell); } catch (err) { console.warn("Raumblick: Modell übersprungen.", err); this.broken = true; return false; }
       const { p, c, idx, vn, fn, lines, fine, tint, pal } = unpackModel(m.modell), { o } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), lc = hex(this.st.line), neon = this.st === STYLES.neon, body = hex(this.st.tone.pale);
       const at = (i) => { const x = (p[i * 3] / 32767) * (m.w / 2), y = ((p[i * 3 + 1] / 32767 + 1) * m.h) / 2, z = (p[i * 3 + 2] / 32767) * (m.d / 2); return [o.x + x * co - z * si, o.y + y, o.z + x * si + z * co]; };
       const real = (v) => { const x = v[0] / m.w, y = (v[1] / m.h) * 0.5 * 2, z = v[2] / m.d, k = Math.hypot(x, y, z) || 1; return [(x * co - z * si) / k, y / k, (x * si + z * co) / k]; };
@@ -2452,7 +2456,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     car(c, st) {
       const co = Math.cos(c.rot), si = Math.sin(c.rot), at = (x, y, z) => [c.x + x * co - z * si, (c.y ?? 0) + y, c.z + x * si + z * co], dir = (x, y, z) => [x * co - z * si, y, x * si + z * co], paint = hex(c.farbe ?? (st === STYLES.neon ? "#cfdcff" : "#ffffff")), glass = st === STYLES.neon ? hex("#0d1a3a") : hex("#262c33"), lc = hex(st.line), dark = hex("#17191d");
       this.part({ kind: "stuff", high: false, outside: c.outside, room: c.fern ? null : c.room, ...(c.fern ? { ghost: true, blass: st === STYLES.neon ? 0.4 : 0.22 } : {}) });
-      if (c.modell) { this.o = { x: c.x, y: c.y ?? 0, z: c.z, rot: c.rot + ((c.modell.dreh ?? 0) * Math.PI) / 180 }; const own = this.own; this.own = null; this.model(c.modell); this.own = own; this.o = { x: 0, y: 0, z: 0, rot: 0 }; return; }
+      if (c.modell) { this.o = { x: c.x, y: c.y ?? 0, z: c.z, rot: c.rot + ((c.modell.dreh ?? 0) * Math.PI) / 180 }; const own = this.own; this.own = null; const fine = this.model(c.modell); this.own = own; this.o = { x: 0, y: 0, z: 0, rot: 0 }; if (fine !== false) return; }
       const face = (pts, n, col) => this.poly(pts.map((p) => at(...p)), dir(...n), col), side = [[-2.38, 0.34], [-2.43, 0.78], [-2.33, 1.08], [1.0, 1.1], [2.18, 0.98], [2.42, 0.68], [2.38, 0.32]], W = 0.95;
       for (const s of [-1, 1]) for (const t of triangles(side)) face(t.map(([z, y]) => [s * W, y, z]), [s, 0, 0], paint);
       side.forEach(([z, y], i) => { const [z1, y1] = side[(i + 1) % side.length], l = Math.hypot(z1 - z, y1 - y) || 1; face([[-W, y, z], [W, y, z], [W, y1, z1], [-W, y1, z1]], [0, Math.abs(z1 - z) / l * (i === side.length - 1 ? -1 : 1), i < 2 ? -(y1 - y) / l : i > 2 ? Math.abs(y1 - y) / l : 0], paint); for (const s of [-1, 1]) this.line(at(s * W, y, z), at(s * W, y1, z1), lc); this.line(at(-W, y, z), at(W, y, z), lc); });
@@ -2778,6 +2782,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       (function look(v) { if (!v || typeof v !== "object") return; if (v.type === "custom:raumblick-card") found.push(v); Object.values(v).forEach(look); })(config);
       const plain = (c) => JSON.stringify({ ...c, haus: null }), mine = found.find((c) => plain(c) === plain(this._config)) ?? (found.length === 1 ? found[0] : null);
       if (!mine) throw new Error("Die Karte wurde im Dashboard nicht gefunden. Lade die Seite neu oder sichere den Plan unter „Mehr“ als Datei.");
+      haus.raumblick = VERSION;
       mine.haus = haus;
       if (haus.strom !== undefined) delete mine.strom; // was im Editor eingestellt ist, gilt
       if (haus.stil) delete mine.stil;
@@ -3348,9 +3353,10 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const i = el("input", cls);
         Object.assign(i, { type: "range", min, max });
         i.setAttribute("aria-label", label);
+        const cap = el("span", "cap", cls === "k" ? "Farbtemperatur" : label);
         i.oninput = () => { i._drag = true; i.style.setProperty("--p", `${((i.value - min) / (max - min)) * 100}%`); if (cls !== "k") small.textContent = `${i.value} %`; };
         i.onchange = () => { write(+i.value); setTimeout(() => { i._drag = false; }, 1500); };
-        row.append(i);
+        i.cap = cap; row.append(cap, i);
         return () => { if (i._drag) return; const v = read(); i.value = v; i.style.setProperty("--p", `${((v - min) / (max - min)) * 100}%`); };
       };
       const syncs = [];
@@ -3370,7 +3376,15 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
             syncs.push(slider("k", "Lichtfarbe von warm bis kalt", lo, hi, () => { const q = this._soon.get(id)?.data.color_temp_kelvin ?? st().attributes.color_temp_kelvin; if (q) this._tone.set(id, q); return this._tone.get(id) ?? lo; }, (v) => this._light(id, { color_temp_kelvin: v })));
             warmEl = row.lastChild;
           }
-          syncs.push(dim, () => { const on = this._isOn(id) || (this._feed?.has(id) && !this._gone(id)); dimEl.hidden = !on; dimEl.style.display = on ? "" : "none"; if (warmEl) warmEl.style.display = on ? "" : "none"; });
+          let dotsEl = null;
+          if (modes.some((m) => ["hs", "rgb", "rgbw", "rgbww", "xy"].includes(m))) {
+            // Farbpunkte zum schnellen Wählen; der gewählte bekommt einen Ring
+            dotsEl = el("div", "dots");
+            for (const [name, c] of [["Bernstein", [255, 160, 60]], ["Warmweiß", [255, 226, 190]], ["Türkis", [90, 215, 255]], ["Blau", [70, 100, 255]], ["Pink", [240, 80, 200]], ["Grün", [110, 255, 120]]]) { const b2 = el("button"); b2.style.setProperty("--f", `rgb(${c})`); b2.setAttribute("aria-label", name); b2.title = name; b2.rgb = c; b2.onclick = () => this._light(id, { rgb_color: c }); dotsEl.append(b2); }
+            row.append(dotsEl);
+            syncs.push(() => { const now = this._isOn(id) && ["hs", "rgb", "rgbw", "rgbww", "xy"].includes(st().attributes.color_mode) ? st().attributes.rgb_color : null; for (const b2 of dotsEl.children) b2.setAttribute("aria-pressed", String(!!now && b2.rgb.every((v, k) => Math.abs(v - now[k]) < 40))); });
+          }
+          syncs.push(dim, () => { const on = this._isOn(id) || (this._feed?.has(id) && !this._gone(id)); dimEl.hidden = !on; for (const q of [dimEl, warmEl, dotsEl]) if (q) { q.style.display = on ? "" : "none"; if (q.cap) q.cap.style.display = q.style.display; } });
         }
         if (lamp && modes.some((m) => ["hs", "rgb", "rgbw", "rgbww", "xy"].includes(m))) act("mdi:palette", "Farbe wählen", () => this._info(id));
       } else if (d === "cover") {
@@ -3415,6 +3429,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     _refresh() {
       if (!this._floor || !this._hass) return;
+      this._oldHint();
       if (this._soon.size) this._ready();
       for (const { f, b, n } of this._floorTabs ?? []) {
         const on = f.rooms.reduce((sum, r) => sum + this._lampsOn(r).length, 0);
@@ -3637,7 +3652,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const L = this._live, home = this._carHome() && L?.platz, spot = L?.platz && (home || this._liveConf().autogeist !== false) ? (home ? L.platz : { ...L.platz, fern: true }) : null, parked = spot && L.platz.floor === this._floor ? spot : null;
       if (this._floor.outside) this._floor.data.car = spot; else this._floor.car = parked;
       const key = this._floor.id + this._style() + (spot ? (spot.fern ? "fern" : "da") : "") + (this._floor.outside ? `${this._loads}.${this._linked}` : this._linked);
-      if (this._built !== key) { this._built = key; this._floor.outside ? this._scene.buildHouse(this._floor.data, this._style()) : this._scene.build(this._floor, this._style()); this._card.classList.toggle("day", !!STYLES[this._style()].day); }
+      if (this._built !== key) { this._built = key; try { this._floor.outside ? this._scene.buildHouse(this._floor.data, this._style()) : this._scene.build(this._floor, this._style()); } catch (err) { console.error("Raumblick:", err); this._defect = true; this._oldHint(); } this._card.classList.toggle("day", !!STYLES[this._style()].day); }
       this._stamp = (this._stamp ?? 0) + 1;
       const swinging = this._moveHoles(), hole = (o) => this._holeNow.get(o.id) ?? { auf: 0.6, zu: 0 };
       if (!this._floor.outside) {
@@ -3744,6 +3759,13 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (this._pointers.size === 1) this._down = { p: at(e), pan: e.pointerType === "mouse" && (e.button === 2 || e.shiftKey) ? this._ground(...at(e)) : null, moved: false, yaw: this._cam.yaw, pitch: this._cam.pitch };
         else if (this._pointers.size === 2) { this._down = { moved: true }; this._trip = null; this._pinch = { d: spread(), s: this._cam.dist, g: this._ground(...middle()) }; }
       });
+      // Lange drücken zeigt das Menü einer Lampe, ohne sie zu schalten
+      cv.addEventListener("pointerdown", (e) => {
+        clearTimeout(this._holdT); if (this._pointers.size !== 1 || this._brush || this._room || !this._floor || this._floor.outside || e.button) return;
+        const p = at(e), d = this._down;
+        this._holdT = setTimeout(() => { if (this._down !== d || !d?.p || d.moved || this._pointers.size !== 1) return; const q = this._thingAt(p); if (!q) return; d.moved = true; d.p = null; navigator.vibrate?.(12); this._choose(q.id, q.r); }, 480);
+      });
+      cv.addEventListener("contextmenu", (e) => { if (this._thingAt && !this._room && this._floor && !this._floor.outside && this._thingAt(at(e))) e.preventDefault(); });
       cv.addEventListener("pointermove", (e) => {
         if (!this._pointers.has(e.pointerId)) return;
         const p = at(e), d = this._down;
@@ -3764,6 +3786,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const up = (e) => {
         const tap = e.type === "pointerup" && this._pointers.size === 1 && this._down?.p && !this._down.moved;
         if (this._down?.stroke) { if (e.type === "pointerup") this._strokeTo(at(e), 2); else { this._stroke = null; this._fx(); } }
+        clearTimeout(this._holdT);
         this._pointers.delete(e.pointerId);
         if (this._pointers.size < 2) this._pinch = null;
         if (tap) this._tap(at(e));
@@ -3787,17 +3810,30 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       return inside(p, c) ? Math.min(8, d) : d;
     }
 
+    /** Lampe, Jalousie oder verknüpfte Tür unter einem Bildpunkt der Übersicht. */
+    _thingAt(p) {
+      const lamps = this._floor.rooms.flatMap((r) => (r.lamps ?? []).map((l) => ({ id: l.id, r, lamp: true, d: l.hit ? Math.hypot(l.hit[0] - p[0], l.hit[1] - p[1]) : 99, max: l.spot ? 24 : 17 })));
+      const holes = (this._holeAt ?? []).filter((q) => q.f === this._floor).map((q) => ({ id: q.o.cover ?? q.o.contact, r: q.rooms.at(-1), d: this._holeHit(q, p), max: 20 }));
+      return [...lamps, ...holes].filter((q) => q.d < q.max).sort((a, b) => a.d - b.d)[0] ?? null;
+    }
+    /** Hat die Lampe mehr zu bieten als an und aus? */
+    _lampRich(id) { return (this._hass.states[id]?.attributes.supported_color_modes ?? []).some((m) => m !== "onoff"); }
+    /** Tipp auf eine Lampe: schalten. Beim Einschalten einer dimmbaren Lampe erscheint dazu ihr kleines Menü. */
+    _lampTap(id, room) {
+      if (this._gone(id)) return this._choose(id, room);
+      const on = !this._isOn(id);
+      this._toggle(id);
+      if (this._topic === "geraet" || (on && this._lampRich(id))) this._choose(id, room);
+    }
     _tap(p) {
       if (!this._floor) return;
       if (this._brush) { const h = this._brush.mode === "bereich" ? null : this._face(p); return void (h && this._coat(h)); }
       // Symbole wie Auto oder Lautsprecher: Tippen öffnet sie, Wischen und Zoomen geht auch über ihnen
       const near2 = (x, y) => Math.hypot(x - p[0], y - p[1]), signs = this._room ? [] : (this._marks ?? []).filter((q) => q.at && Math.abs(q.at.x - p[0]) < Math.max(18, q.b.offsetWidth / 2 + 5) && Math.abs(q.at.y - p[1]) < Math.max(18, q.b.offsetHeight / 2 + 5)).sort((a, b) => near2(a.at.x, a.at.y) - near2(b.at.x, b.at.y));
       if (!this._room && !this._floor.outside) {
-        // Lampen, Jalousien und verknüpfte Türen lassen sich direkt in der Übersicht auswählen
-        const lamps = this._floor.rooms.flatMap((r) => (r.lamps ?? []).map((l) => ({ id: l.id, r, d: l.hit ? near2(...l.hit) : 99, max: l.spot ? 24 : 17 })));
-        const holes = (this._holeAt ?? []).filter((q) => q.f === this._floor).map((q) => ({ id: q.o.cover ?? q.o.contact, r: q.rooms.at(-1), d: this._holeHit(q, p), max: 20 }));
-        const best = [...lamps, ...holes].filter((q) => q.d < q.max).sort((a, b) => a.d - b.d)[0];
-        if (best && !(signs[0] && near2(signs[0].at.x, signs[0].at.y) < best.d)) return this._choose(best.id, best.r);
+        // Lampen schalten direkt; Jalousien und verknüpfte Türen lassen sich auswählen
+        const best = this._thingAt(p);
+        if (best && !(signs[0] && near2(signs[0].at.x, signs[0].at.y) < best.d)) return best.lamp ? this._lampTap(best.id, best.r) : this._choose(best.id, best.r);
       }
       if (signs[0]) return signs[0].b.onclick();
       const car = !this._room && this._live?.auto ? this._live.platz : null;
@@ -4386,6 +4422,15 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (this._style() !== "modell") for (let i = 0; i < Math.round(q.cloud * 34); i++) { const p = dir((rnd() * 360 + Date.now() / 60000) % 360, 4 + rnd() * 26), r = 26 + rnd() * 46, k = [rnd(), rnd(), rnd(), rnd()]; if (!p || p[1] > hor + 10) continue; for (let j = 0; j < 4; j++) { const x = p[0] + (j - 1.5) * r * 0.8, y = p[1] - k[j] * r * 0.35, s = r * (0.6 + k[j] * 0.5), f = g.createRadialGradient(x, y, 0, x, y, s); f.addColorStop(0, css(tone, 0.5)); f.addColorStop(1, css(tone, 0)); g.fillStyle = f; g.fillRect(x - s, y - s, s * 2, s * 2); } }
     },
 
+    /** Hinweis, wenn der Plan mit einer neueren Fassung gespeichert wurde als der, die dieses Gerät noch im Speicher hat. */
+    _oldHint() {
+      const num = (v) => String(v ?? "0").split(".").reduce((a, q) => a * 1000 + (+q || 0), 0), old = num(this._config.haus?.raumblick) > num(VERSION), box = this._card?.querySelector(".alt");
+      if (!old && !this._defect) return box?.remove();
+      if (box || !this._card) return;
+      const b = document.createElement("div"), t = document.createElement("span"), x = document.createElement("button"); b.className = "alt"; b.setAttribute("role", "status");
+      t.textContent = old ? `Dieses Gerät nutzt noch Raumblick ${VERSION}. Der Plan stammt aus ${this._config.haus.raumblick}. Setze in den Einstellungen der App den Frontend-Cache zurück.` : "Ein Teil des Plans ließ sich nicht zeichnen. Lade die Seite neu.";
+      x.type = "button"; x.textContent = "Neu laden"; x.onclick = () => location.reload(); b.append(t, x); this._card.append(b);
+    },
     /** Hebt die Kamera an, bis sie über dem Gelände steht. */
     _above() {
       const u = this._floor.data?.umgebung; if (!u?.relief) return;

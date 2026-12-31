@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.21.0";
+  const VERSION = "6.21.1";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   /** Kurzform einer Etage für schmale Bildschirme. */
@@ -4608,7 +4608,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (out && (L.tonnen.length || L.geraete.length || L.warn.length)) add("haushalt", todo.some((t) => t.art === "alarm") ? "mdi:alert" : "mdi:broom", todo.length ? `${todo.length} im Haushalt` : "Haushalt", todo.some((t) => t.art === "alarm") ? "rot" : hot.length ? "an" : "");
         else if (hot.length) add("haushalt", hot[0].icon, hot.length > 1 ? `${hot[0].text} und ${hot.length - 1} mehr` : hot[0].art === "tonne" ? `${hot[0].text}: ${/morgen/.test(hot[0].sub) ? "morgen" : "heute"}` : hot[0].art === "fertig" ? `${hot[0].text} fertig` : hot[0].text, hot[0].art === "alarm" ? "rot" : "an");
       }
-      if (!this._neo) for (const f of this._floors) for (const r of f.rooms ?? []) { if (r === this._room || f.outside) continue; const l = this._luft(r); if (l?.stufe === 2) chips.unshift({ kind: `luft/${r.id ?? r.label}`, icon: "mdi:window-open-variant", text: `${r.label} lüften`, cls: "rot", run: () => { this._floorTabs.find((t) => t.f === f)?.b.click(); this._enter(r); } }); }
+      // Der CO₂-Wert gilt als Anzeiger fürs ganze Haus: ein Hinweis ohne Raumnamen, er öffnet den Raum mit dem höchsten Wert
+      if (!this._neo) { const bad = this._floors.flatMap((f) => (f.outside ? [] : f.rooms.map((r) => ({ f, r, l: this._luft(r) })))).filter((q) => q.l?.stufe === 2).sort((p, q) => q.l.v - p.l.v)[0]; if (bad && bad.r !== this._room) chips.unshift({ kind: "luft", icon: "mdi:window-open-variant", text: "Lüften", cls: "rot", run: () => { this._floorTabs.find((t) => t.f === bad.f)?.b.click(); this._enter(bad.r); } }); }
       if (!this._show("leiste")) chips.splice(0, chips.length, ...chips.filter((c) => c.cls === "rot"));
       const an = this._neo ? 0 : this._lit().length, wo = chips.findIndex((c) => c.cls !== "rot");
       if (an && this._show("leiste")) chips.splice(wo < 0 ? chips.length : wo, 0, { kind: "licht", icon: "mdi:lightbulb-group", text: `${an} an`, cls: "licht" });
@@ -4641,7 +4642,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         rows.push(() => { const p = this._power(); for (const [o, v] of [[pv, p.pv], [ha, p.haus], [ne, p.netz]]) { o.q.hidden = v === null; if (v !== null) set(o.v, wattText(Math.abs(v))); } if (p.netz !== null) { set(ne.t, p.netz < -5 ? "ins Netz" : "vom Netz"); ne.q.style.setProperty("--c", p.netz < -5 ? "#4fd08a" : "#b79bff"); } });
       }
       const zeilen = el("div", "zeilen"), zeile = (lead, name, run, read) => { const q = el("button"), t = el("span", "", name), v = el("b"); q.append(lead, t, v); q.onclick = run; zeilen.append(q); rows.push(() => { const r = read(lead, t); q.hidden = r == null; if (r != null) set(v, r); }); };
-      for (const f of this._floors) if (!f.outside) for (const r of f.rooms.filter((q) => q.air).slice(0, 4)) zeile(el("i"), r.label, () => { this._floorTabs.find((t) => t.f === f)?.b.click(); this._enter(r); }, (dot) => { const l = this._show("co2") ? this._luft(r) : null; if (!l) return null; dot.style.background = LUFT[l.stufe]; return l.text; });
+      for (const f of this._floors) if (!f.outside) for (const r of f.rooms.filter((q) => q.air).slice(0, 4)) zeile(el("i"), this._floors.flatMap((q) => (q.outside ? [] : q.rooms)).filter((q) => q.air).length > 1 ? r.label : "Luft", () => { this._floorTabs.find((t) => t.f === f)?.b.click(); this._enter(r); }, (dot) => { const l = this._show("co2") ? this._luft(r) : null; if (!l) return null; dot.style.background = LUFT[l.stufe]; return l.text; });
       if (L.auto) zeile(this._icon("mdi:car-electric"), L.auto.name ?? "Auto", () => this._openTopic("auto"), (i) => { const soc = parseFloat(st()[L.auto.soc]?.state), on = st()[L.auto.charging]?.state === "on" || st()[L.box?.charging]?.state === "on"; i.setAttribute("icon", on ? "mdi:ev-station" : "mdi:car-electric"); return Number.isFinite(soc) ? `${on ? "lädt · " : ""}${Math.round(soc)} %` : null; });
       if (L.pumpe) zeile(this._icon("mdi:heat-pump"), "Wärmepumpe", () => this._openTopic("pumpe"), () => { const w = this._pump(); return w ? (w.fault ? "Störung" : w.text || "") : null; });
       if (L.tonnen.length || L.geraete.length || L.warn.length) zeile(this._icon("mdi:broom"), "Haushalt", () => this._openTopic("haushalt"), () => { const n = this._todo().length; return (this._railChips ?? []).some((c) => c.kind === "haushalt" && c.cls) ? null : n ? `${n} offen` : "alles erledigt"; });

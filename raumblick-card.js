@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.15.0";
+  const VERSION = "6.19.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -119,12 +119,17 @@
     .top .whole{width:44px;padding:0;justify-content:center}.top .whole i{display:none}.slim .top{gap:5px}.slim .top button{padding:0 11px}.slim .top .whole,.slim .top .pen{padding:0}
     .mark.sun{background:#ffd75e;color:#2a1c00;height:32px;padding:0 11px;border-radius:16px;font-size:14px}
     .hint a{color:inherit;pointer-events:auto}
+    .top .anz+.pen{margin-left:0}.open .anz{display:none!important}
+    .wahl{position:absolute;right:12px;top:64px;width:330px;box-sizing:border-box;max-height:calc(100% - 150px);display:flex;flex-direction:column;border-radius:18px;background:#0e171ff5;box-shadow:0 10px 40px #0009;z-index:4}.slim .wahl{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:56%}.wahl .rolle{overflow-y:auto;padding:0 10px 12px;display:grid;gap:3px}.wahl h3{margin:10px 6px 2px;font-size:13.5px;font-weight:500;color:#a9bac8}.schalt{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 4px 0 12px;border-radius:12px;background:#1a2631;font-size:15px;text-align:left;--mdc-icon-size:21px}.schalt>ha-icon{color:#8ea3b4;flex:none}.schalt>span:first-of-type{flex:1}.schalt.on>ha-icon{color:#ffc871}.wahl .chips{padding:2px 0}.wahl .chips [aria-pressed=true]{background:#e8eff5;color:#0c141b}.wahl .note{padding:8px 6px 2px}
     .top .pen{margin-left:auto;width:44px;min-height:44px;padding:0;justify-content:center}
     .marks{position:absolute;inset:0;overflow:hidden;pointer-events:none}.has-neo .marks{display:none}
     .mark{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;height:26px;padding:0 5px;border-radius:13px;background:#0c1626e0;color:#a9bac8;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;--mdc-icon-size:16px;transition:opacity .3s,background .2s}
     .mark[hidden]{display:none}.mark.on{background:#ffc871;color:#281800}.mark.off{opacity:.45}.mark.move::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid #ffc871;animation:rb-ping 1.6s ease-out infinite}
     .mark.w1{background:#c9e6fb;color:#0b2233}.mark.w2{background:#ffc871;color:#281800}.mark.w3{background:#ff7f5c;color:#2b0a00}
     .luft{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 14px;padding:12px 14px;border-radius:12px;background:#1a2631;text-align:left}.luft[hidden],.luft [hidden]{display:none}.luft>i{width:22px;height:22px;border-radius:50%}.luft b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}.luft .txt{display:flex;flex-direction:column}.luft small{font-size:14px;color:#a9bac8}.kurve{grid-column:1/-1;display:block;padding-top:8px}.kurve svg{display:block;width:100%;height:84px;overflow:visible}.zeit{display:flex;justify-content:space-between;padding-top:6px}.luft .zeit small{font-size:12px;font-variant-numeric:tabular-nums}
+    .halt{position:relative;touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}.haelt::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:3.5px;background:conic-gradient(#ffc871 calc(var(--r,0)*360deg),#ffffff2e 0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}.haelt{transform:scale(1.06)}.halt{transition:transform .2s}.dock .licht ha-icon{color:#ffc871}
+    .echo{position:absolute;left:50%;bottom:max(92px,calc(var(--rb-safe,0px) + 82px));transform:translateX(-50%);display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);box-sizing:border-box;min-height:48px;padding:0 8px 0 18px;border-radius:24px;background:#0e171ff7;box-shadow:0 8px 30px #0008;font-size:15px;white-space:nowrap;z-index:5}.echo span{padding-right:10px}.echo button{min-height:40px;padding:0 14px;border-radius:20px;color:#ffc871;font-size:15px;font-weight:600}.slim.open .echo{bottom:auto;top:66px}
+    .lichter{display:grid;gap:6px}.lichter:empty{display:none}.etagenkopf{display:flex;align-items:center;justify-content:space-between;padding:4px 2px 0 6px;font-size:14px;color:#a9bac8}.etagenkopf b{font-weight:500}.etagenkopf button{min-height:36px;padding:0 12px;border-radius:12px;font-size:14px;color:#ffc871}.raumlicht{display:flex;align-items:center;border-radius:12px;background:#1a2631;padding-right:6px}.raumlicht .main{flex:1;min-width:0;padding-left:12px}.raumlicht small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.schalter{flex:none;width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:#ffc871;color:#281800;--mdc-icon-size:21px}.dunkel{background:#ffc871!important;color:#281800;font-weight:600}
     .use{display:grid;gap:8px;border-radius:12px;background:#1a2631;padding:12px}.use h3{margin:0;font-size:15px;font-weight:500;display:flex;justify-content:space-between}.use button{display:grid;grid-template-columns:1fr auto;gap:4px 10px;text-align:left;font-size:14px;min-height:34px;align-items:center}.use i{grid-column:1/-1;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--w,#8fd3ff) var(--p,0%),#33444f var(--p,0%))}.use b,.use h3 span{font-weight:500;font-variant-numeric:tabular-nums}
     .open:not(.pick) .mark{pointer-events:auto;height:38px;min-width:38px;justify-content:center;padding:0 10px;border-radius:19px;font-size:14px;--mdc-icon-size:21px}.open:not(.pick) .mark::after{content:"";position:absolute;inset:-4px}
     .dock{position:absolute;left:0;right:0;bottom:max(34px, calc(var(--rb-safe, 0px) + 24px));display:flex;gap:6px;padding:0 12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.dock::-webkit-scrollbar{display:none}.open .dock{display:none}ha-card:has(.draft) .dock{display:none}
@@ -153,7 +158,7 @@
     .alt{position:absolute;left:12px;right:12px;top:66px;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:#ffc871;color:#281800;font-size:14px;line-height:1.35;z-index:3}.alt span{flex:1}.alt button{flex:none;min-height:40px;padding:0 14px;border-radius:12px;background:#281800;color:#ffe9c4;font-size:14px}
     .paint{position:absolute;left:8px;right:8px;bottom:calc(max(12px, var(--rb-safe, 0px)) + 56px);max-width:560px;margin:0 auto;display:grid;gap:8px;padding:10px 12px;border-radius:16px;background:#101a24f2;color:#e8eff5;z-index:2;min-width:0}.paint{user-select:none;-webkit-user-select:none}.paint p{margin:0;font-size:13.5px;color:#a9bac8}
     .farben,.zeile{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0}.farben::-webkit-scrollbar,.zeile::-webkit-scrollbar{display:none}.farben{padding:3px}.farben button,.eigen{flex:none;width:38px;height:38px;border-radius:19px;border:1px solid #ffffff40;box-sizing:border-box}.farben [aria-pressed=true],.eigen.an{box-shadow:0 0 0 2px #101a24,0 0 0 4px #fff}
-    .eigen{display:grid;place-items:center;background:conic-gradient(#e66,#ee6,#6e6,#6ee,#66e,#e6e,#e66);--mdc-icon-size:18px;color:#101a24}.farben .eigen{width:46px;height:38px}.eigen[aria-expanded=true]{box-shadow:0 0 0 2px #101a24,0 0 0 4px #ffc871}.meine{display:flex;gap:6px;flex:none}.meine:empty{display:none}.farben .natur{width:auto;padding:0 13px;background:#24333f;font-size:14px}.paint [hidden]{display:none!important}.paint button:disabled{opacity:.45}.regler{display:grid;gap:2px}.regler label{display:grid;grid-template-columns:74px 1fr 62px;align-items:center;gap:4px;font-size:13.5px}.regler output{text-align:right;font-variant-numeric:tabular-nums}.paint .zeile .rot{background:#5a2c2a;color:#ffd9d3}.paint .zeile button{display:flex;align-items:center;gap:6px;--mdc-icon-size:18px}.dreh{display:flex;align-items:center;gap:7px;--mdc-icon-size:18px}.paint.seite{left:auto;right:12px;width:380px;box-sizing:border-box;bottom:auto;top:12px;max-height:calc(100% - 100px);overflow-y:auto}
+    .eigen{display:grid;place-items:center;background:conic-gradient(#e66,#ee6,#6e6,#6ee,#66e,#e6e,#e66);--mdc-icon-size:18px;color:#101a24}.farben .eigen{width:46px;height:38px}.eigen[aria-expanded=true]{box-shadow:0 0 0 2px #101a24,0 0 0 4px #ffc871}.meine{display:flex;gap:6px;flex:none}.meine:empty{display:none}.farben .natur{width:auto;padding:0 13px;background:#24333f;font-size:14px}.paint [hidden]{display:none!important}.paint button:disabled{opacity:.45}.regler{display:grid;gap:2px}.regler label{display:grid;grid-template-columns:74px 1fr 62px;align-items:center;gap:4px;font-size:13.5px}.regler output{text-align:right;font-variant-numeric:tabular-nums}.paint .zeile .rot{background:#5a2c2a;color:#ffd9d3}.paint .zeile button{display:flex;align-items:center;gap:6px;--mdc-icon-size:18px}.punkt{width:14px;height:14px;border-radius:7px;border:1px solid #ffffff55;flex:none}.dreh{display:flex;align-items:center;gap:7px;--mdc-icon-size:18px}.paint.seite{left:auto;right:12px;width:380px;box-sizing:border-box;bottom:auto;top:12px;max-height:calc(100% - 100px);overflow-y:auto}
     .mixer{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:#1a2631}.mixer[hidden]{display:none}.mixer label{display:grid;grid-template-columns:82px 1fr;align-items:center;font-size:13.5px}.mixer input[type=range]::-webkit-slider-runnable-track{background:var(--t);height:12px;border-radius:6px}.mixer input[type=range]::-moz-range-track{background:var(--t);height:12px;border-radius:6px}.mixer input[type=range]::-webkit-slider-thumb{margin-top:-5px}.fuss{display:flex;align-items:center;gap:10px;font-size:13.5px;padding-top:4px}.fuss i{width:72px;height:32px;border-radius:9px;border:1px solid #ffffff40}.fuss span{margin-left:auto}.code{width:96px;height:36px;box-sizing:border-box;padding:0 10px;border:1px solid #4a5d6b;border-radius:9px;background:#101a24;color:#e8eff5;font:500 16px ui-monospace,Menlo,monospace;user-select:text;-webkit-user-select:text}.code.falsch{border-color:#ff7f5c}
     @media(hover:hover) and (pointer:fine){.farben,.zeile{flex-wrap:wrap;overflow:visible}}
     .zeile button{flex:none;min-height:38px;padding:0 13px;border-radius:11px;background:#24333f;font-size:14px}.zeile [aria-pressed=true]{background:#e8eff5;color:#0c141b}
@@ -187,10 +192,25 @@
   // c.a kodiert das Material: 0 = glatt, 1 = Holzdielen, 2 = Fliesen, 3 = Foto, 4 = Latten senkrecht, 5 = Bretter waagrecht, 6 = Klinker
   const FRAG = `#version 300 es
   precision highp float; in vec3 vp; in vec3 vn; in vec4 vc; flat in float vg; out vec4 o;
-  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 paper; uniform vec4 sun; uniform vec4 fog; uniform float snow; uniform vec3 eye; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24]; uniform float ll[24]; uniform highp sampler2DArray mask; uniform vec4 mb;
+  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 paper; uniform vec4 sun; uniform vec4 fog; uniform float snow; uniform vec3 eye; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24]; uniform float ll[24]; uniform float lr[24]; uniform highp sampler2DArray mask; uniform vec4 mb;
+  uniform vec4 tc;
+  float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+  float nse(vec2 p){ vec2 c=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hsh(c),hsh(c+vec2(1,0)),f.x),mix(hsh(c+vec2(0,1)),hsh(c+1.),f.x),f.y); }
+  // Material eines Möbels: Kennzahl 10 bis 16, im Nachkomma die Drehung des Möbels, damit die Maserung mitgeht
+  float stoff(inout vec3 b,float a,vec3 n,vec3 p){
+    float k=floor(a), r=(a-k-.05)/.9*3.14159265; vec2 t=vec2(cos(r),sin(r)), q; if(abs(n.y)>.6) q=vec2(dot(p.xz,t),dot(p.xz,vec2(-t.y,t.x))); else { vec2 h=normalize(vec2(-n.z,n.x)+vec2(1e-5,0.)); if(dot(h,t)<0.) h=-h; q=vec2(dot(p.xz,h),p.y); }
+    float fw=length(fwidth(q)), near=clamp(1.4-fw/.004,0.,1.), mid=clamp(1.4-fw/.02,0.,1.);
+    if(k<10.5){ float w=nse(q*vec2(1.3,7.))*7.; float ring=.5+.5*sin((q.y*30.+w)*1.9), fine=nse(q*vec2(9.,260.)); b*=1.+mid*(.13*(ring-.5)+.2*(nse(q*vec2(2.6,46.))-.5))+near*.16*(fine-.5); return .12; }
+    if(k<11.5){ float g=sin(q.x*1150.)*sin(q.y*1150.); b*=1.+near*.2*g+.09*(nse(q*260.)-.5)*mid+.06*(nse(q*22.)-.5); return 0.; }
+    if(k<12.5){ float g=nse(q*210.)*.6+nse(q*95.)*.4; b*=1.+mid*.3*(g-.5)+.12*(nse(q*9.)-.5); return .42+.12*g*mid; }
+    if(k<13.5){ float g=nse(q*vec2(5.,520.)); b*=1.+mid*.16*(g-.5); return .62; }
+    if(k<14.5) return 1.;
+    if(k<15.5){ float m=0., v=.5; vec2 g=q*5.; for(int i=0;i<4;i++){ m+=v*nse(g); g=g*2.3+7.; v*=.5; } b*=.86+.3*m+mid*.16*(hsh(floor(q*320.))-.5); return .38; }
+    return .92; }
   float seam(float x,float w){ float d=abs(fract(x/w)-.5)*w*2.; float f=fwidth(x)*1.5; return smoothstep(w-.012-f,w-.004,d); }
   void main(){
     vec3 b=vc.rgb;
+    if(vc.a>16.95){ vec3 c=texture(tex,vc.rg).rgb; o=vec4(paper.r>=0.?mix(paper,c,dim):c*dim,alpha); return; }
     if(vc.a>.5&&vc.a<2.5&&vn.y>1.5||vc.a>.5&&vc.a<2.5&&abs(fract(vc.a+.5)-.5)>.004){
       float wood=step(vc.a,1.5), kind=floor(vn.y+.5), an=(vc.a-(wood>.5?1.:2.))/.4*1.5707963; vec2 q=mat2(cos(an),sin(an),-sin(an),cos(an))*vp.xz;
       if(wood>.5&&kind>1.5){
@@ -202,26 +222,49 @@
       else if(kind>8.5){ vec2 g=vp.xz*1.7; float m=0., a=.5; for(int i=0;i<4;i++){ vec2 c=floor(g), f=fract(g); f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(dot(c,vec2(127.1,311.7)),dot(c+vec2(1,0),vec2(127.1,311.7)),dot(c+vec2(0,1),vec2(127.1,311.7)),dot(c+1.,vec2(127.1,311.7))))*43758.5); m+=a*mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); g*=2.3; a*=.5; } b*=1.+(m-.47)*min(planks*1.5,.4); }
       else { float w=kind>1.5?.8:.4; b*=1.-planks*max(seam(q.x,w),seam(q.y,w)); } }
     else if(vc.a>.5&&vc.a<1.5){ float row=floor(vp.z/.16); float s=max(seam(vp.z,.16),seam(vp.x+mod(row*.77,1.9),1.9)*.8); b*=1.-planks*s; b*=1.+planks*.35*(fract(sin(row*12.9898+floor((vp.x+mod(row*.77,1.9))/1.9)*78.23)*43758.5)-.5); }
-    if(vc.a>3.5&&vc.a<6.5){
+    float glz=-1.; if(vc.a>9.9){ glz=stoff(b,vc.a,normalize(vn),vp); }
+    else if(vc.a>3.5&&vc.a<6.5){
       float h=dot(vp.xz,normalize(vec2(-vn.z,vn.x)+vec2(1e-5,0.)));
       if(vc.a<4.5){ float i=floor(h/.11), r=fract(sin(i*12.9898)*43758.5), z=clamp(1.3-fwidth(h)/.05,0.,1.); b*=1.+z*(.2*(r-.5)+.05*sin(vp.y*2.3+r*40.)*sin(h*95.+r*9.)); b*=1.-(.14+.46*z)*seam(h,.11); }
       else if(vc.a<5.5){ float i=floor(vp.y/.15), r=fract(sin(i*12.9898)*43758.5), z=clamp(1.3-fwidth(vp.y)/.07,0.,1.); b*=1.+z*(.16*(r-.5)+.05*sin(h*2.3+r*40.)*sin(vp.y*80.+r*9.)); b*=1.-(.12+.43*z)*seam(vp.y,.15); }
       else { float i=floor(vp.y/.083), x=h+mod(i,2.)*.125, r=fract(sin(i*12.9898+floor(x/.25)*78.233)*43758.5), z=clamp(1.3-fwidth(h)/.05,0.,1.); b=mix(b*(1.+z*.34*(r-.5)),mix(b,vec3(dot(b,vec3(.333))),.6)*1.25,z*.7*max(seam(vp.y,.083),seam(x,.25))); }
     }
-    else if(vc.a>8.5){ b=texture(tex,vc.rg).rgb; if(vc.a>9.25) b=b*.5+vec3(.3,.34,.42); } else if(vc.a>2.5&&vc.a<3.5) b=texture(tex,vc.rg).rgb; else if(vn.y<1.5&&abs(vc.a-2.)<.004){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
+    else if(vc.a>8.5){ b=texture(tex,vc.rg).rgb; if(tc.a>0.) b=tc.rgb*clamp(dot(b,vec3(.3,.59,.11))/tc.a,0.,2.2); if(vc.a>9.25) b=b*.5+vec3(.3,.34,.42); } else if(vc.a>2.5&&vc.a<3.5) b=texture(tex,vc.rg).rgb; else if(vn.y<1.5&&abs(vc.a-2.)<.004){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
     float far=1./gl_FragCoord.w, mist=fog.a>0.?1.-exp(-pow(far*fog.a,2.)):0.;
     if(glow>0.){ o=vec4(b,alpha*(1.-mist)); return; }
     vec3 N=normalize(vn); if(snow>0.&&vg>-1.5) b=mix(b,vec3(.95,.97,1.),snow*smoothstep(.55,.9,N.y));
     float sky=.72+.2*N.y+.1*N.x+.06*N.z; sky*=mix(.8,1.,clamp(vp.y/.5+max(N.y,0.),0.,1.));
     vec3 L=vec3(ambient*sky)+max(dot(N,sun.xyz),0.)*sun.w*vec3(1.,.95,.86);
-    for(int i=0;i<count;i++){ vec3 d=lp[i]-vp; float q=dot(d,d), v=1.;
+    for(int i=0;i<count;i++){ vec3 d=lp[i]-vp; float q=dot(d,d), v=1.; if(q<lr[i]){ float m=max(lc[i].r,max(lc[i].g,lc[i].b)); L+=mix(lc[i],vec3(m),.35)*1.5; continue; }
       if(abs(lg[i]-vg)>.002){ if(vg<0.||q>90.) continue; v=texture(mask,vec3((vp.xz+N.xz*.14-mb.xy)*mb.zw,ll[i])).r; if(abs(floor(lg[i])-floor(vg))<.5) v=mix(.22,1.,v); if(v<.01) continue; }
       float w=.3+.7*max(dot(N,normalize(d)),0.); L+=lc[i]*v*w/(1.+.42*q); }
     vec3 e=b*L;
-    if(vc.a>6.5){ float g=vc.a>8.5?vc.b:clamp((vc.a-7.)/.9,0.,1.); vec3 V=normalize(eye-vp); if(dot(N,V)<0.) N=-N; float f=.045+.955*pow(1.-max(dot(N,V),0.),5.); vec3 r=reflect(-V,N); float up2=smoothstep(-.15,.55,r.y); vec3 env=mix(vec3(.16,.15,.14),mix(vec3(.62,.68,.75),vec3(1.05,1.1,1.18),smoothstep(.2,.9,r.y)),up2)*(ambient*.55+sun.w*.9);
+    if(vc.a>6.5){ float g=glz>=0.?glz:vc.a>8.5?vc.b:clamp((vc.a-7.)/.9,0.,1.); vec3 V=normalize(eye-vp); if(dot(N,V)<0.) N=-N; float f=.045+.955*pow(1.-max(dot(N,V),0.),5.); vec3 r=reflect(-V,N); float up2=smoothstep(-.15,.55,r.y); vec3 env=mix(vec3(.16,.15,.14),mix(vec3(.62,.68,.75),vec3(1.05,1.1,1.18),smoothstep(.2,.9,r.y)),up2)*(ambient*.55+sun.w*.9);
+      if(vc.a>12.95&&vc.a<14.99){ float pol=step(14.,vc.a); e=e*mix(.8,.55,pol)+(env*mix(.45,1.,pol)+.3)*b*mix(.4,.62,pol); }
       e+=env*f*g*g*1.5+vec3(1.,.96,.88)*sun.w*g*g*2.2*pow(max(dot(r,sun.xyz),0.),90.); for(int i=0;i<count;i++){ if(abs(floor(lg[i])-floor(vg))>.5) continue; e+=lc[i]*g*g*.35*pow(max(dot(r,normalize(lp[i]-vp)),0.),60.); } }
     if(paper.r<0.) e*=dim; vec3 q=1.-exp(-e*1.35); if(paper.r>=0.) q=mix(paper,q,dim); q=mix(q,fog.rgb,mist); o=vec4(q,alpha);
   }`;
+
+  /** Ist dieser Mediaplayer ein Fernseher oder hängt er an einem? HomePods laufen auch über „apple_tv“. */
+  const isTv = (hass, id) => { const s = hass.states[id], n = `${s?.attributes.friendly_name ?? ""} ${id}`; return s?.attributes.device_class === "tv" || (/^(apple_tv|androidtv|androidtv_remote|webostv|samsungtv|braviatv|roku|philips_js|vizio|panasonic_viera|firetv|kodi|sony_projector)$/.test(hass.entities?.[id]?.platform ?? "") && !/home ?pod/i.test(n)) || /\b(apple.?tv|fire.?tv|fernseher|chromecast)\b/i.test(n); };
+
+  /** Materialien für Möbel: Name, Kennzahl im Shader (0 = glatt, null = durchsichtig) und übliche Farbe. */
+  const STUFFS = { glatt: ["Glatt", 0, null], holz: ["Holz", 10, "#a9784a"], stoff: ["Stoff", 11, "#8d929a"], leder: ["Leder", 12, "#6b4630"], metall: ["Metall matt", 13, "#a9aeb3"], chrom: ["Metall glänzend", 14, "#c9ced3"], stein: ["Stein", 15, "#b9b4ab"], lack: ["Lack", 16, "#f1efe9"], glas: ["Glas", null, "#bcd9e2"] };
+  /** Bereiche je Möbel: o = Oberfläche, f = Fronten, k = der Rest. */
+  const ZONES = (() => { const kasten = { o: "Deckplatte", f: "Fronten", k: "Korpus" }, sofa = { o: "Kissen", k: "Gestell" }, tisch = { o: "Platte", k: "Beine" }, eins = { k: "Alles" }; return {
+    table: tisch, desk: tisch, coffee_table: tisch, chair: { o: "Sitz", k: "Lehne und Beine" }, office_chair: { o: "Polster", k: "Gestell" }, sofa, sofa_l: sofa, armchair: sofa, bed: { o: "Bettzeug", k: "Rahmen" },
+    nightstand: kasten, dresser: kasten, sideboard: kasten, wardrobe: kasten, tall_cabinet: kasten, kitchen_tall: kasten, kitchen_wall: kasten, fridge: kasten, kitchen: { ...kasten, o: "Arbeitsplatte" }, kitchen_island: { ...kasten, o: "Arbeitsplatte" }, sink: { ...kasten, o: "Arbeitsplatte" },
+    shelf: { o: "Böden", k: "Seiten und Rückwand" }, bookcase: { o: "Böden", k: "Seiten und Rückwand" }, box: { o: "Oberseite", k: "Rest" }, washer: { o: "Oberseite", k: "Gehäuse" }, dryer: { o: "Oberseite", k: "Gehäuse" }, dishwasher: { o: "Oberseite", k: "Gehäuse" }, plant: { k: "Topf" }, eins }; })();
+  /** Teile eines Modells ohne Bild, nach Farben zusammengefasst; das Größte zuerst. */
+  const colorGroups = new WeakMap();
+  function modelGroups(d) {
+    if (colorGroups.has(d)) return colorGroups.get(d);
+    const u = unpackModel(d), n = new Map(); for (const t of u.tint ?? []) n.set(t, (n.get(t) ?? 0) + 1);
+    const col = (i) => [u.pal[i * 4], u.pal[i * 4 + 1], u.pal[i * 4 + 2]], groups = [], of = {};
+    for (const [i, c] of [...n].sort((a, b) => b[1] - a[1])) { const v = col(i), near = groups.map((g, k) => [Math.hypot(...v.map((q, j) => q - g.c[j])), k]).sort((a, b) => a[0] - b[0])[0]; let k = near?.[1]; if (!near || (near[0] > 46 && groups.length < 6)) k = groups.push({ c: v, n: 0 }) - 1; groups[k].n += c; of[i] = k; }
+    const out = { groups, of }; colorGroups.set(d, out); return out;
+  }
+  const zonesOf = (m, model) => (m.type !== "model" && !m.modell ? Object.entries(ZONES[m.type] ?? ZONES.eins) : !model ? [] : model.v === 3 ? [["alles", "Ganzes Modell"]] : model.v === 2 ? modelGroups(model).groups.map((g, i) => [`c${i}`, `Teil ${i + 1}`, `rgb(${g.c.join()})`]) : [["alles", "Ganzes Modell"]]);
 
   /** Bodenarten: Name, Material im Plan, Muster (Länge der Normalen im Shader), Grundton. */
   const FLOORS = { dielen: ["Dielen", "wood", 1, "wood"], fisch: ["Parkett, Fischgrät", "wood", 2, "wood"], fliesen: ["Fliesen", "tiles", 1, "tiles"], gross: ["Große Fliesen", "tiles", 2, "tiles"], beton: ["Beton", "concrete", 9, "carpet"], teppich: ["Teppich", "carpet", 1, "carpet"] };
@@ -255,7 +298,7 @@
       const prog = (this.prog = gl.createProgram());
       gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      this.u = Object.fromEntries(["m", "alpha", "dim", "ambient", "planks", "glow", "paper", "sun", "fog", "snow", "count", "lp", "lc", "lg", "ll", "tex", "mask", "mb", "mp", "ms", "my", "up", "eye"].map((n) => [n, gl.getUniformLocation(prog, n)]));
+      this.u = Object.fromEntries(["m", "alpha", "dim", "ambient", "planks", "glow", "paper", "sun", "fog", "snow", "count", "lp", "lc", "lg", "ll", "lr", "tex", "mask", "mb", "tc", "mp", "ms", "my", "up", "eye"].map((n) => [n, gl.getUniformLocation(prog, n)]));
       this.a = ["p", "n", "c", "g"].map((n) => gl.getAttribLocation(prog, n));
       this.buf = gl.createBuffer();
       this.vao = gl.createVertexArray();
@@ -325,11 +368,17 @@
     }
 
     /** Foto eines Möbels als Textur; bis es geladen ist, eine graue Fläche. */
+    /** Bild eines Fernsehers austauschen. */
+    screen(url, canvas) { const old = this.photos.get(url); if (old && old !== this.blank) this.gl.deleteTexture(old); this.photos.set(url, this.texture(canvas)); }
     photo(url) {
+      if (/^tv:/.test(url)) return this.photos.get(url) ?? this.blank;
       if (!this.photos.has(url)) {
         this.photos.set(url, this.blank);
         const img = new Image();
-        img.onload = () => { this.photos.set(url, this.texture(img)); this.onphoto?.(); };
+        img.onload = () => { this.photos.set(url, this.texture(img));
+          // Mittlere Helligkeit, damit umgefärbte Bilder ihre Schatten behalten
+          try { const c = document.createElement("canvas"); c.width = c.height = 24; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data; let q = 0; for (let i = 0; i < d.length; i += 4) q += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; (this.hell ??= new Map()).set(url, clamp(q / (576 * 255), 0.15, 0.95)); } catch { /* bleibt beim Mittelwert */ }
+          this.onphoto?.(); };
         img.src = url;
       }
       return this.photos.get(url);
@@ -347,7 +396,7 @@
 
     /** Beginnt ein neues Stück, das für sich ein- und ausgeblendet wird. */
     part(info) { this.parts.push((this.now = { t: [], l: [], a: 1, ...info })); return this.now; }
-    quad(a, b, c, d, n, col, mat = 0) { for (const v of [a, b, c, a, c, d]) this.now.t.push(...v, ...n, ...col, mat, this.group); }
+    quad(a, b, c, d, n, col, mat = col.mat ?? 0) { const T = col.glas ? (this.klar ??= []) : this.now.t; for (const v of [a, b, c, a, c, d]) T.push(...v, ...n, ...col, mat, this.group); }
     line(a, b, col) { for (const v of [a, b]) this.now.l.push(...v, 0, 1, 0, ...col, 0, this.group); }
 
     /** Quader im Möbel: Mitte (u, v), Unterkante y, Maße w (breit) × h (hoch) × d (tief). */
@@ -375,7 +424,7 @@
       for (let i = 0; i < N; i++) {
         const a = at(i, y, 1), b = at(i + 1, y, 1), c = at(i + 1, y + h, taper), d = at(i, y + h, taper), w = ((i + 0.5) / N) * Math.PI * 2 + o.rot;
         this.quad(a, b, c, d, [Math.cos(w), 0, Math.sin(w)], col);
-        for (const p of [mid, c, d]) this.now.t.push(...p, 0, 1, 0, ...col, 0, this.group);
+        for (const p of [mid, c, d]) (col.glas ? (this.klar ??= []) : this.now.t).push(...p, 0, 1, 0, ...col, col.mat ?? 0, this.group);
         this.line(d, c, lc);
         if (!this.o.soft) this.line(a, b, lc);
       }
@@ -389,16 +438,32 @@
       for (let i = 1; i < rows; i++) { const y = y0 + ((h - y0) * i) / rows; this.line(at(-w / 2, y), at(w / 2, y), lc); }
     }
 
-    legs(w, d, h, t = 0.05) { for (const i of [-1, 1]) for (const j of [-1, 1]) this.box((i * (w - t)) / 2, 0, (j * (d - t)) / 2, t, h, t, "wood"); }
+    legs(w, d, h, t = 0.05, tone = "wood") { for (const i of [-1, 1]) for (const j of [-1, 1]) this.box((i * (w - t)) / 2, 0, (j * (d - t)) / 2, t, h, t, tone); }
+    /** Farbe und Material eines Bereichs; ohne eigene Farbe gilt die übliche des Materials. */
+    stuff(z, name) {
+      const [, id, usual] = STUFFS[z.art] ?? STUFFS.glatt, base = hex(this.st.tone[typeof name === "string" ? name : "body"]), farbe = z.farbe ?? usual, c = [...(farbe ? dye(this.st, farbe, base) : this.tone(name))];
+      if (id === null) c.glas = true; else if (id) { const r = ((this.o.rot % Math.PI) + Math.PI) % Math.PI; c.mat = id + 0.05 + (r / Math.PI) * 0.9; }
+      return c;
+    }
 
     furniture(m) {
       if (m.modell) return this.model(m);
-      const { w, d, h, type } = m, B = this.box.bind(this), many = Math.max(1, Math.round(w / 0.6));
+      const { w, d, h, type } = m, Z = m.flaechen ?? {}, zones = ZONES[type] ?? ZONES.eins, tones = { table: 0, desk: 0, coffee_table: 0 },
+        // Welcher Bereich ist gemeint? Das ergibt sich aus Möbel und Grundton des Teils
+        zone = (t) => (typeof t !== "string" ? null : /^(sofa|sofa_l|armchair)$/.test(type) ? (t === "pale" ? "o" : "k") : type === "bed" ? (t === "wood" ? "k" : "o") : type in tones ? "o" : type === "chair" || type === "office_chair" ? (t === "soft" ? "o" : "k") : /^(shelf|bookcase)$/.test(type) ? (t === "front" ? "o" : "k") : /^(kitchen|kitchen_island|sink)$/.test(type) && t === "wood" ? "o" : ["dark", "water"].includes(t) || (t === "metal" && type !== "fridge") ? null : "k"),
+        pick = (t, z = zone(t)) => (z && Z[z] ? this.stuff(Z[z], t) : t), slab = zones.o && !/^(table|desk|coffee_table|chair|office_chair|sofa|sofa_l|armchair|bed|shelf|bookcase|kitchen|kitchen_island|sink)$/.test(type) && Z.o; let first = true;
+      const B = (u, y, v, w, h, d, t, opt) => {
+        // Seitenteile des Regals gehören zum Korpus
+        const z = /^(shelf|bookcase)$/.test(type) && t === "front" && w < 0.04 && h > 0.1 ? "k" : zone(t), c = pick(t, z), top = first && slab; first = false;
+        if (!top) return this.box(u, y, v, w, h, d, c, opt);
+        this.box(u, y, v, w, h - 0.025, d, c, opt); this.box(u, y + h - 0.025, v, w + 0.006, 0.025, d + 0.006, this.stuff(Z.o, t), opt);
+      }, L = (w, d, h, q) => this.legs(w, d, h, q, pick("wood", "k")), U = (u, y, v, r, h, t, ...more) => this.tube(u, y, v, r, h, pick(t, type === "office_chair" ? "k" : zone(t)), ...more),
+        F = (w, h, d, cols, rows, y0 = 0) => { if (Z.f) this.box(0, y0 + 0.004, d / 2 + 0.005, w - 0.006, h - y0 - (slab ? 0.03 : 0.006), 0.012, this.stuff(Z.f, "front")); return this.fronts(w, h, d + (Z.f ? 0.022 : 0), cols, rows, y0); }, many = Math.max(1, Math.round(w / 0.6));
       switch (type) {
-        case "table": case "desk": B(0, h - 0.04, 0, w, 0.04, d, "wood"); return this.legs(w - 0.08, d - 0.08, h - 0.04, 0.06);
-        case "coffee_table": B(0, h - 0.05, 0, w, 0.05, d, "wood"); return this.legs(w - 0.06, d - 0.06, h - 0.05);
-        case "chair": B(0, 0.42, 0, w, 0.05, d, "soft"); B(0, 0.47, -d / 2 + 0.025, w, h - 0.47, 0.05, "wood"); return this.legs(w, d, 0.42, 0.04);
-        case "office_chair": this.tube(0, 0, 0, w * 0.45, 0.06, "dark"); this.tube(0, 0.06, 0, 0.035, 0.36, "metal"); B(0, 0.42, 0.02, w * 0.8, 0.09, d * 0.75, "soft"); return B(0, 0.55, -d * 0.34, w * 0.72, h - 0.55, 0.07, "soft");
+        case "table": case "desk": B(0, h - 0.04, 0, w, 0.04, d, "wood"); return L(w - 0.08, d - 0.08, h - 0.04, 0.06);
+        case "coffee_table": B(0, h - 0.05, 0, w, 0.05, d, "wood"); return L(w - 0.06, d - 0.06, h - 0.05);
+        case "chair": B(0, 0.42, 0, w, 0.05, d, "soft"); B(0, 0.47, -d / 2 + 0.025, w, h - 0.47, 0.05, "wood"); return L(w, d, 0.42, 0.04);
+        case "office_chair": U(0, 0, 0, w * 0.45, 0.06, "dark"); U(0, 0.06, 0, 0.035, 0.36, "metal"); B(0, 0.42, 0.02, w * 0.8, 0.09, d * 0.75, "soft"); return B(0, 0.55, -d * 0.34, w * 0.72, h - 0.55, 0.07, "soft");
         case "sofa": case "sofa_l": case "armchair": {
           const s = 0.42, back = 0.2, deep = Math.min(0.95, d), n = Math.max(1, Math.round((w - 0.3) / 0.75));
           B(0, 0.05, -d / 2 + deep / 2, w, s - 0.17, deep, "soft"); B(0, 0.05, -d / 2 + back / 2, w, h - 0.05, back, "soft"); B(w / 2 - 0.09, 0.05, -d / 2 + deep / 2, 0.18, 0.55, deep, "soft");
@@ -420,10 +485,10 @@
           for (let i = 0; i < n; i++) B(-w / 2 + 0.08 + e * (i + 0.5), 0.5, -d / 2 + 0.33, e - 0.08, 0.11, 0.4, "front");
           return;
         }
-        case "nightstand": B(0, 0, 0, w, h, d, "wood"); return this.fronts(w, h, d, 1, 2);
-        case "dresser": B(0, 0, 0, w, h, d, "wood"); return this.fronts(w, h, d, 1, 4);
-        case "sideboard": B(0, 0.06, 0, w, h - 0.06, d, "wood"); return this.fronts(w, h, d, Math.max(2, Math.round(w / 0.5)), 1, 0.06);
-        case "wardrobe": case "tall_cabinet": case "kitchen_tall": B(0, 0, 0, w, h, d, "front"); return w > 0.5 && this.fronts(w, h, d, many, type === "kitchen_tall" ? 2 : 1);
+        case "nightstand": B(0, 0, 0, w, h, d, "wood"); return F(w, h, d, 1, 2);
+        case "dresser": B(0, 0, 0, w, h, d, "wood"); return F(w, h, d, 1, 4);
+        case "sideboard": B(0, 0.06, 0, w, h - 0.06, d, "wood"); return F(w, h, d, Math.max(2, Math.round(w / 0.5)), 1, 0.06);
+        case "wardrobe": case "tall_cabinet": case "kitchen_tall": B(0, 0, 0, w, h, d, "front"); return w > 0.5 && F(w, h, d, many, type === "kitchen_tall" ? 2 : 1);
         case "shelf": case "bookcase": {
           if (w < 0.1 || h < 0.1 || d < 0.1) return B(0, 0, 0, w, h, d, "metal", { line: w > 0.1 });
           for (const i of [-1, 1]) B((i * (w - 0.03)) / 2, 0, 0, 0.03, h, d, "front");
@@ -433,21 +498,25 @@
           return;
         }
         case "worktop": return B(0, h - 0.04, 0, w, 0.04, d, "wood");
-        case "kitchen": case "kitchen_island": B(0, 0.08, 0, w, h - 0.12, d, "front"); B(0, h - 0.04, 0, w + 0.01, 0.04, d + 0.02, "wood"); return this.fronts(w, h - 0.04, d, many, 1, 0.08);
-        case "stove": B(0, 0, 0, w, h - 0.02, d, "front"); B(0, h - 0.02, 0, w, 0.02, d, "dark"); B(0, 0.25, d / 2, w - 0.12, 0.4, 0.02, "dark"); for (const i of [-1, 1]) for (const j of [-1, 1]) this.tube(i * w * 0.23, h, j * d * 0.23, 0.085, 0.006, "metal"); return;
-        case "sink": B(0, 0.08, 0, w, h - 0.12, d, "front"); B(0, h - 0.04, 0, w + 0.01, 0.04, d + 0.02, "wood"); B(-w * 0.15, h, 0, 0.5, 0.008, d * 0.68, "metal"); B(-w * 0.15, h + 0.008, 0, 0.42, 0.004, d * 0.55, "dark"); B(-w * 0.15, h, -d * 0.4, 0.03, 0.28, 0.03, "metal"); B(-w * 0.15, h + 0.26, -d * 0.28, 0.03, 0.025, 0.2, "metal"); return this.fronts(w, h - 0.04, d, many, 1, 0.08);
-        case "wc": B(0, 0.38, -d / 2 + 0.08, w, h - 0.38, 0.16, "pale"); this.tube(0, 0, 0.06, w * 0.36, 0.38, "pale", 1.3, 1, 1.15); return this.tube(0, 0.38, 0.06, w * 0.48, 0.04, "front", 1, 1, 1.15);
-        case "washbasin": B(0, h - 0.14, 0, w, 0.14, d, "pale"); B(0, h, 0.02, w - 0.1, 0.004, d - 0.12, "water"); B(0, h, -d / 2 + 0.05, 0.03, 0.14, 0.03, "metal"); return this.tube(0, 0, -d * 0.15, 0.08, h - 0.14, "pale");
+        case "kitchen": case "kitchen_island": B(0, 0.08, 0, w, h - 0.12, d, "front"); B(0, h - 0.04, 0, w + 0.01, 0.04, d + 0.02, "wood"); return F(w, h - 0.04, d, many, 1, 0.08);
+        case "stove": B(0, 0, 0, w, h - 0.02, d, "front"); B(0, h - 0.02, 0, w, 0.02, d, "dark"); B(0, 0.25, d / 2, w - 0.12, 0.4, 0.02, "dark"); for (const i of [-1, 1]) for (const j of [-1, 1]) U(i * w * 0.23, h, j * d * 0.23, 0.085, 0.006, "metal"); return;
+        case "sink": B(0, 0.08, 0, w, h - 0.12, d, "front"); B(0, h - 0.04, 0, w + 0.01, 0.04, d + 0.02, "wood"); B(-w * 0.15, h, 0, 0.5, 0.008, d * 0.68, "metal"); B(-w * 0.15, h + 0.008, 0, 0.42, 0.004, d * 0.55, "dark"); B(-w * 0.15, h, -d * 0.4, 0.03, 0.28, 0.03, "metal"); B(-w * 0.15, h + 0.26, -d * 0.28, 0.03, 0.025, 0.2, "metal"); return F(w, h - 0.04, d, many, 1, 0.08);
+        case "wc": B(0, 0.38, -d / 2 + 0.08, w, h - 0.38, 0.16, "pale"); U(0, 0, 0.06, w * 0.36, 0.38, "pale", 1.3, 1, 1.15); return U(0, 0.38, 0.06, w * 0.48, 0.04, "front", 1, 1, 1.15);
+        case "washbasin": B(0, h - 0.14, 0, w, 0.14, d, "pale"); B(0, h, 0.02, w - 0.1, 0.004, d - 0.12, "water"); B(0, h, -d / 2 + 0.05, 0.03, 0.14, 0.03, "metal"); return U(0, 0, -d * 0.15, 0.08, h - 0.14, "pale");
         case "washer": case "dryer": case "dishwasher": B(0, 0, 0, w, h, d, "pale"); return type !== "dishwasher" && B(0, h * 0.28, d / 2, w * 0.55, h * 0.4, 0.02, "dark");
-        case "fridge": B(0, 0, 0, w, h, d, "metal"); return this.fronts(w, h, d, 1, 2);
+        case "fridge": B(0, 0, 0, w, h, d, "metal"); return F(w, h, d, 1, 2);
         case "bathtub": { const t = 0.08; for (const i of [-1, 1]) { B((i * (w - t)) / 2, 0, 0, t, h, d, "pale"); B(0, 0, (i * (d - t)) / 2, w - 2 * t, h, t, "pale"); } return B(0, 0.1, 0, w - 2 * t, 0.28, d - 2 * t, "water", { line: false }); }
-        case "shower": B(0, 0, 0, w, 0.05, d, "pale"); B(-w / 2 + 0.12, 0.05, -d / 2 + 0.05, 0.03, h - 0.05, 0.03, "metal"); return this.tube(-w / 2 + 0.2, h - 0.03, -d / 2 + 0.2, 0.11, 0.02, "metal");
-        case "tv": B(0, 0, 0, w, h, Math.min(d, 0.06), "dark"); return;
-        case "plant": this.tube(0, 0, 0, w * 0.28, h * 0.25, "wood", 1.2); return this.tube(0, h * 0.25, 0, w * 0.3, h * 0.7, this.st === STYLES.neon ? hex("#1f6a5c") : hex("#5f8452"), 0.7);
+        case "shower": B(0, 0, 0, w, 0.05, d, "pale"); B(-w / 2 + 0.12, 0.05, -d / 2 + 0.05, 0.03, h - 0.05, 0.03, "metal"); return U(-w / 2 + 0.2, h - 0.03, -d / 2 + 0.2, 0.11, 0.02, "metal");
+        case "tv": {
+          const q = Math.min(d, 0.06), rim = Math.min(0.018, w * 0.02), z = q / 2 + 0.004; B(0, 0, 0, w, h, q, "dark"); if (!m.schirm) return;
+          const { o } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), at = (x, y) => [o.x + x * co - z * si, o.y + y, o.z + x * si + z * co], n = [-si, 0, co], P = [[-w / 2 + rim, h - rim, 0, 0], [w / 2 - rim, h - rim, 1, 0], [w / 2 - rim, rim, 1, 1], [-w / 2 + rim, rim, 0, 1]];
+          this.bild = { url: `tv:${m.schirm}`, t: [0, 1, 2, 0, 2, 3].flatMap((i) => [...at(P[i][0], P[i][1]), ...n, P[i][2], P[i][3], 0, 17, this.group]) }; return;
+        }
+        case "plant": U(0, 0, 0, w * 0.28, h * 0.25, "wood", 1.2); return U(0, h * 0.25, 0, w * 0.3, h * 0.7, this.st === STYLES.neon ? hex("#1f6a5c") : hex("#5f8452"), 0.7);
         case "picture": return B(0, 0, 0, w, h, d, "wood");
-        case "kitchen_wall": B(0, 0, 0, w, h, d, "front"); return this.fronts(w, h, d, many, 1);
+        case "kitchen_wall": B(0, 0, 0, w, h, d, "front"); return F(w, h, d, many, 1);
         case "fireplace": B(0, 0, 0, w, h, d, "dark"); return B(0, h * 0.35, d / 2, w * 0.7, h * 0.35, 0.02, [0.95, 0.5, 0.2], { line: false });
-        case "christmas_tree": { const g = this.st === STYLES.neon ? hex("#1f7a5c") : hex("#3f6b43"); this.tube(0, 0, 0, 0.05, h * 0.15, "wood"); for (const [y, r, k] of [[0.12, 0.5, 0.4], [0.38, 0.38, 0.35], [0.62, 0.26, 0.38]]) this.tube(0, h * y, 0, w * r, h * k, g, 0.08); return; }
+        case "christmas_tree": { const g = this.st === STYLES.neon ? hex("#1f7a5c") : hex("#3f6b43"); U(0, 0, 0, 0.05, h * 0.15, "wood"); for (const [y, r, k] of [[0.12, 0.5, 0.4], [0.38, 0.38, 0.35], [0.62, 0.26, 0.38]]) U(0, h * y, 0, w * r, h * k, g, 0.08); return; }
         case "rug": return B(0, 0, 0, w, 0.012, d, "soft");
         case "stairwell": return B(0, 0.002, 0, w, 0.004, d, "dark");
         default: return B(0, 0, 0, w, h, d, "body");
@@ -462,16 +531,19 @@
       const at = (i) => { const x = (p[i * 3] / 32767) * (m.w / 2), y = ((p[i * 3 + 1] / 32767 + 1) * m.h) / 2, z = (p[i * 3 + 2] / 32767) * (m.d / 2); return [o.x + x * co - z * si, o.y + y, o.z + x * si + z * co]; };
       const real = (v) => { const x = v[0] / m.w, y = (v[1] / m.h) * 0.5 * 2, z = v[2] / m.d, k = Math.hypot(x, y, z) || 1; return [(x * co - z * si) / k, y / k, (x * si + z * co) / k]; };
       // Ein Modell mit Bild braucht ein eigenes Stück, weil je Stück nur ein Bild gezeichnet werden kann
-      if (uv && !this.own) { const { t, l, ...info } = this.now; void t; void l; this.part({ ...info, url: m.modell.x }); }
+      if (uv && !this.own) { const { t, l, ...info } = this.now; void t; void l; this.part({ ...info, url: m.modell.x, farbton: m.flaechen?.alles?.farbe ? dye(this.st, m.flaechen.alles.farbe, body) : null }); }
       if (fine) {
         // Viele Dreiecke: einmal ausrechnen und behalten, solange Platz und Stil gleich bleiben
-        const key = [o.x, o.y, o.z, o.rot, m.w, m.h, m.d, neon, this.group, this.own ?? ""].join(), cache = (this.fine ??= new Map()), kept = cache.get(m.modell);
+        const key = [o.x, o.y, o.z, o.rot, m.w, m.h, m.d, neon, this.group, this.own ?? "", JSON.stringify(m.flaechen ?? "")].join(), cache = (this.fine ??= new Map()), kept = cache.get(m.modell);
         let data = kept?.key === key ? kept.data : null;
         if (!data) {
           const out = new Float32Array(idx.length * 11), P = new Float32Array(p.length); for (let i = 0; i < p.length / 3; i++) P.set(at(i), i * 3);
+          const teile = !uv && m.flaechen ? modelGroups(m.modell) : null, neu = teile?.groups.map((g, i) => { const z = m.flaechen[`c${i}`]; return z ? this.stuff(z.farbe || STUFFS[z.art]?.[2] == null ? { ...z, farbe: z.farbe ?? `#${g.c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}` } : { ...z, farbe: `#${g.c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}` }, "body") : null; });
+          const glanz = uv && m.flaechen?.alles?.art ? { glatt: 0.1, holz: 0.15, stoff: 0, leder: 0.5, metall: 0.65, chrom: 1, stein: 0.35, lack: 0.92, glas: 1 }[m.flaechen.alles.art] : null;
           for (let t = 0, w = 0; t < idx.length; t += 3) {
-            const f = fn[t / 3], fr = real(f), q = uv ? 0 : tint[t / 3] * 4, rgb = uv ? this.own : this.own ?? [0, 1, 2].map((n) => { const v = pal[q + n] / 255; return neon ? v * 0.5 + body[n] * 0.4 : v; }), mat = uv ? (this.own ? 7.35 : neon ? 9.5 : 9) : 7 + (pal[q + 3] / 255) * 0.9;
-            for (let j = 0; j < 3; j++) { const i = idx[t + j] * 3, l = Math.hypot(vn[i], vn[i + 1], vn[i + 2]) || 1, soft = (vn[i] * f[0] + vn[i + 1] * f[1] + vn[i + 2] * f[2]) / l > 0.72, N = soft ? real([vn[i], vn[i + 1], vn[i + 2]]) : fr; out[w++] = P[i]; out[w++] = P[i + 1]; out[w++] = P[i + 2]; out[w++] = N[0]; out[w++] = N[1]; out[w++] = N[2]; if (rgb) { out[w++] = rgb[0]; out[w++] = rgb[1]; out[w++] = rgb[2]; } else { const e = idx[t + j]; out[w++] = uv[e * 2] / 65535; out[w++] = uv[e * 2 + 1] / 65535; out[w++] = sheen[e] / 255; } out[w++] = mat; out[w++] = this.group; }
+            const other = neu?.[teile.of[tint[t / 3]]];
+            const f = fn[t / 3], fr = real(f), q = uv ? 0 : tint[t / 3] * 4, rgb = other ?? (uv ? this.own : this.own) ?? (uv ? null : [0, 1, 2].map((n) => { const v = pal[q + n] / 255; return neon ? v * 0.5 + body[n] * 0.4 : v; })), mat = other ? other.glas ? 7.9 : other.mat ?? 0 : uv ? (this.own ? 7.35 : neon ? 9.5 : 9) : 7 + (pal[q + 3] / 255) * 0.9;
+            for (let j = 0; j < 3; j++) { const i = idx[t + j] * 3, l = Math.hypot(vn[i], vn[i + 1], vn[i + 2]) || 1, soft = (vn[i] * f[0] + vn[i + 1] * f[1] + vn[i + 2] * f[2]) / l > 0.72, N = soft ? real([vn[i], vn[i + 1], vn[i + 2]]) : fr; out[w++] = P[i]; out[w++] = P[i + 1]; out[w++] = P[i + 2]; out[w++] = N[0]; out[w++] = N[1]; out[w++] = N[2]; if (rgb) { out[w++] = rgb[0]; out[w++] = rgb[1]; out[w++] = rgb[2]; } else { const e = idx[t + j]; out[w++] = uv[e * 2] / 65535; out[w++] = uv[e * 2 + 1] / 65535; out[w++] = glanz ?? sheen[e] / 255; } out[w++] = mat; out[w++] = this.group; }
           }
           data = out; cache.set(m.modell, { key, data }); if (cache.size > 24) cache.delete(cache.keys().next().value);
         }
@@ -505,10 +577,12 @@
         this.group = r?.group ?? -1;
         this.o = { x: m.x, y: m.y, z: m.z, rot: m.rot, tilt: m.tilt };
         const high = m.y > 1.6 || deck, last = this.now;
-        if (!(last.kind === "stuff" && last.room === r && last.high === high && !last.url)) this.part({ kind: "stuff", room: r, high });
+        if (!(last.kind === "stuff" && last.room === r && last.high === high && last.url == null)) this.part({ kind: "stuff", room: r, high });
         this.own = m.farbe ? hex(m.farbe) : null;
         this.skin = m.foto && !high ? { w: m.w, d: m.d, h: m.h, vorn: m.foto.vorn ? [] : null, oben: m.foto.oben ? [] : null } : null;
-        this.furniture(m);
+        this.klar = this.bild = null; this.furniture(m);
+        if (this.bild) { this.part({ kind: "stuff", room: r, high: false, url: this.bild.url }).t = this.bild.t; this.bild = null; }
+        if (this.klar) { this.part({ kind: "stuff", room: r, high: false, url: "", a: 0.4 }).t = this.klar; this.klar = null; }
         const skin = this.skin;
         this.own = this.skin = null;
         for (const side of ["vorn", "oben"]) if (skin?.[side]?.length) { const p = this.part({ kind: "stuff", room: r, high: false, url: m.foto[side] }); p.t = skin[side]; }
@@ -709,7 +783,12 @@
     fixtures(rooms) {
       for (const r of rooms) for (const l of r.lamps ?? []) {
         const s = l.spot ?? {}, below = this.floor.boxes.filter((b) => b.y < 0.1 && Math.abs(b.x - l.x) < b.w / 2 + 0.05 && Math.abs(b.z - l.z) < Math.max(b.d, 0.3) / 2 + 0.05).reduce((m, b) => Math.max(m, b.h), 0);
-        if (s.type && !/^(lamp_|led_)/.test(s.type)) { l.y = (s.y ?? 0) + (s.h ?? 1) * 0.6; continue; }
+        if (s.type && !/^(lamp_|led_)/.test(s.type)) {
+          l.y = (s.y ?? 0) + (s.h ?? 1) * 0.6; l.umriss = null; l.leib = 0;
+          // Eigenes Modell: Licht im Leuchtkörper, antippbar ist die ganze Leuchte
+          const b = this.floor.boxes.find((q) => q.modell && Math.abs(q.x - s.x) < 0.001 && Math.abs(q.z - s.z) < 0.001 && Math.abs(q.h - s.h) < 0.001);
+          if (b) try { const o = lampOutline(b.modell), co = Math.cos(b.rot), si = Math.sin(b.rot), to = (q) => [b.x + q.x * b.w * co - q.z * b.d * si, b.y + q.y * b.h, b.z + q.x * b.w * si + q.z * b.d * co]; [l.x, l.y, l.z] = to(o.light); l.leib = o.leib ? (Math.hypot(((o.leib[1] - o.leib[0]) / 2 + 0.02) * b.h, (o.leib[2] * Math.max(b.w, b.d)) / 2) * 1.02) ** 2 : 0; l.umriss = o.bands.map((q) => ({ p: to(q), r: Math.max(q.w * b.w, q.d * b.d) / 2 })); } catch { /* unlesbares Modell: Mitte genügt */ }
+          continue; }
         const kind = s.type ?? "lamp_ceiling", base = s.y ?? (kind === "lamp_table" ? below : kind === "lamp_wall" ? 1.75 : kind === "led_strip" ? 0.1 : kind === "lamp_floor" ? 0 : 1.95);
         this.group = r.group;
         this.o = { x: l.x, y: base, z: l.z, rot: s.rot ?? 0, tilt: s.tilt, soft: true };
@@ -766,7 +845,7 @@
       gl.uniform1f(u.ambient, st.ambient * (sun ? (st.day ? 1.02 + 0.75 * (1 - sun[3] / 0.8) : 1.05) : 1)); gl.uniform4fv(u.sun, sun ?? [0, 1, 0, 0]); gl.uniform3fv(u.eye, eye ?? [0, 50, 0]); gl.uniform4fv(u.fog, fog ?? [0, 0, 0, 0]); gl.uniform1f(u.snow, snow ?? 0); gl.uniform1f(u.planks, st.planks); gl.uniform3fv(u.paper, st.day ? st.bg : [-1, 0, 0]);
       const on = lights.slice(0, 24);
       gl.uniform1i(u.count, on.length);
-      if (on.length) { gl.uniform3fv(u.lp, on.flatMap((l) => l.p)); gl.uniform3fv(u.lc, on.flatMap((l) => l.c)); gl.uniform1fv(u.lg, on.map((l) => l.g)); gl.uniform1fv(u.ll, on.map((l) => l.layer)); }
+      if (on.length) { gl.uniform3fv(u.lp, on.flatMap((l) => l.p)); gl.uniform3fv(u.lc, on.flatMap((l) => l.c)); gl.uniform1fv(u.lg, on.map((l) => l.g)); gl.uniform1fv(u.ll, on.map((l) => l.layer)); gl.uniform1fv(u.lr, on.map((l) => l.r2 ?? 0)); }
       gl.uniform1i(u.tex, 0); gl.uniform1i(u.mask, 1); gl.uniform4fv(u.mb, this.box2); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.shades); gl.activeTexture(gl.TEXTURE0);
       this.move(null);
       let moving = false;
@@ -811,7 +890,7 @@
       const paint = (p, lines, a) => {
         const r = p.room, dim = r ? 0.35 + 0.65 * vis(r) : p.kind === "wall" && focus && p.A !== focus && p.B !== focus ? 0.5 : 1;
         gl.uniform1f(u.dim, dim); gl.uniform1f(u.alpha, a); gl.uniform1f(u.up, p.down ?? (p.lift ?? 0) * spread * LIFT);
-        if (p.url) gl.bindTexture(gl.TEXTURE_2D, this.photo(p.url));
+        if (p.url) { gl.bindTexture(gl.TEXTURE_2D, this.photo(p.url)); const c = p.farbton; gl.uniform4f(u.tc, ...(c ?? [0, 0, 0]), c ? this.hell?.get(p.url) ?? 0.5 : 0); }
         if (lines) gl.drawArrays(gl.LINES, p.l0, p.ln); else gl.drawArrays(gl.TRIANGLES, p.t0, p.tn);
       };
       gl.uniform1f(u.glow, 0);
@@ -1228,6 +1307,21 @@
     return { size, tris: out.tri.length / 3, data: { p: b64(new Uint8Array(p.buffer)), c: b64(c), i: b64(new Uint8Array(Uint16Array.from(out.tri).buffer)) } };
   }
 
+  /**
+   * Umriss einer Leuchte als Modell: Mitte und Radius je Höhenband, dazu der Leuchtkörper. Das ist der dickste
+   * zusammenhängende Teil, bei einer Hängeleuchte also die Kugel und nicht Kabel oder Baldachin. Alles in Anteilen von 0 bis 1.
+   */
+  const outlines = new WeakMap();
+  function lampOutline(d) {
+    if (outlines.has(d)) return outlines.get(d);
+    const { p, idx } = unpackModel(d), N = 48, lo = Array.from({ length: N }, () => [9, 9]), hi = Array.from({ length: N }, () => [-9, -9]), put = (y, x, z) => { const b = clamp(Math.floor(y * N), 0, N - 1); lo[b][0] = Math.min(lo[b][0], x); hi[b][0] = Math.max(hi[b][0], x); lo[b][1] = Math.min(lo[b][1], z); hi[b][1] = Math.max(hi[b][1], z); }, at = (i) => [(p[i * 3 + 1] / 32767 + 1) / 2, p[i * 3] / 65534, p[i * 3 + 2] / 65534];
+    for (let t = 0; t < idx.length; t += 3) for (let j = 0; j < 3; j++) { const a = at(idx[t + j]), b = at(idx[t + ((j + 1) % 3)]), n = Math.max(1, Math.ceil(Math.abs(a[0] - b[0]) * N * 1.5)); for (let k = 0; k <= n; k++) { const q = a.map((v, i) => v + ((b[i] - v) * k) / n); put(...q); } }
+    const bands = lo.map((l, i) => (l[0] > 8 ? null : { y: (i + 0.5) / N, x: (l[0] + hi[i][0]) / 2, z: (l[1] + hi[i][1]) / 2, w: hi[i][0] - l[0], d: hi[i][1] - l[1] })), size = (b) => (b ? b.w * b.d : 0), most = Math.max(...bands.map(size));
+    let best = null, now = null; bands.forEach((b) => { if (size(b) > most * 0.2) { (now ??= { m: 0, y: 0, x: 0, z: 0, a: b.y, w: 0 }).m += size(b); now.b = b.y; now.w = Math.max(now.w, Math.sqrt(size(b))); now.y += b.y * size(b); now.x += b.x * size(b); now.z += b.z * size(b); if (!best || now.m > best.m) best = now; } else now = null; });
+    const out = { bands: bands.filter(Boolean), leib: best ? [best.a, best.b, best.w] : null, light: best ? { y: best.y / best.m, x: best.x / best.m, z: best.z / best.m } : { y: 0.6, x: 0, z: 0 } };
+    outlines.set(d, out); return out;
+  }
+
   const unpacked = new WeakMap();
   /** Entpackt ein gespeichertes Modell: Dreiecke mit weichen oder harten Kanten und die sichtbaren Kantenlinien. */
   function unpackModel(d) {
@@ -1280,7 +1374,7 @@
       ...pick(f, ["id", "name", "height", "elevation"]), id: f.id ?? uid(),
       rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand", "ohne", "anstrich", "boden"]) })),
       openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style", "blatt", "contact", "contact_invert", "cover", "position_inverted", "hinge", "swing", "stand"]) })),
-      furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = (/^light\./.test(m.entity ?? "") ? m.entity : Object.entries(m).find(([k, v]) => k !== "schalter" && typeof v === "string" && /^light\./.test(v))?.[1]); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "neigung", "mount_y", "name", "farbe", "foto", "modell", "strom", "schalter", "aus"]), ...(light ? { entity: light } : {}) }; }),
+      furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = (/^light\./.test(m.entity ?? "") ? m.entity : Object.entries(m).find(([k, v]) => k !== "schalter" && typeof v === "string" && /^light\./.test(v))?.[1]); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "neigung", "flaechen", "geraet", "mount_y", "name", "farbe", "foto", "modell", "strom", "schalter", "aus"]), ...(light ? { entity: light } : {}) }; }),
       placements: (f.placements ?? []).map((p) => ({ id: uid(), ...pick(p, ["id", "entity_id", "x", "z", "y", "mount", "name", "strom"]) })),
       walls: (f.walls ?? []).map((w) => ({ id: uid(), ...pick(w, ["id", "a", "b", "thickness", "height"]) })),
       outdoor: (f.outdoor ?? []).filter((o) => o.area_id).map((o) => pick(o, ["id", "name", "area_id", "points"])),
@@ -1718,7 +1812,7 @@
     constructor(card, plan) {
       this.card = card;
       this.doc = tidyPlan(plan);
-      if (card._strom) this.doc.strom = true;
+      if (card._config.strom ?? card._raw?.strom) this.doc.strom = true;
       this.doc.stil = card._config.stil ?? card._raw?.stil ?? "neon";
       if (!this.doc.floors.length) this.doc.floors.push(this.emptyFloor("Erdgeschoss"));
       this.at = Math.max(0, this.doc.floors.findIndex((f) => f.id === card._floor?.id));
@@ -1883,6 +1977,8 @@
           this.num("Breite", () => it.w, size("w"), { min: 1 }), this.num("Tiefe", () => it.d, size("d"), { min: 1 }), !lamp && this.num("Höhe", () => it.h, size("h"), { min: 1, max: 400 }),
           this.num("Über Boden", () => it.mount_y ?? (lamp ? { lamp_ceiling: 1.95, lamp_wall: 1.75 }[it.type] ?? 0 : 0), (v) => (it.mount_y = v), { max: 400 }),
           this.num("Drehung", () => it.rotation ?? 0, (v) => (it.rotation = v), { max: 360, unit: "Grad", f: 1 }),
+          it.type === "tv" && this.select("Zeigt an", [["", "automatisch: Gerät im Raum"], ["-", "nichts"], ...Object.values(this.card._hass.states).filter((s) => s.entity_id.startsWith("media_player.")).map((s) => [s.entity_id, s.attributes.friendly_name ?? s.entity_id]).sort((a, b) => a[1].localeCompare(b[1], "de"))], () => it.geraet, (v) => { v ? (it.geraet = v) : delete it.geraet; }, true),
+          !lamp && this.el("div", { className: "wrap" }, this.btn("Farben und Material", () => { this.outside = false; this.tool = "stuff"; this.greif = it.id; this.act("look"); }, "", "mdi:palette-swatch")),
           !lamp && this.color("Farbe", () => it.farbe ?? it.foto?.farbe, (v) => (it.farbe = v), "#a9784a"),
           !lamp && this.text("Eigener Name", () => it.name, (v) => (it.name = v || undefined)),
           !lamp && this.select("Leuchtet mit", [["", "nichts"], ...this.lights().slice(1)], () => it.entity, (v) => (v ? (it.entity = v) : delete it.entity), true),
@@ -2490,7 +2586,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
   /** Ampel für die Raumluft: grün, gelb, rot. */
   const LUFT = ["#4fd08a", "#ffc53d", "#ff5c4d"];
-  const LIVE = { wetter: ["Wetter", "mdi:weather-partly-cloudy"], energie: ["Energie", "mdi:solar-power"], auto: ["Auto", "mdi:car-electric"], haushalt: ["Haushalt", "mdi:broom"], musik: ["Musik", "mdi:speaker"], kamera: ["Kameras", "mdi:cctv"], pumpe: ["Wärmepumpe", "mdi:heat-pump"] };
+  const LIVE = { wetter: ["Wetter", "mdi:weather-partly-cloudy"], energie: ["Energie", "mdi:solar-power"], auto: ["Auto", "mdi:car-electric"], haushalt: ["Haushalt", "mdi:broom"], musik: ["Musik", "mdi:speaker"], kamera: ["Kameras", "mdi:cctv"], pumpe: ["Wärmepumpe", "mdi:heat-pump"], licht: ["Licht", "mdi:lightbulb-group"] };
   const SKY = {
     "clear-night": ["Klare Nacht", "mdi:weather-night", 0.05], cloudy: ["Bewölkt", "mdi:weather-cloudy", 0.9], fog: ["Nebel", "mdi:weather-fog", 0.8], hail: ["Hagel", "mdi:weather-hail", 0.95], lightning: ["Gewitter", "mdi:weather-lightning", 0.95],
     "lightning-rainy": ["Gewitter mit Regen", "mdi:weather-lightning-rainy", 1], partlycloudy: ["Teils bewölkt", "mdi:weather-partly-cloudy", 0.45], pouring: ["Starkregen", "mdi:weather-pouring", 1], rainy: ["Regen", "mdi:weather-rainy", 0.9], snowy: ["Schnee", "mdi:weather-snowy", 0.9],
@@ -2844,6 +2940,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     /** Zeigt den Entwurf in 3D, ohne zu speichern. */
     _preview(doc, id) {
+      this._choice(false);
       const ed = this._editor;
       ed.showing = true;
       this._loads = (this._loads ?? 0) + 1;
@@ -2866,7 +2963,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       bar.append(back, brush, stuff, wire, save); bar.classList.toggle("eng", this._w < 640);
       this._card.append(bar);
       if (ed.paint) { ed.paint = false; this._paintMode(true, brush); }
-      if (ed.tool) { const t = ed.tool; ed.tool = null; this._editMode(t); }
+      if (ed.tool) { const t = ed.tool, id = ed.greif; ed.tool = ed.greif = null; this._editMode(t); if (id && this._werk) { this._werk.look = true; this._editPick(id); } }
     }
 
     /* ---- Streichen in 3D ---- */
@@ -3110,7 +3207,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           ],
           marks: (f.placements ?? []).filter((p) => p.entity_id && !p.entity_id.startsWith("light.")).map((p) => ({ id: p.entity_id, x: p.x, y: p.y ?? undefined, z: p.z, name: p.name, strom: p.strom, room: rooms.find((r) => inside([p.x, p.z], r.pts)) ?? rooms.find((r) => [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([a, c]) => inside([p.x + a, p.z + c], r.pts))) ?? null })).concat((f.furniture ?? []).filter((m) => m.strom).map((m) => ({ id: m.strom, strom: m.strom, thing: true, name: m.name || KIND[m.type]?.[0], x: m.x, y: (m.mount_y ?? 0) + Math.min(m.h, 2.2) + 0.15, z: m.z, room: rooms.find((r) => inside([m.x, m.z], r.pts)) ?? null }))),
           boxes: (f.furniture ?? []).filter((m) => m.w > 0 && m.d > 0 && m.h > 0 && !m.show_if && !/^(lamp_|led_)/.test(m.type) && rooms.some((r) => inside([m.x, m.z], r.pts)))
-            .map((m) => ({ type: m.type, x: m.x, y: m.mount_y ?? 0, z: m.z, w: m.w, d: m.d, h: m.h, rot: ((m.rotation || 0) * Math.PI) / 180, ...(m.neigung ? { tilt: (m.neigung * Math.PI) / 180 } : {}), farbe: m.farbe ?? m.foto?.farbe, foto: m.foto, modell: b.modelle?.[m.modell] })),
+            .map((m) => ({ type: m.type, geraet: m.geraet, x: m.x, y: m.mount_y ?? 0, z: m.z, w: m.w, d: m.d, h: m.h, rot: ((m.rotation || 0) * Math.PI) / 180, ...(m.neigung ? { tilt: (m.neigung * Math.PI) / 180 } : {}), farbe: m.farbe ?? m.foto?.farbe, flaechen: m.flaechen, foto: m.foto, modell: b.modelle?.[m.modell] })),
         };
       }).filter((f) => f.rooms.length);
     }
@@ -3185,7 +3282,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this._watch = this._floors.flatMap((f) => (f.marks ?? []).map((m) => m.id)).filter(Boolean).concat("sun.sun");
       this._linked = (this._linked ?? 0) + 1;
       const meters = (this._meters = findMeters(this._hass)), powerOf = (id) => (id && states[id]?.attributes.device_class === "power" ? id : meters.get(entities[id]?.device_id)?.power ?? null), meterName = new Map([...meters.values()].map((m) => [m.power, m.name]));
-      this._strom = this._editor?.showing ? !!this._editor.doc.strom : (this._config.strom ?? this._raw?.strom ?? false);
+      this._strom = this._editor?.showing ? !!this._editor.doc.strom : (this._mine().werte ?? this._config.strom ?? this._raw?.strom ?? false);
       // Ein platziertes Messgerät zählt in dem Raum, in dem es steht
       const metered = new Map();
       for (const f of this._floors) for (const m of f.marks ?? []) { if (m.sun) continue; m.power = m.strom ?? powerOf(m.id); if (m.power && m.room) metered.set(m.power, m.room); }
@@ -3285,7 +3382,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       }
       this._linkHoles();
       this._linkLive();
-      if (this._room) this._openPanel(); else if (this._topic === "geraet") this._hass.states[this._one?.id] ? this._openTopic("geraet") : this._leave(); else if (this._topic) this._live[this._topic] || this._topic === "energie" || this._topic === "haushalt" ? this._openTopic(this._topic) : this._leave();
+      if (this._room) this._openPanel(); else if (this._topic === "geraet") this._hass.states[this._one?.id] ? this._openTopic("geraet") : this._leave(); else if (this._topic) this._live[this._topic] || this._topic === "energie" || this._topic === "haushalt" || this._topic === "licht" ? this._openTopic(this._topic) : this._leave();
     }
 
     /** Verknüpft Türen und Fenster mit Sensoren und Jalousien: aus dem Editor, sonst nach Namen und Lage. */
@@ -3450,6 +3547,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
 
     _enter(room) {
+      this._choice(false);
       this._room = room; this._topic = null; this._card.classList.remove("topic", "pick");
       this._openPanel();
       this._refresh();
@@ -3480,10 +3578,13 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         b.className = "floor";
         b.append(f.name, n);
         b.onclick = () => { this._floor = f; this._room = this._topic = null; if (this._brush) { const q = this._card.querySelector(".draft [aria-pressed]"); setTimeout(() => this._paintMode(true, q)); } if (this._werk) { const k = this._werk.kind; setTimeout(() => this._editMode(k)); } this._card.classList.remove("open", "topic"); this._roomNav(); this._refresh(); this._fly(this._home(), true); };
-        if (f.outside) { b.classList.add("whole"); b.setAttribute("aria-label", "Haus von außen"); b.replaceChildren(this._icon("mdi:home"), n); }
+        if (f.outside) { b.classList.add("whole"); b.setAttribute("aria-label", "Haus von außen"); this._holdable(b, () => this._dark()); b.replaceChildren(this._icon("mdi:home"), n); }
         top.append(b);
         return { f, b, n };
       });
+      if (!this._editor?.showing && this._source !== "raster") {
+        const e = document.createElement("button"); e.className = "floor pen anz"; e.append(this._icon("mdi:tune-variant")); e.setAttribute("aria-label", "Anzeige einstellen"); e.setAttribute("aria-pressed", String(!!this._wahl)); e.onclick = () => this._choice(!this._wahl); top.append(e);
+      }
       if (this._hass.user?.is_admin && this._config.editor !== false && !this._config.grundriss && !this._editor) {
         const e = document.createElement("button");
         e.className = "floor pen";
@@ -3550,7 +3651,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           for (const r of v) { r.w.textContent = r.v === null ? "keine Daten" : wattText(r.v); r.bar.style.setProperty("--p", `${clamp(((r.v ?? 0) / top) * 100, 0, 100)}%`); r.bar.style.setProperty("--w", (r.v ?? 0) >= 1500 ? "#ff7f5c" : (r.v ?? 0) >= 200 ? "#ffc871" : "#8fd3ff"); }
         });
       }
-      if (room.air && this._liveConf().luft !== false) this._luftBox(el, room);
+      if (room.air && this._show("co2")) this._luftBox(el, room);
       const open = el("p", "note");
       this._list.append(open);
       this._rows.push(() => {
@@ -3672,6 +3773,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         this._rows.forEach((f) => f());
       } else if (this._topic) this._rows.forEach((f) => f());
       this._dock();
+      this._screens();
       this._frame();
     }
 
@@ -3716,7 +3818,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         }
         let [x, y] = this._pt(m.x, (m.y ?? markHeight(this._hass, m.id)) + (m.rolle === "pv" ? up * this._floor.data.floors.length : 0), m.z);
         if (m.kind === "etage") x = Math.min(x + b.offsetWidth * 0.35, this._w - b.offsetWidth / 2 - 8); const away = this._room && m.room !== this._room;
-        b.hidden = away || m.weg || (this._floor.outside && this._apart && m.kind !== "etage" && m.rolle !== "pv") || (m.rolle === "netz" && up > 1) || (m.wand && this._behind([m.x, 1.5, m.z])) || (this._topic && this._topic !== "geraet" && this._topic !== m.kind) || (m.thing && !this._strom) || x < -40 || y < -40 || x > this._w + 40 || y > this._h + 40;
+        b.hidden = away || m.weg || (m.kind !== "etage" && !m.fertig && !this._show("symbole")) || (this._floor.outside && this._apart && m.kind !== "etage" && m.rolle !== "pv") || (m.rolle === "netz" && up > 1) || (m.wand && this._behind([m.x, 1.5, m.z])) || (this._topic && this._topic !== "geraet" && this._topic !== m.kind) || (m.thing && !this._strom) || x < -40 || y < -40 || x > this._w + 40 || y > this._h + 40;
         b.tabIndex = this._room || m.kind ? 0 : -1;
         q.at = null;
         if (b.hidden) continue;
@@ -3734,7 +3836,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     /** Luftgüte eines Raums nach CO₂: 0 gut, 1 bald lüften, 2 lüften. */
     _luft(room) {
-      const c = this._liveConf(); if (!room?.air || c.luft === false) return null;
+      const c = this._liveConf(); if (!room?.air || !this._show("co2")) return null;
       const v = parseFloat(this._hass.states[room.air]?.state); if (!Number.isFinite(v)) return null;
       const gelb = c.luft_gelb ?? 1000, rot = c.luft_rot ?? 1500, stufe = v > rot ? 2 : v >= gelb ? 1 : 0;
       return { v, gelb, rot, stufe, text: `${Math.round(v).toLocaleString("de-DE")} ppm`, wort: ["Gute Luft", "Bald lüften", "Bitte lüften"][stufe], farbe: LUFT[stufe] };
@@ -3743,7 +3845,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     _luftHaus() { return Math.max(0, ...this._floors.flatMap((f) => (f.outside ? [] : f.rooms)).map((r) => this._luft(r)?.stufe ?? 0)); }
     /** Farbe und Deckkraft je Schicht für den Schein ums Haus; unter Gelb gibt es keinen. */
     _luftTint() {
-      const l = this._brush || this._werk ? 0 : this._luftHaus(); if (!l) return null;
+      const l = this._brush || this._werk || !this._show("schein") ? 0 : this._luftHaus(); if (!l) return null;
       const calm = matchMedia("(prefers-reduced-motion:reduce)").matches, day = !!STYLES[this._style()].day, wave = calm ? 0 : Math.sin((Date.now() / 3200) * Math.PI * 2);
       return l === 1 ? [1, 0.6, 0, day ? 0.014 : 0.01] : [1, 0.16, 0.1, (day ? 0.018 : 0.015) + 0.007 * wave];
     }
@@ -3890,7 +3992,46 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     /* ---------- Zeichnen ---------- */
 
-    _style() { const s = this._editor?.showing ? this._editor.doc.stil : this._config.stil ?? this._raw?.stil; return s === "auto" ? (this._isDay() ? "hell" : "wohnlich") : STYLES[s] ? s : "neon"; }
+    /** Eigene Auswahl dieses Geräts, was der Plan zeigt; der Plan selbst bleibt für alle gleich. */
+    _mine() {
+      if (this._editor?.showing) return {};
+      if (!this._own) { try { this._own = JSON.parse(localStorage.getItem("raumblick-anzeige") ?? "{}") ?? {}; } catch { this._own = {}; } }
+      return this._own;
+    }
+    _show(key) {
+      const v = this._mine()[key]; if (v !== undefined) return v;
+      const c = this._liveConf(); return key === "leitung" ? c.fluss !== false : key === "verteilung" ? c.fluss !== false && c.verbraucher !== false : key === "werte" ? !!this._strom : key === "co2" ? c.luft !== false : true;
+    }
+    _setMine(key, v) {
+      const o = this._mine(); if (v === undefined) delete o[key]; else o[key] = v;
+      try { localStorage.setItem("raumblick-anzeige", JSON.stringify(o)); } catch { /* gilt dann bis zum Neuladen */ }
+      if (key === "stil") this._built = null; this._link(); this._refresh(); this._frame();
+    }
+    /** Auswahl „Anzeige“: schaltet sofort um, das Haus bleibt dabei sichtbar. */
+    _choice(on) {
+      this._wahl?.remove(); this._wahl = null; this.shadowRoot.querySelector(".anz")?.setAttribute("aria-pressed", String(!!on)); if (!on) return;
+      const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; if (tag === "button") n.type = "button"; return n; };
+      const box = (this._wahl = el("section", "wahl")), head = el("div", "head"), x = el("button", "x"), roll = el("div", "rolle"), syncs = [], sync = () => syncs.forEach((f) => f());
+      x.append(this._icon("mdi:close")); x.setAttribute("aria-label", "Schließen"); x.onclick = () => this._choice(false); head.append(el("h2", "", "Anzeige"), el("span"), x); box.append(head, roll);
+      const part = (t) => roll.append(el("h3", "", t)), put = (key, icon, text) => { const b = el("button", "schalt"); b.setAttribute("role", "switch"); b.append(this._icon(icon), el("span", "", text), el("span", "sw")); b.onclick = () => { this._setMine(key, !this._show(key)); sync(); }; syncs.push(() => { const v = this._show(key); b.classList.toggle("on", v); b.setAttribute("aria-checked", String(v)); }); roll.append(b); return b; };
+      const pick = (list, read, write) => { const bar = el("div", "chips"); for (const [v, t] of list) { const b = el("button", "", t); b.onclick = () => { write(v); sync(); }; syncs.push(() => b.setAttribute("aria-pressed", String(read() === v))); bar.append(b); } roll.append(bar); return bar; };
+      const rooms = this._floors.flatMap((f) => (f.outside ? [] : f.rooms)), L = this._live ?? {};
+      part("Strom");
+      if (L.pv || L.netz || L.box) put("leitung", "mdi:transmission-tower", "Hauptleitungen (Solar, Netz, Auto)");
+      put("verteilung", "mdi:source-branch", "Verteilung zu den Verbrauchern");
+      const ab = pick([[50, "ab 50 W"], [100, "100 W"], [300, "300 W"], [1000, "1 kW"]], () => this._mine().ab ?? this._liveConf().fluss_ab ?? 100, (v) => this._setMine("ab", v)); syncs.push(() => { ab.hidden = !this._show("verteilung"); });
+      put("werte", "mdi:flash", "Verbrauch in Watt");
+      part("Räume");
+      put("namen", "mdi:format-text", "Raumnamen"); if (rooms.some((r) => r.temp)) put("temp", "mdi:thermometer", "Temperaturen");
+      if (rooms.some((r) => r.air)) { put("co2", "mdi:molecule-co2", "CO₂-Wert"); put("schein", "mdi:home-alert-outline", "Leuchten ums Haus bei schlechter Luft"); }
+      part("Plan");
+      put("symbole", "mdi:map-marker-outline", "Gerätesymbole"); put("leiste", "mdi:dock-bottom", "Leiste unten");
+      if (this._floors[0]?.outside) { if (this._liveConf().sonne !== false) put("sonne", "mdi:weather-sunny", "Sonnenbahn"); put("wetter", "mdi:weather-snowy-rainy", "Regen und Schnee"); }
+      part("Stil"); pick([[undefined, "Wie im Plan"], ["auto", "Tag und Nacht"], ["hell", "Tag"], ["wohnlich", "Abend"], ["neon", "Neon"], ["modell", "Modell"]], () => this._mine().stil, (v) => this._setMine("stil", v));
+      const back = el("div", "chips"), all = el("button", "", "Alles zurücksetzen"); all.onclick = () => { for (const k of Object.keys(this._mine())) delete this._own[k]; this._setMine("stil", undefined); sync(); }; back.append(all); roll.append(el("p", "note", "Gilt nur auf diesem Gerät. So kann das Tablet mehr zeigen als das Handy."), back);
+      sync(); this._card.append(box);
+    }
+    _style() { const s = this._editor?.showing ? this._editor.doc.stil : this._mine().stil ?? this._config.stil ?? this._raw?.stil; return s === "auto" ? (this._isDay() ? "hell" : "wohnlich") : STYLES[s] ? s : "neon"; }
     /** Tag ist von kurz vor Sonnenaufgang bis kurz nach Sonnenuntergang (bürgerliche Dämmerung). */
     _isDay() { const s = this._hass?.states["sun.sun"], e = s?.attributes.elevation, h = new Date().getHours(); return typeof e === "number" ? e > -4 : s ? s.state === "above_horizon" : h >= 7 && h < 19; }
 
@@ -3943,7 +4084,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const [x, y] = this._pt(l.x, l.y ?? 1.8, l.z);
         l.hit = [x, y];
         if (!v) continue;
-        lights.push({ p: [l.x, l.y ?? 1.8, l.z], c: col.map((q) => ((q / 255) * (this._style() === "neon" ? 3.6 : 2.2) * v) / Math.sqrt(share)), g: r.group ?? 0, layer: l.layer ?? 0, own: r === this._room });
+        lights.push({ p: [l.x, l.y ?? 1.8, l.z], c: col.map((q) => ((q / 255) * (this._style() === "neon" ? 3.6 : 2.2) * v) / Math.sqrt(share)), g: r.group ?? 0, layer: l.layer ?? 0, own: r === this._room, r2: l.umriss ? l.leib : 0 });
         halos.push({ x, y, v: v * (0.25 + 0.75 * (r.vis ?? 1)), c: col });
       }
       lights.sort((a, b) => b.own - a.own);
@@ -3964,7 +4105,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this._markPlaces();
       this._labels();
       // Rot atmet langsam; dafür reichen wenige Bilder je Sekunde
-      clearTimeout(this._luftT); if (!document.hidden && !this._brush && !this._werk && !matchMedia("(prefers-reduced-motion:reduce)").matches && this._luftHaus() === 2) this._luftT = setTimeout(() => this.isConnected && this._frame(), 90);
+      clearTimeout(this._luftT); if (!document.hidden && !this._brush && !this._werk && this._show("schein") && !matchMedia("(prefers-reduced-motion:reduce)").matches && this._luftHaus() === 2) this._luftT = setTimeout(() => this.isConnected && this._frame(), 90);
       return more || swinging || pulling;
     }
 
@@ -3975,16 +4116,26 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const placed = new Set((this._marks ?? []).map((q) => q.m.power).filter(Boolean));
       const used = (this._marks ?? []).filter((q) => q.at).map(({ at, b }) => { const w = b.offsetWidth || 26, h = b.offsetHeight || 26; return { x: at.x - w / 2, y: at.y - h / 2, w, h }; });
       const luftOf = (r) => this._luft(r)?.stufe ?? 0, big = this._w < 620 ? 13 : 15, sizes = [big, big - 1.5, big - 3], area = (r) => (r.area2 ??= Math.abs(r.pts.reduce((q, [x, z], i) => { const [u, w] = r.pts[(i + 1) % r.pts.length]; return q + x * w - u * z; }, 0)));
+      for (const b of this._floor.schirme ?? []) b.schild = null;
+      // Von weitem ist der Bildschirm zu klein zum Lesen: Dann steht der Titel darüber
+      if (this._show("symbole") && !this._brush && !this._werk && !this._room && !(this._topic && this._topic !== "geraet")) for (const b of this._floor.schirme ?? []) {
+        const s = this._hass.states[b.schirm]; if (!["playing", "paused"].includes(s?.state)) continue; const co = Math.cos(b.rot) * b.w / 2, si = Math.sin(b.rot) * b.w / 2, p = this._pt(b.x - co, b.y, b.z - si), q = this._pt(b.x + co, b.y, b.z + si), m = this._pt(b.x, b.y + b.h, b.z); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 110) continue;
+        let t = s.attributes.media_title ?? s.attributes.app_name; if (!t) continue; g.font = `600 ${big - 1}px Roboto,system-ui,sans-serif`; const most = 150; if (g.measureText(t).width > most) { while (g.measureText(`${t}…`).width > most) t = t.slice(0, -1); t = `${t.trimEnd()}…`; }
+        const w = g.measureText(t).width + 38, h = 26, x = clamp(m[0], w / 2 + 4, this._w - w / 2 - 4), y = m[1] - 20; if (m[1] < 70 || m[1] > this._h) continue;
+        used.push({ x: x - w / 2, y: y - h / 2, w, h }); b.schild = [x, y, w, h]; g.globalAlpha = 1; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, 13); g.fillStyle = "rgba(12,20,27,.9)"; g.fill(); g.beginPath(); g.moveTo(m[0] - 5, y + h / 2 - 0.5); g.lineTo(m[0] + 5, y + h / 2 - 0.5); g.lineTo(m[0], y + h / 2 + 5); g.fill();
+        const ix = x - w / 2 + 11; g.strokeStyle = "#8fd3ff"; g.lineWidth = 1.7; g.strokeRect(ix, y - 5.5, 13, 9); g.beginPath(); g.moveTo(ix + 3, y + 6.5); g.lineTo(ix + 10, y + 6.5); g.stroke(); g.textAlign = "left"; g.fillStyle = "#e8eff5"; g.fillText(t, ix + 19, y + 0.5); g.textAlign = "center";
+      }
       // Kleine Räume zuerst: Sie haben am wenigsten Ausweichplätze
       for (const r of this._room || (this._topic && this._topic !== "geraet") ? [] : [...this._floor.rooms].sort((a, b) => area(a) - area(b))) {
         const spots = (r.spots2 ??= roomSpots(r)).map(([x, z]) => this._pt(x, 0.05, z));
-        const use = this._strom ? this._watts([r], placed) : null, luft = this._luft(r), warm = this._temp(r), co = luft ? `● ${luft.text}` : null, full = [warm, co, use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), subs = [full, ...(co ? [[warm, co].filter(Boolean).join(" · "), co, "●"] : []), ""].filter((t, i, all) => all.indexOf(t) === i), words = r.label.split(/ |(?<=\/)/);
-        const forms = [[r.label], ...(words.length > 1 ? [[words.slice(0, -1).join(" "), words.at(-1)]] : [])];
+        const use = this._strom ? this._watts([r], placed) : null, luft = this._luft(r), warm = this._show("temp") ? this._temp(r) : null, co = luft ? `● ${luft.text}` : null, full = [warm, co, use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), subs = [full, ...(co ? [[warm, co].filter(Boolean).join(" · "), co, "●"] : []), ""].filter((t, i, all) => all.indexOf(t) === i), words = r.label.split(/ |(?<=\/)/);
+        const forms = !this._show("namen") ? [[]] : [[r.label], ...(words.length > 1 ? [[words.slice(0, -1).join(" "), words.at(-1)]] : [])];
         const px = r.pts.map(([x, z]) => this._pt(x, 0.05, z)[0]), room = Math.max(...px) - Math.min(...px);
         let hit = null;
         search: for (const size of sizes) for (const sub of subs) for (const lines of forms) {
           g.font = `600 ${size}px Roboto,system-ui,sans-serif`;
-          const wide = Math.max(...lines.map((t) => g.measureText(t).width)), w = Math.max(wide, sub ? g.measureText(sub).width * 0.9 : 0) + 4, h = lines.length * (size + 2) + (sub ? size + 1 : 0);
+          if (!lines.length && !sub) break search;
+          const wide = Math.max(0, ...lines.map((t) => g.measureText(t).width)), w = Math.max(wide, sub ? g.measureText(sub).width * 0.9 : 0) + 4, h = lines.length * (size + 2) + (sub ? size + 1 : 0);
           if (wide > room * 1.05 && !(lines === forms.at(-1) && size === sizes[2] && wide < room * 1.45)) continue;
           const last = r.spotNow ?? 0;
           for (const k of [last, ...spots.keys()]) {
@@ -4087,10 +4238,18 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
 
     /** Lampe, Jalousie oder verknüpfte Tür unter einem Bildpunkt der Übersicht. */
+    /** Abstand eines Tipps zu einer Leuchte in Bildpunkten; auf dem Modell selbst 0. */
+    _lampDist(l, p) {
+      let d = l.hit ? Math.hypot(l.hit[0] - p[0], l.hit[1] - p[1]) : 99; if (!l.umriss) return d;
+      const F = this._axes().F, q = l.umriss.map((b) => { const s = this._pt(...b.p); return [s[0], s[1], (b.r * F) / s[2]]; });
+      q.forEach((b, i) => { const a = q[i - 1] ?? b, dx = b[0] - a[0], dy = b[1] - a[1], k = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), e = Math.hypot(p[0] - a[0] - dx * k, p[1] - a[1] - dy * k) - Math.max(a[2] + (b[2] - a[2]) * k, 0); d = Math.min(d, e <= 0 ? 0 : e + 10); });
+      return d;
+    }
     _thingAt(p) {
-      const lamps = this._floor.rooms.flatMap((r) => (r.lamps ?? []).map((l) => ({ id: l.id, r, lamp: true, d: l.hit ? Math.hypot(l.hit[0] - p[0], l.hit[1] - p[1]) : 99, max: l.spot ? 24 : 17 })));
+      const lamps = this._floor.rooms.flatMap((r) => (r.lamps ?? []).map((l) => ({ id: l.id, r, lamp: true, d: this._lampDist(l, p), max: l.spot ? 24 : 17 })));
       const holes = (this._holeAt ?? []).filter((q) => q.f === this._floor).map((q) => ({ id: q.o.cover ?? q.o.contact, r: q.rooms.at(-1), d: this._holeHit(q, p), max: 20 }));
-      return [...lamps, ...holes].filter((q) => q.d < q.max).sort((a, b) => a.d - b.d)[0] ?? null;
+      const F = this._floor, tvs = (F.schirme ?? []).map((b) => { const co = Math.cos(b.rot), si = Math.sin(b.rot), q = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([x, y]) => this._pt(b.x + (x * b.w * co) / 2, b.y + y * b.h, b.z + (x * b.w * si) / 2)); return { id: b.schirm, r: F.rooms.find((r) => inside([b.x, b.z], r.pts)) ?? null, d: inside(p, q) || (b.schild && Math.abs(p[0] - b.schild[0]) < b.schild[2] / 2 && Math.abs(p[1] - b.schild[1]) < 20) ? 4 : 99, max: 20 }; });
+      return [...lamps, ...holes, ...tvs].filter((q) => q.d < q.max).sort((a, b) => a.d - b.d)[0] ?? null;
     }
     /** Hat die Lampe mehr zu bieten als an und aus? */
     _lampRich(id) { return (this._hass.states[id]?.attributes.supported_color_modes ?? []).some((m) => m !== "onoff"); }
@@ -4136,7 +4295,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         return;
       }
       if (this._room) {
-        const near = this._room.lamps.map((l) => ({ l, d: l.hit ? Math.hypot(l.hit[0] - p[0], l.hit[1] - p[1]) : 99 })).sort((a, b) => a.d - b.d)[0];
+        const near = this._room.lamps.map((l) => ({ l, d: this._lampDist(l, p) })).sort((a, b) => a.d - b.d)[0];
         if (near && near.d < 24) return this._toggle(near.l.id);
         const door = (this._holeAt ?? []).filter((q) => q.f === this._floor && q.rooms.includes(this._room)).map((q) => ({ q, d: this._holeHit(q, p) })).sort((a, b) => a.d - b.d)[0];
         if (door && door.d < 20) return this._choose(door.q.o.cover ?? door.q.o.contact);
@@ -4202,7 +4361,21 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       }
       if (L.platz?.floor) L.platz.floor.autos.push({ kind: "auto", room: L.platz.r, x: L.platz.x, y: L.platz.y - L.platz.floor.elevation + 2.1, z: L.platz.z });
       // Spielende Lautsprecher ohne eigenes Symbol erscheinen in der Raummitte
-      for (const f of plans) for (const r of f.rooms) { const id = r.items?.find((i) => domainOf(i) === "media_player"); if (id && !(f.marks ?? []).some((m) => domainOf(m.id) === "media_player" && m.room === r)) f.autos.push({ kind: "musik", id, room: r, x: r.mid[0], y: 1.9, z: r.mid[1] - 0.5, spielt: true }); }
+      // Fernseher: vorhandene zeigen das Gerät ihres Raums; fehlt einer im Plan, hängt vorläufig einer an der längsten freien Wand
+      const shown = new Set(plans.flatMap((f) => [...f.boxes.map((b) => b.geraet), ...(f.marks ?? []).map((m) => m.id)]).filter(Boolean));
+      for (const f of plans) {
+        f.boxes = f.boxes.filter((b) => !b.auto); for (const b of f.boxes) if (b.type === "tv") b.schirm = b.geraet && b.geraet !== "-" && states[b.geraet] ? b.geraet : null;
+        for (const r of f.rooms) for (const id of (r.items ?? []).filter((q) => domainOf(q) === "media_player" && !shown.has(q) && isTv(this._hass, q))) {
+          const own = f.boxes.find((b) => b.type === "tv" && !b.geraet && !b.schirm && inside([b.x, b.z], r.pts)); shown.add(id);
+          if (own) { own.schirm = id; continue; }
+          let best = null; r.pts.forEach((a, i) => { const b = r.pts[(i + 1) % r.pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 1.5) return; const u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], cuts = [0, ...(r.openings ?? []).filter((o) => o.edge === i).flatMap((o) => [o.offset - o.width / 2, o.offset + o.width / 2]).sort((p, q) => p - q), len]; for (let k = 0; k + 1 < cuts.length; k += 2) { const l = cuts[k + 1] - cuts[k], m = (cuts[k] + cuts[k + 1]) / 2; if (!best || l > best.l) best = { l, p: [a[0] + u[0] * m, a[1] + u[1] * m], u }; } });
+          if (!best) continue; let n = [-best.u[1], best.u[0]]; if (!inside([best.p[0] + n[0] * 0.2, best.p[1] + n[1] * 0.2], r.pts)) n = [-n[0], -n[1]];
+          f.boxes.push({ type: "tv", auto: true, schirm: id, x: cm(best.p[0] + n[0] * 0.13), z: cm(best.p[1] + n[1] * 0.13), y: 0.75, w: 1.25, d: 0.06, h: 0.72, rot: Math.atan2(-n[0], n[1]) });
+        }
+        f.schirme = f.boxes.filter((b) => b.schirm);
+      }
+      const screens = new Set(plans.flatMap((f) => f.schirme.map((b) => b.schirm)));
+      for (const f of plans) for (const r of f.rooms) { const id = r.items?.find((i) => domainOf(i) === "media_player" && !screens.has(i)); if (id && !(f.marks ?? []).some((m) => domainOf(m.id) === "media_player" && m.room === r)) f.autos.push({ kind: "musik", id, room: r, x: r.mid[0], y: 1.9, z: r.mid[1] - 0.5, spielt: true }); }
       void areas;
       this._watch.push(...[L.wetter, L.pv, L.netz, L.akku, L.soc, L.mode, L.post, ...Object.values(L.auto ?? {}), ...(L.auto?.open ?? []), ...Object.values(L.box ?? {}), ...L.tonnen.map((t) => t.id), ...L.geraete.map((g) => g.id), ...L.warn, ...L.musik, ...L.kamera.map((k) => k.id), ...Object.values(L.pumpe ?? {})].filter((v) => typeof v === "string" && v.includes(".")));
       this._marksOf = null;
@@ -4290,6 +4463,50 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     /* ---------- Leiste unten ---------- */
 
+    /** Räume mit eingeschalteten Lampen, oberste Etage zuerst; jede Lampe zählt nur einmal. */
+    _lit() {
+      const seen = new Set(), out = [];
+      for (const f of this._floors.filter((q) => !q.outside).reverse()) for (const r of f.rooms) for (const id of r.lights ?? []) if (!seen.has(id) && this._isOn(id) && !this._gone(id)) { seen.add(id); out.push({ f, r, id }); }
+      return out;
+    },
+    /** Schaltet Lampen nacheinander aus, Raum für Raum von oben nach unten, und bietet „Rückgängig“ an. */
+    _dark(list = this._lit()) {
+      if (!list.length) return this._echo("Es brennt kein Licht.");
+      const calm = matchMedia("(prefers-reduced-motion:reduce)").matches, ids = list.map((q) => q.id), jobs = []; let t = 0, last = null;
+      for (const r of new Set(list.map((q) => q.r))) { const mine = list.filter((q) => q.r === r); if (last && last !== mine[0].f) t += 260; last = mine[0].f; const go = () => this._set(mine.map((q) => q.id), false); calm || !t ? go() : jobs.push(setTimeout(go, t)); t += 150; }
+      this._echo(ids.length === 1 ? "1 Lampe ausgeschaltet" : `${ids.length} Lampen ausgeschaltet`, "Rückgängig", () => { jobs.forEach(clearTimeout); this._set(ids.filter((id) => !this._isOn(id)), true); });
+    },
+    /** Kurze Meldung unten, auf Wunsch mit einem Knopf. */
+    _echo(text, label, run) {
+      this._echoBox?.remove(); clearTimeout(this._echoT);
+      const b = (this._echoBox = document.createElement("div")), t = document.createElement("span"); b.className = "echo"; b.setAttribute("role", "status"); t.textContent = text; b.append(t);
+      const end = () => { b.remove(); if (this._echoBox === b) this._echoBox = null; };
+      if (label) { const q = document.createElement("button"); q.type = "button"; q.textContent = label; q.onclick = () => { end(); run(); }; b.append(q); }
+      this._card.append(b); this._echoT = setTimeout(end, label ? 9000 : 2600);
+    },
+    /** Gedrückthalten: Ein Ring füllt sich, erst danach geschieht etwas. Loslassen bricht ab. */
+    _holdable(b, run, ms = 900) {
+      let t0 = 0, raf = 0, from = null, done = false; b.classList.add("halt");
+      const stop = () => { cancelAnimationFrame(raf); t0 = 0; b.classList.remove("haelt"); b.style.removeProperty("--r"); };
+      const step = (t) => { if (!t0) return; const k = clamp((t - t0) / ms, 0, 1); b.style.setProperty("--r", k); if (k > 0.18) b.classList.add("haelt"); if (k < 1) return void (raf = requestAnimationFrame(step)); stop(); done = true; navigator.vibrate?.(20); run(); };
+      b.addEventListener("pointerdown", (e) => { if (e.button) return; done = false; from = [e.clientX, e.clientY]; t0 = performance.now(); raf = requestAnimationFrame(step); });
+      b.addEventListener("pointermove", (e) => { if (t0 && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 14) stop(); });
+      for (const n of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(n, stop);
+      b.addEventListener("contextmenu", (e) => e.preventDefault());
+      b.addEventListener("click", (e) => { if (done) { done = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    },
+    _topic_licht(el) {
+      const box = el("div", "lichter"), foot = el("div", "chips"), all = el("button", "dunkel", "Alle Lampen aus"), none = el("p", "note", "Im ganzen Haus brennt kein Licht."); all.onclick = () => this._dark(); foot.append(all);
+      this._list.append(none, foot, box, el("p", "note", "Schneller geht es mit Gedrückthalten auf dem Lampen-Knopf oder dem Haus-Symbol."));
+      let key = "";
+      this._rows.push(() => {
+        const lit = this._lit(), k = lit.map((q) => q.id).join(); none.hidden = !!lit.length; foot.hidden = !lit.length; if (k === key) return; key = k;
+        box.replaceChildren(...[...new Set(lit.map((q) => q.f))].flatMap((f) => {
+          const mine = lit.filter((q) => q.f === f), head = el("div", "etagenkopf"), off = el("button", "", "Etage aus"); off.onclick = () => this._dark(this._lit().filter((q) => q.f === f)); head.append(el("b", "", f.name), off);
+          return [head, ...[...new Set(mine.map((q) => q.r))].map((r) => { const own = mine.filter((q) => q.r === r), row = el("div", "raumlicht"), go = el("button", "main"), txt = el("span", "txt"), sw = el("button", "schalter"), c = this._color(own[0].id); const icon = this._icon("mdi:lightbulb"); icon.style.color = `rgb(${c.map(Math.round).join()})`; txt.append(el("b", "", r.label), el("small", "", own.map((q) => { const t = titleOf(this._hass.states[q.id]); return t.toLowerCase().startsWith(r.label.toLowerCase() + " ") ? t.slice(r.label.length + 1) : t; }).join(", "))); go.append(icon, txt); go.onclick = () => { this._floorTabs.find((t) => t.f === f)?.b.click(); this._enter(r); }; sw.append(this._icon("mdi:power")); sw.setAttribute("aria-label", `${r.label}: Licht aus`); sw.onclick = () => this._dark(this._lit().filter((q) => q.r === r)); row.append(go, sw); return row; })];
+        }));
+      });
+    },
     _dock() {
       const box = this.shadowRoot.querySelector(".dock"), L = this._live, st = this._hass.states;
       if (!box) return;
@@ -4312,8 +4529,11 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         else if (hot.length) add("haushalt", hot[0].icon, hot.length > 1 ? `${hot[0].text} und ${hot.length - 1} mehr` : hot[0].art === "tonne" ? `${hot[0].text}: ${/morgen/.test(hot[0].sub) ? "morgen" : "heute"}` : hot[0].art === "fertig" ? `${hot[0].text} fertig` : hot[0].text, hot[0].art === "alarm" ? "rot" : "an");
       }
       if (!this._neo) for (const f of this._floors) for (const r of f.rooms ?? []) { if (r === this._room || f.outside) continue; const l = this._luft(r); if (l?.stufe === 2) chips.unshift({ kind: `luft/${r.id ?? r.label}`, icon: "mdi:window-open-variant", text: `${r.label} lüften`, cls: "rot", run: () => { this._floorTabs.find((t) => t.f === f)?.b.click(); this._enter(r); } }); }
+      if (!this._show("leiste")) chips.splice(0, chips.length, ...chips.filter((c) => c.cls === "rot"));
+      const an = this._neo ? 0 : this._lit().length, wo = chips.findIndex((c) => c.cls !== "rot");
+      if (an && this._show("leiste")) chips.splice(wo < 0 ? chips.length : wo, 0, { kind: "licht", icon: "mdi:lightbulb-group", text: `${an} an`, cls: "licht" });
       const key = chips.map((c) => c.kind).join();
-      if (this._dockKey !== key) { this._dockKey = key; box.replaceChildren(...chips.map((c) => { const b = document.createElement("button"), t = document.createElement("span"); b.append(this._icon(c.icon), t); b.onclick = () => (c.run ? c.run() : this._openTopic(c.kind)); return b; })); }
+      if (this._dockKey !== key) { this._dockKey = key; box.replaceChildren(...chips.map((c) => { const b = document.createElement("button"), t = document.createElement("span"); b.append(this._icon(c.icon), t); b.onclick = () => (c.run ? c.run() : this._openTopic(c.kind)); if (c.kind === "licht") { b.title = "Tippen für die Liste, gedrückt halten für alles aus"; this._holdable(b, () => this._dark()); } return b; })); }
       [...box.children].forEach((b, i) => { const c = chips[i]; b.className = c.cls; b.firstChild.setAttribute("icon", c.icon); b.lastChild.textContent = c.text; b.setAttribute("aria-label", LIVE[c.kind] ? `${LIVE[c.kind][0]}: ${c.text}` : c.kind === "etagen" ? `Etagen: ${c.text}` : c.text); });
       this._card.classList.toggle("has-dock", !!chips.length);
     },
@@ -4327,6 +4547,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     /* ---------- Karten in der Ecke ---------- */
 
     _openTopic(kind) {
+      this._choice(false);
       const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
       const one = kind === "geraet", same = this._topic === kind, top = same ? this._list.scrollTop : 0;
       this._room = null; this._topic = kind; this._shown = null; this._rows = [];
@@ -4489,7 +4710,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       let say = null;
       const talk = key("mdi:bullhorn", "Durchsage", () => { if (say && !say.hidden) { say.close(); say.hidden = true; } else if (say) say.hidden = false; else card.append((say = this._sayBox(el, first, titleOf(s())))); this._sayOpen = say.hidden ? null : first; talk.setAttribute("aria-pressed", String(!say.hidden)); this._rows.forEach((f) => f()); if (!say.hidden) say.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); });
       talk.classList.add("talk"); talk.append("Durchsage"); talk.setAttribute("aria-pressed", "false");
-      const line = el("i", "zeit"); t.append(b, sm); pic.append(this._icon("mdi:speaker")); pic.setAttribute("aria-label", "Mehr zum Lautsprecher"); pic.onclick = () => this._info(s().entity_id);
+      const line = el("i", "zeit"); t.append(b, sm); pic.append(this._icon(isTv(this._hass, first) ? "mdi:television" : "mdi:speaker")); pic.setAttribute("aria-label", "Mehr zum Lautsprecher"); pic.onclick = () => this._info(s().entity_id);
       card.append(pic, t, bar, line, vol); void st;
       if (this._sayOpen === first) { say = this._sayBox(el, first, titleOf(s())); card.append(say); talk.setAttribute("aria-pressed", "true"); }
       this._rows.push(() => {
@@ -4606,6 +4827,36 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     /* ---------- Symbole im Plan ---------- */
 
+    /** Malt, was auf den Fernsehern läuft: Bild, wenn das Gerät eins liefert, sonst Sender und Titel. */
+    _screens() {
+      if (!this._scene?.screen) return; const memo = (this._tv ??= new Map());
+      for (const id of new Set((this._floor?.schirme ?? []).map((b) => b.schirm))) {
+        const s = this._hass.states[id]; if (!s) continue; const a = s.attributes, on = ["playing", "paused", "buffering"].includes(s.state), wake = on || ["on", "idle"].includes(s.state);
+        const box = memo.get(id) ?? { style: {}, isConnected: true, cover: null, classList: { toggle: () => { box.pic = null; const u = box.cover; if (!u) return this._screens(); const img = new Image(); if (/^https?:/.test(u) && !u.startsWith(location.origin)) img.crossOrigin = "anonymous"; img.onload = () => { if (box.cover === u) { box.pic = img; this._screens(); } }; img.src = u; } } }; memo.set(id, box);
+        this._cover(box, s, ["playing", "paused"]);
+        const pos = on && a.media_duration > 0 ? clamp((a.media_position ?? 0) + (s.state === "playing" && a.media_position_updated_at ? (Date.now() - new Date(a.media_position_updated_at)) / 1000 : 0), 0, a.media_duration) / a.media_duration : null;
+        const title = on ? a.media_title ?? a.app_name ?? "" : "", sub = on ? [a.app_name !== title ? a.app_name : null, a.media_series_title ?? a.media_artist].filter(Boolean).join(" · ") : "", name = titleOf(s);
+        const key = [s.state, title, sub, box.pic?.src ?? "", pos === null ? "" : Math.round(pos * 50)].join("|"); if (box.key === key && box.scene === this._scene) continue; box.key = key; box.scene = this._scene;
+        const W = 768, H = 432, c = (box.cv ??= Object.assign(document.createElement("canvas"), { width: W, height: H })), g = c.getContext("2d"), F = "Roboto,system-ui,-apple-system,sans-serif";
+        const fit = (t, size, w, bold = 700) => { do g.font = `${bold} ${size}px ${F}`; while (g.measureText(t).width > w && (size -= 2) > 22); return size; }, cut = (t, w) => { if (g.measureText(t).width <= w) return t; while (t.length > 1 && g.measureText(`${t}…`).width > w) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; const bg = g.createLinearGradient(0, 0, W, H);
+        if (!wake) { bg.addColorStop(0, "#15181c"); bg.addColorStop(0.5, "#08090b"); bg.addColorStop(1, "#0c0e11"); g.fillStyle = bg; g.fillRect(0, 0, W, H); }
+        else {
+          let hue = 210; for (const q of a.app_name ?? name) hue = (hue * 31 + q.charCodeAt(0)) % 360;
+          bg.addColorStop(0, `hsl(${hue} 55% 30%)`); bg.addColorStop(1, `hsl(${(hue + 40) % 360} 60% 12%)`); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+          const p = box.pic; if (p) { const big = Math.max(W / p.naturalWidth, H / p.naturalHeight), small = Math.min(W / p.naturalWidth, H / p.naturalHeight), wide = p.naturalWidth / p.naturalHeight > 1.35, put = (k) => g.drawImage(p, (W - p.naturalWidth * k) / 2, (H - p.naturalHeight * k) / 2, p.naturalWidth * k, p.naturalHeight * k); if (!wide) { g.globalAlpha = 0.4; put(big); g.globalAlpha = 1; put(small); } else put(big); }
+          g.textAlign = p ? "left" : "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#fff"; const x = p ? 36 : W / 2;
+          if (p) { const sh = g.createLinearGradient(0, H * 0.5, 0, H); sh.addColorStop(0, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,.85)"); g.fillStyle = sh; g.fillRect(0, H * 0.5, W, H * 0.5); g.fillStyle = "#fff"; fit(title, 54, W - 72); g.fillText(cut(title, W - 72), x, H - 62); }
+          else if (!on) { fit(name, 76, W - 90); g.globalAlpha = 0.9; g.fillText(cut(name, W - 90), x, H / 2 + 26); }
+          else { if (sub) { g.globalAlpha = 0.85; fit(sub, 46, W - 90, 500); g.fillText(cut(sub, W - 90), x, H * 0.3); g.globalAlpha = 1; }
+            const words = title.split(" "); let size = 92, lines = []; for (; size > 40; size -= 4) { g.font = `700 ${size}px ${F}`; lines = [""]; for (const w of words) { const t = `${lines.at(-1)} ${w}`.trim(); if (g.measureText(t).width > W - 80 && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t; } if (lines.length <= 2 && lines.every((t) => g.measureText(t).width <= W - 80)) break; }
+            lines.slice(0, 2).forEach((t, i) => g.fillText(cut(t, W - 80), x, H * 0.58 + (i - (Math.min(lines.length, 2) - 1) / 2) * size * 1.08 + size * 0.2)); }
+          if (pos !== null) { g.fillStyle = "rgba(255,255,255,.28)"; g.fillRect(36, H - 34, W - 72, 10); g.fillStyle = "#ffc871"; g.fillRect(36, H - 34, (W - 72) * pos, 10); }
+          if (s.state === "paused") { g.fillStyle = "rgba(0,0,0,.55)"; g.beginPath(); g.arc(W - 62, 62, 40, 0, 7); g.fill(); g.fillStyle = "#fff"; g.fillRect(W - 78, 43, 11, 38); g.fillRect(W - 57, 43, 11, 38); }
+        }
+        try { this._scene.screen(`tv:${id}`, c); } catch { box.pic = null; box.key = null; box.cover = null; } this._frame();
+      }
+    },
     _liveMark({ m, b, i, t }) {
       if (m.kind === "etage") {
         const rooms = m.f.rooms.filter((r) => r.walls), on = rooms.reduce((q, r) => q + this._lampsOn(r).length, 0);
@@ -4618,6 +4869,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (m.rolle === "netz") { const w = this._power().netz; hide = w === null; icon = "mdi:transmission-tower"; text = w === null ? "" : `${w < -5 ? "Einspeisung" : "Bezug"} ${wattText(Math.abs(w))}`; }
       if (m.rolle === "tonne") { const l = this._todo().filter((q) => q.art === "tonne"); hide = !l.length; icon = "mdi:trash-can"; text = l.length ? `${/morgen/.test(l[0].sub) ? "Morgen" : "Heute"}: ${l.map((q) => q.text).join(", ")}` : ""; cls += " on"; }
       if (m.kind === "pumpe") { const p = this._pump(); hide = !p; icon = p?.fault ? "mdi:alert" : "mdi:heat-pump"; text = [p?.fault ? "Störung" : p?.text, this._say(L.pumpe?.strom)].filter(Boolean).join(" · "); cls += p?.fault || p?.an ? " on" : ""; }
+      if (m.kind === "musik" && isTv(this._hass, m.id)) icon = "mdi:television";
       if (m.kind === "musik") { const s = st[this._twins(m.id)]; hide = !ok(s); this._cover(b, s); text = ""; if (s?.state === "playing") cls += " play"; else cls += " ruhig"; if (!b.querySelector(".welle")) for (let n = 0; n < 3; n++) { const w = document.createElement("i"); w.className = "welle"; w.style.setProperty("--n", n); b.append(w); } }
       b.className = cls + (b.cover ? " bild" : ""); i.setAttribute("icon", icon); t.textContent = text; t.hidden = !text; m.weg = hide; m.wand = this._floor.outside && m.rolle !== "pv"; b.setAttribute("aria-label", `${LIVE[m.kind][0]}: ${text || "öffnen"}`);
     },
@@ -4721,7 +4973,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     _site() { const c = this._hass.config ?? {}, u = this._floors?.[0]?.data?.umgebung ?? {}, lat = c.latitude ?? u.lat, lon = c.longitude ?? u.lon; return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null; },
     _sunToday() { const p = this._site(), key = p && `${new Date().toDateString()} ${p.lat} ${p.lon}`; if (!p) return null; if (this._sunKey !== key) { this._sunKey = key; this._sunCache = sunDay(Date.now(), p.lat, p.lon); } return this._sunCache; },
     /** Soll die Sonnenbahn auf dieser Etage zu sehen sein? */
-    _sunOn() { const m = this._liveConf().sonne; return !this._brush && !!this._live && !this._neo && !this._room && !this._topic && m !== false && (this._floor?.outside ? !!this._floor.base : m === "etagen") && !!this._site(); },
+    _sunOn() { const m = this._liveConf().sonne; return !this._brush && this._show("sonne") && !!this._live && !this._neo && !this._room && !this._topic && m !== false && (this._floor?.outside ? !!this._floor.base : m === "etagen") && !!this._site(); },
     /** Mitte und Radius des Kompassrings. */
     _sunRing() {
       const f = this._floor, all = f.outside ? f.data.floors.flatMap((q) => q.rooms) : f.rooms, p = all.filter((r) => r.walls).flatMap((r) => r.pts); if (!p.length) return null;
@@ -4786,8 +5038,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       }
       if (h && p.netz !== null && L.strasse) add("netz", "Netz", Math.abs(p.netz) > 5 ? Math.abs(p.netz) : 0, p.netz > 0 ? [183, 155, 255] : [79, 208, 138], L.strasse, [low], hub, { zurueck: !(p.netz > 0) });
       if (L.platz && L.box) add("auto", "Auto", p.auto > 5 ? p.auto : 0, [95, 224, 208], hub, [low], [L.platz.x, 0.4, L.platz.z], { floor: L.platz.floor });
-      if (conf.verbraucher !== false || this._werk?.kind === "wire") {
-        const ab = conf.fluss_ab ?? 100, skip = new Set([L.pv, L.netz, L.akku, L.box?.power, L.pumpe?.leistung, L.pumpe?.zaehler].filter(Boolean)), seen = new Set(), heat = (w) => (w >= 1500 ? [255, 116, 82] : [255, 190, 92]);
+      if (this._show("verteilung") || this._werk?.kind === "wire") {
+        const ab = this._mine().ab ?? conf.fluss_ab ?? 100, skip = new Set([L.pv, L.netz, L.akku, L.box?.power, L.pumpe?.leistung, L.pumpe?.zaehler].filter(Boolean)), seen = new Set(), heat = (w) => (w >= 1500 ? [255, 116, 82] : [255, 190, 92]);
         const line = (key, name, w, f, to) => { const y = f.elevation + 0.06, corner = [to[0], y, hub[2]]; add(key, name, w >= ab ? w : 0, heat(w), hub, [[hub[0], y, hub[2]], ...(Math.abs(to[0] - hub[0]) > 0.3 && Math.abs(to[2] - hub[2]) > 0.3 ? [corner] : []), [to[0], y, to[2]]], to, { floor: f }); };
         for (const f of this._floors) if (!f.outside) {
           for (const r of f.rooms) {
@@ -4813,7 +5065,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     },
     /** Leitungen, in denen gerade Strom fließt. */
     _flows() {
-      return this._wires().filter((q) => q.w > 0 && !q.aus).map((q) => { const pts = this._wirePts(q); return { w: q.w, c: q.c, pts: q.zurueck ? pts.reverse() : pts, floor: q.floor, key: q.key }; }).filter((q) => q.pts.length > 1);
+      const haupt = this._show("leitung"); return this._wires().filter((q) => q.w > 0 && !q.aus && (haupt || !["pv", "netz", "auto"].includes(q.key))).map((q) => { const pts = this._wirePts(q); return { w: q.w, c: q.c, pts: q.zurueck ? pts.reverse() : pts, floor: q.floor, key: q.key }; }).filter((q) => q.pts.length > 1);
     },
     _flowFx(g, at, ax, s, list) {
       const c = this._cam, light = !!STYLES[this._style()].day;
@@ -4841,15 +5093,17 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     },
     /** Etage im Entwurf, die gerade gezeigt wird. */
     _docFloor() { return this._editor.doc.floors.find((q) => q.id === this._floor.id); },
-    _docItem(id = this._werk?.id) { return this._docFloor()?.furniture.find((m) => m.id === id); },
+    _docItem(id = this._werk?.id) { const f = this._docFloor(); return f?.furniture.find((m) => m.id === id) ?? f?.placements.find((m) => m.id === id); },
     _tiltable(m) { return m.type === "led_strip" || m.type === "worktop"; },
     /** Unterkante eines Möbels oder einer Lampe über dem Boden. */
     _baseOf(m) {
+      if (m.entity_id) return m.y ?? markHeight(this._hass, m.entity_id);
       if (m.mount_y != null) return m.mount_y;
       if (m.type === "lamp_table") return this._docFloor().furniture.filter((b) => !isLamp(b) && !(b.mount_y > 0.1) && Math.abs(b.x - m.x) < b.w / 2 + 0.05 && Math.abs(b.z - m.z) < Math.max(b.d, 0.3) / 2 + 0.05).reduce((q, b) => Math.max(q, b.h), 0);
       return { lamp_wall: 1.75, led_strip: 0.1, lamp_ceiling: 1.95 }[m.type] ?? 0;
     },
-    _sizeOf(m) { return isLamp(m) ? { led_strip: [m.w ?? 1, 0.06, 0.06], lamp_floor: [0.4, 1.6, 0.4], lamp_table: [0.28, 0.32, 0.28], lamp_wall: [0.18, 0.14, 0.16] }[m.type] ?? [0.44, 0.4, 0.44] : [m.w, m.h, m.d]; },
+    _lift(m, v) { if (m.entity_id) m.y = cm(v); else m.mount_y = cm(v); },
+    _sizeOf(m) { return m.entity_id ? [0.24, 0.24, 0.24] : isLamp(m) ? { led_strip: [m.w ?? 1, 0.06, 0.06], lamp_floor: [0.4, 1.6, 0.4], lamp_table: [0.28, 0.32, 0.28], lamp_wall: [0.18, 0.14, 0.16] }[m.type] ?? [0.44, 0.4, 0.44] : [m.w, m.h, m.d]; },
     /** Punkt am Möbel (Maße im Möbel) als Ort im Raum. */
     _onItem(m, x, y, z) { const r = ((m.rotation ?? 0) * Math.PI) / 180, t = ((m.neigung ?? 0) * Math.PI) / 180, X = x * Math.cos(t) - y * Math.sin(t), Y = x * Math.sin(t) + y * Math.cos(t); return [m.x + X * Math.cos(r) - z * Math.sin(r), this._baseOf(m) + Y, m.z + X * Math.sin(r) + z * Math.cos(r)]; },
     /** Alles unter dem Finger, das Vorderste zuerst; auch Verdecktes, damit man weiterblättern kann. */
@@ -4867,12 +5121,24 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         for (let i = 0; i < 3; i++) { if (Math.abs(v[i]) < 1e-9) { if (o[i] < lo[i] || o[i] > hi[i]) t1 = -1; continue; } const q = (lo[i] - o[i]) / v[i], z = (hi[i] - o[i]) / v[i]; t0 = Math.max(t0, Math.min(q, z)); t1 = Math.min(t1, Math.max(q, z)); }
         if (t1 > t0) hits.push({ id: m.id, t: t0 * Math.hypot(...d), far: 0 });
       }
+      // Geräte mit eigenem Symbol und solche, die Raumblick selbst gesetzt hat
+      for (const q of this._deviceSpots()) { const s = this._pt(q.x, q.y + 0.12, q.z), far = Math.hypot(s[0] - p[0], s[1] - p[1]); if (far < 22) put(q.key, q.x, q.y, q.z, far); }
+      for (const b of this._floor.boxes.filter((q) => q.auto)) { const co = Math.cos(b.rot), si = Math.sin(b.rot), q = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([x, y]) => this._pt(b.x + (x * b.w * co) / 2, b.y + y * b.h, b.z + (x * b.w * si) / 2)); if (inside(p, q)) put(`tv/${b.schirm}`, b.x, b.y, b.z, 0); }
       // Lampen, die Raumblick selbst gesetzt hat
       for (const r of this._floor.rooms) for (const l of r.lamps ?? []) if (!l.spot && l.hit && Math.hypot(l.hit[0] - p[0], l.hit[1] - p[1]) < 20) put(`auto/${l.id}`, l.x, 1.9, l.z, 0);
       return hits.sort((x, y) => x.t - y.t);
     },
+    /** Gerätesymbole der Etage mit Ort: platzierte aus dem Plan, dazu automatisch gesetzte Lautsprecher. */
+    _deviceSpots() {
+      const f = this._docFloor(); if (!f) return [];
+      const own = f.placements.filter((q) => q.entity_id && this._hass.states[q.entity_id]).map((q) => ({ key: q.id, id: q.entity_id, x: q.x, z: q.z, y: this._baseOf(q) }));
+      return [...own, ...(this._floor.autos ?? []).filter((q) => q.kind === "musik" && q.id).map((q) => ({ key: `laut/${q.id}`, id: q.id, x: q.x, z: q.z, y: 1.3 }))];
+    },
     _editPick(id) {
       const E = this._werk, ed = this._editor;
+      // Vorläufig Gesetztes wird beim Antippen zum festen Teil des Plans
+      if (id?.startsWith("tv/")) { const b = this._floor.boxes.find((q) => q.auto && `tv/${q.schirm}` === id); if (!b) return; const m = { id: uid(), type: "tv", geraet: b.schirm, x: b.x, z: b.z, w: b.w, d: b.d, h: b.h, mount_y: b.y, rotation: ((Math.round((b.rot * 180) / Math.PI) % 360) + 360) % 360 }; this._docFloor().furniture.push(m); ed.done(); this._repaint(); id = m.id; }
+      if (id?.startsWith("laut/")) { const q = this._deviceSpots().find((v) => v.key === id); if (!q) return; const m = { id: uid(), entity_id: q.id, x: cm(q.x), z: cm(q.z), y: 1.3 }; this._docFloor().placements.push(m); ed.done(); this._repaint(); id = m.id; }
       if (id?.startsWith("auto/")) { ed.at = Math.max(0, ed.doc.floors.findIndex((f) => f.id === this._floor.id)); const g = ed.ghosts().find((q) => q.id === id.slice(5)); if (!g) return; const m = ed.adopt(g); ed.sel = null; ed.done(); this._repaint(); id = m.id; }
       E.id = id; this._editPanel(); this._editView();
     },
@@ -4908,7 +5174,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       }
       const m = this._docItem(); if (!m) return [];
       const [w, h] = this._sizeOf(m), up = this._onItem(m, 0, h, 0), mid = this._pt(...up), out = [{ kind: "hoch", p: [mid[0], mid[1] - 34] }];
-      if (m.type !== "lamp_ceiling" && m.type !== "lamp_table" && m.type !== "lamp_floor") { const a = this._onItem(m, w / 2 + 0.3, 0, 0); a[1] = this._baseOf(m); out.push({ kind: "dreh", p: this._pt(...a), y: a[1] }); }
+      if (!m.entity_id && m.type !== "lamp_ceiling" && m.type !== "lamp_table" && m.type !== "lamp_floor") { const a = this._onItem(m, w / 2 + 0.3, 0, 0); a[1] = this._baseOf(m); out.push({ kind: "dreh", p: this._pt(...a), y: a[1] }); }
       if (this._tiltable(m)) out.push({ kind: "neig", p: this._pt(...this._onItem(m, -w / 2 - 0.12, h / 2, 0)) });
       // Bei kleinen Stücken rücken die Griffe nach außen, damit das Stück selbst greifbar bleibt
       const c = this._pt(...this._onItem(m, 0, h / 2, 0)); for (const q of out) { const dx = q.p[0] - c[0], dy = q.p[1] - c[1], l = Math.hypot(dx, dy) || 1; if (l < 50) q.p = [c[0] + (dx / l) * 50, c[1] + (dy / l) * 50]; }
@@ -4924,10 +5190,10 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (g.kind === "neu") own.splice(i, 0, g.m.map(mm));
         E.pt = i; E.drag = { kind: "pt", i, y: g.y, neu: g.kind === "neu" }; this._editPanel(); this._fx(); return true;
       }
-      const m = this._docItem(); if (!m) return false;
+      const m = this._docItem(); if (!m || (E.look && !m.entity_id)) return false;
       if (g) { E.drag = { kind: g.kind, p, y0: this._baseOf(m), n0: m.neigung ?? 0, per: Math.max(18, Math.abs(this._pt(m.x, this._baseOf(m) + 1, m.z)[1] - this._pt(m.x, this._baseOf(m), m.z)[1])), y: g.y }; return true; }
       const hit = this._under(p).find((h) => h.id === m.id); if (!hit) return false;
-      const y = this._baseOf(m) + (isLamp(m) ? 0 : Math.min(m.h, 1) / 2), q = this._ground(...p, y); E.drag = { kind: "zieh", y, dx: m.x - q[0], dz: m.z - q[1], from: p, tap: true }; return true;
+      const y = this._baseOf(m) + (isLamp(m) || m.entity_id ? 0 : Math.min(m.h, 1) / 2), q = this._ground(...p, y); E.drag = { kind: "zieh", y, dx: m.x - q[0], dz: m.z - q[1], from: p, tap: true }; return true;
     },
     _editMove(p) {
       const E = this._werk, D = E?.drag; if (!D) return;
@@ -4939,7 +5205,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       }
       const m = this._docItem(); if (!m) return;
       if (D.kind === "zieh") { if (D.tap && Math.hypot(p[0] - D.from[0], p[1] - D.from[1]) < 6) return; D.tap = false; const [x, z] = this._ground(...p, D.y); if (Math.abs(x) > 500) return; m.x = cm(Math.round((x + D.dx) * 50) / 50); m.z = cm(Math.round((z + D.dz) * 50) / 50); }
-      else if (D.kind === "hoch") m.mount_y = cm(clamp(Math.round((D.y0 - (p[1] - D.p[1]) / D.per) * 50) / 50, 0, 6));
+      else if (D.kind === "hoch") this._lift(m, clamp(Math.round((D.y0 - (p[1] - D.p[1]) / D.per) * 50) / 50, 0, 6));
       else if (D.kind === "dreh") { const [x, z] = this._ground(...p, D.y); let a = (Math.atan2(z - m.z, x - m.x) * 180) / Math.PI; const s = Math.round(a / 45) * 45; a = Math.abs(a - s) < 4 ? s : Math.round(a); m.rotation = ((a % 360) + 360) % 360; }
       else if (D.kind === "neig") { const w = this._sizeOf(m)[0] / 2 + 0.12, dy = -(p[1] - D.p[1]) / D.per; this._setTilt(m, (Math.asin(clamp(Math.sin((D.n0 * Math.PI) / 180) - dy / w, -1, 1)) * 180) / Math.PI); }
       D.moved = true; this._editSync?.(); this._fx();
@@ -4960,14 +5226,40 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         for (const q of this._grips()) if (q.kind === "hub") dot(q.p, "⚡"); else if (q.kind === "pt") { g.beginPath(); g.arc(q.p[0], q.p[1], q.i === E.pt ? 11 : 8, 0, 7); g.fillStyle = q.i === E.pt ? "#ffc871" : "#fff"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = "#101a24"; g.stroke(); } else { g.beginPath(); g.arc(q.p[0], q.p[1], 9, 0, 7); g.fillStyle = "rgba(16,26,36,.85)"; g.fill(); g.fillStyle = "#fff"; g.font = "600 15px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("+", q.p[0], q.p[1] + 0.5); }
         return;
       }
+      if (!E.look) for (const q of this._deviceSpots()) { const s = at([q.x, q.y + 0.12, q.z]); if (q.key === E.id) continue; g.beginPath(); g.arc(s[0], s[1], 9, 0, 7); g.fillStyle = "#101a24"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#8fd3ff"; g.stroke(); g.font = "600 11.5px Roboto,system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; const t = titleOf(this._hass.states[q.id]); g.lineWidth = 3; g.strokeStyle = "rgba(10,14,20,.8)"; g.strokeText(t, s[0], s[1] - 14); g.fillStyle = "#cfeaff"; g.fillText(t, s[0], s[1] - 14); }
       const m = this._docItem(); if (!m) return;
       const [w, h, d] = this._sizeOf(m), P = (x, y, z) => at(this._onItem(m, x, y, z)), lo = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => P((a * w) / 2, 0, (b * d) / 2)), hi = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => P((a * w) / 2, h, (b * d) / 2)), line = (l, shut) => { g.beginPath(); l.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); if (shut) g.closePath(); };
+      // Beim Einfärben bleibt das Möbel frei sichtbar, nur seine Ecken sind markiert
+      if (E.look) { g.lineWidth = 2; g.strokeStyle = "rgba(255,200,113,.8)"; lo.forEach((p, i) => { for (const l of [lo, hi]) { const a = l[i]; for (const b of [l[(i + 1) % 4], l[(i + 3) % 4], (l === lo ? hi : lo)[i]]) { const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, q = Math.min(9, n / 3) / n; line([a, [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]]); g.stroke(); } } }); return; }
       g.fillStyle = "rgba(255,200,113,.2)"; line(hi, true); g.fill(); line(lo, true); g.fill();
       for (const [col, lw] of [["rgba(16,22,30,.6)", 5], ["#ffc871", 2.4]]) { g.strokeStyle = col; g.lineWidth = lw; line(lo, true); g.stroke(); line(hi, true); g.stroke(); lo.forEach((p, i) => { line([p, hi[i]]); g.stroke(); }); }
       // Lot zum Boden, damit man die Höhe erkennt
       if (this._baseOf(m) > 0.15) { const a = at([m.x, this._baseOf(m), m.z]), b = at([m.x, 0, m.z]); g.setLineDash([4, 5]); g.strokeStyle = "rgba(16,22,30,.75)"; g.lineWidth = 2; line([a, b]); g.stroke(); g.setLineDash([]); }
       for (const q of this._grips()) dot(q.p, { hoch: "↕", dreh: "⟳", neig: "∠" }[q.kind]);
       void ax;
+    },
+    /** Farben und Material: Bereich wählen, dann Farbe und Oberfläche. */
+    _lookPanel(m, box, hint) {
+      const E = this._werk, ed = this._editor, el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; if (tag === "button") n.type = "button"; return n; };
+      const model = m.modell ? ed.doc.modelle?.[m.modell] : null, zones = zonesOf(m, model); if (!zones.some(([k]) => k === E.zone)) E.zone = zones[0]?.[0];
+      const now = () => m.flaechen?.[E.zone] ?? {}, usual = () => zones.find(([k]) => k === E.zone)?.[2], later = () => { clearTimeout(this._editT); this._editT = setTimeout(() => { ed.done(); this._repaint(); }, 160); };
+      const put = (v) => { const z = { ...now(), ...v }; for (const k of Object.keys(z)) if (z[k] == null) delete z[k]; const all = { ...(m.flaechen ?? {}) }; if (Object.keys(z).length) all[E.zone] = z; else delete all[E.zone]; if (Object.keys(all).length) m.flaechen = all; else delete m.flaechen; later(); sync(); };
+      const parts = el("div", "zeile"), colors = el("div", "farben"), mats = el("div", "zeile"), mix = el("div", "mixer"), foot = el("div", "zeile"), wheel = el("button", "eigen"), plain = el("button", "natur", "Original"), dots = [];
+      hint.textContent = `${nameOf(m)}: ${zones.length > 1 ? "Bereich wählen, dann Farbe und Material." : "Farbe und Material wählen."}`;
+      for (const [k, name, c] of zones) { const b = el("button"); if (c) { const d = el("i", "punkt"); d.style.background = c; b.append(d); } b.append(el("span", "", name)); b.dataset.k = k; b.onclick = () => { E.zone = k; sync(); }; parts.append(b); }
+      wheel.append(this._icon("mdi:palette")); wheel.title = "Eigene Farbe mischen"; wheel.setAttribute("aria-label", wheel.title); wheel.onclick = () => { mix.hidden = !mix.hidden; sync(); };
+      plain.onclick = () => put({ farbe: null }); colors.append(wheel, plain);
+      const had = [...new Set(JSON.stringify(ed.doc.floors.flatMap((f) => f.furniture.map((q) => q.flaechen))).match(/#[0-9a-f]{6}/gi) ?? [])].filter((c) => !PAINTS.some(([q]) => q === c)).slice(-6);
+      for (const [c, name] of [...had.map((c) => [c, `Eigene Farbe ${c}`]), ...PAINTS]) { const b = el("button"); b.dataset.c = c; b.style.background = c; b.title = name; b.setAttribute("aria-label", name); b.onclick = () => put({ farbe: c }); colors.append(b); }
+      for (const [k, [name]] of Object.entries(STUFFS)) { if (m.type === "model" && k === "glas" && model?.v !== 3) continue; const b = el("button", "", name); b.dataset.k = k; b.onclick = () => put({ art: k === "glatt" && !model ? null : now().art === k ? null : k }); mats.append(b); }
+      this._mixer(el, mix, () => now().farbe ?? STUFFS[now().art]?.[2] ?? "#a9784a", (c) => put({ farbe: c }));
+      const back = el("button"), reset = el("button", "", "Alles zurücksetzen"), undo = el("button"); back.append(this._icon("mdi:cursor-move"), el("span", "", "Wieder bewegen")); back.onclick = () => { clearTimeout(this._editT); E.look = false; this._editEnd(); }; reset.onclick = () => { delete m.flaechen; delete m.farbe; later(); sync(); }; undo.append(this._icon("mdi:undo"), el("span", "", "Rückgängig")); undo.onclick = () => { clearTimeout(this._editT); if (ed.pos > (E.from ?? 0)) { ed.step(-1); this._repaint(); this._editPanel(); } }; foot.append(back, undo, reset);
+      const sync = () => {
+        const z = now(); for (const b of parts.children) b.setAttribute("aria-pressed", String(b.dataset.k === E.zone));
+        plain.setAttribute("aria-pressed", String(!z.farbe)); for (const b of colors.querySelectorAll("[data-c]")) b.setAttribute("aria-pressed", String(b.dataset.c === z.farbe));
+        wheel.setAttribute("aria-expanded", String(!mix.hidden)); for (const b of mats.children) b.setAttribute("aria-pressed", String(b.dataset.k === (z.art ?? (model ? "" : "glatt")))); this._mixSync?.(); void usual; void dots;
+      };
+      parts.hidden = zones.length < 2; this._editSync = sync; box.replaceChildren(hint, parts, colors, mix, mats, foot); sync();
     },
     _editPanel() {
       const box = this._paintBox, E = this._werk, ed = this._editor; if (!box || !E) return;
@@ -4978,14 +5270,16 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this._editSync = () => syncs.forEach((f) => f());
       if (E.kind === "stuff") {
         const m = this._docItem(), r = row();
-        if (!m) { hint.textContent = "Tippe auf ein Möbel oder eine Lampe. Liegt etwas darunter, tippe auf „Nächstes dahinter“."; r.append(undo); out.push(r); }
+        if (!m) { hint.textContent = "Tippe auf ein Möbel, eine Lampe oder ein Gerät. Liegt etwas darunter, tippe auf „Nächstes dahinter“."; r.append(undo); out.push(r); }
         else {
-          hint.textContent = `${m.type === "model" || !isLamp(m) ? nameOf(m) : `${this._hass.states[m.entity]?.attributes.friendly_name ?? ""} ${nameOf(m)}`.trim()}: ziehen zum Verschieben.`;
-          rule("Drehen", 0, 359, 1, () => m.rotation ?? 0, (v) => (m.rotation = v), "°"); rule("Höhe", 0, 2.6, 0.01, () => this._baseOf(m), (v) => (m.mount_y = cm(v)), "cm");
+          const dev = m.entity_id; hint.textContent = dev ? `${titleOf(this._hass.states[dev])}: ziehen zum Verschieben.` : `${m.type === "model" || !isLamp(m) ? nameOf(m) : `${this._hass.states[m.entity]?.attributes.friendly_name ?? ""} ${nameOf(m)}`.trim()}: ziehen zum Verschieben.`;
+          if (!dev) rule("Drehen", 0, 359, 1, () => m.rotation ?? 0, (v) => (m.rotation = v), "°"); rule("Höhe", 0, 2.6, 0.01, () => this._baseOf(m), (v) => this._lift(m, v), "cm");
           if (this._tiltable(m)) { rule("Neigung", -90, 90, 1, () => m.neigung ?? 0, (v) => this._setTilt(m, v), "°"); rule("Länge", 0.2, 6, 0.05, () => m.w, (v) => (m.w = cm(v)), "cm"); }
+          if (E.look && !dev && !(isLamp(m) && m.type !== "model")) return this._lookPanel(m, box, hint);
           const change = (f) => () => { f(); ed.done(); this._repaint(); this._editPanel(); };
           if (E.hits?.length > 1) r.append(btn("mdi:layers-triple-outline", "Nächstes dahinter", () => { const i = E.hits.indexOf(E.id); this._editPick(E.hits[(i + 1) % E.hits.length]); }));
-          r.append(btn("mdi:delete", "Löschen", () => { ed.at = ed.doc.floors.indexOf(this._docFloor()); ed.sel = { kind: "stuff", id: m.id }; ed.remove(); E.id = null; this._repaint(); this._editPanel(); }, "rot"), btn("mdi:rotate-right", "90°", change(() => (m.rotation = ((m.rotation ?? 0) + 90) % 360))), btn("mdi:arrow-down", "Auf den Boden", change(() => { if (isLamp(m)) m.mount_y = 0; else delete m.mount_y; })), btn("mdi:content-copy", "Kopie", change(() => { const c = { ...copy(m), id: uid(), x: cm(m.x + 0.4), z: cm(m.z + 0.4) }; this._docFloor().furniture.push(c); E.id = c.id; })), undo);
+          if (!dev && !isLamp(m)) r.append(btn("mdi:palette-swatch", "Farbe und Material", () => { E.look = true; this._editPanel(); this._editView(); }));
+          r.append(btn("mdi:delete", "Löschen", () => { ed.at = ed.doc.floors.indexOf(this._docFloor()); ed.sel = { kind: dev ? "place" : "stuff", id: m.id }; ed.remove(); E.id = null; this._repaint(); this._editPanel(); }, "rot")); if (dev) r.append(undo); else r.append(btn("mdi:rotate-right", "90°", change(() => (m.rotation = ((m.rotation ?? 0) + 90) % 360))), btn("mdi:arrow-down", "Auf den Boden", change(() => { if (isLamp(m)) m.mount_y = 0; else delete m.mount_y; })), btn("mdi:content-copy", "Kopie", change(() => { const c = { ...copy(m), id: uid(), x: cm(m.x + 0.4), z: cm(m.z + 0.4) }; this._docFloor().furniture.push(c); E.id = c.id; })), undo);
           out.push(rules, r);
           if (isLamp(m)) { const k = row(); for (const [t, name] of Object.entries(LAMPS)) { const b = btn(null, name, change(() => { if (m.type === t) return; m.type = t; delete m.mount_y; delete m.neigung; if (t === "led_strip") Object.assign(m, { w: 2, d: 0.04, h: 0.05 }); else Object.assign(m, { w: 0.3, d: 0.3, h: 0.3 }); })); b.setAttribute("aria-pressed", String(m.type === t)); k.append(b); } out.push(k); }
         }
@@ -5022,8 +5316,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         // Module schimmern nach ihrer Leistung
         const d = this._floor.data.dach, pw = this._power().pv, n = (d?.pv ?? []).reduce((q, v) => q + v.rows * v.cols - (v.skip?.length ?? 0), 0), ratio = n && pw > 20 ? clamp(pw / (n * 400), 0.06, 1) : 0;
         if (ratio && !(this._spread > 0.05)) { moving = true; for (const v of d.pv) { const f = roofFaces(this._floor.base, d).faces.find((x) => x.key === v.face && x.o); if (!f) continue; const mid = [0, 1, 2].map((i) => f.o[i] + f.e[i] * v.u), see = f.n.reduce((q, k, i) => q + k * (ax.at[i] - mid[i]), 0) > 0; if (!see) continue; const [mw, mh] = v.hoch === false ? [PV_H, PV_W] : [PV_W, PV_H], P = (a, b) => at([0, 1, 2].map((i) => f.o[i] + f.e[i] * a + f.s[i] * b + f.n[i] * 0.29)); for (let r = 0; r < v.rows; r++) for (let k = 0; k < v.cols; k++) { if (v.skip?.includes(`${r}:${k}`)) continue; const a = v.u + k * (mw + PV_GAP), b = v.v + r * (mh + PV_GAP), q = [P(a, b), P(a + mw, b), P(a + mw, b + mh), P(a, b + mh)], glow = 0.05 + 0.5 * (0.35 + 0.65 * ratio) * Math.max(0, Math.sin(s * 1.5 - k * 0.5 - r * 0.4)) ** 4; g.fillStyle = `rgba(255,236,170,${glow})`; g.beginPath(); q.forEach((z, i) => (i ? g.lineTo(z[0], z[1]) : g.moveTo(z[0], z[1]))); g.fill(); } } }
-        const flows = conf.fluss === false || this._spread > 0.05 ? [] : this._flows(); if (flows.length) { moving = true; this._flowFx(g, at, ax, s, flows); }
-        const we = this._weather(), fall = FALL[we.state];
+        const flows = this._spread > 0.05 ? [] : this._flows(); if (flows.length) { moving = true; this._flowFx(g, at, ax, s, flows); }
+        const we = this._weather(), fall = this._show("wetter") && FALL[we.state];
         if (fall) {
           moving = true;
           const R = clamp(c.dist * 0.62, 16, 170), H = R * 1.1, N = Math.round((this._w < 620 ? 260 : 420) * fall[1]) + 60, to = mapper({ nord: this._floor.data.umgebung?.nord, x: 0, z: 0 }), a = ((we.from + 180) * Math.PI) / 180, dir = to([Math.sin(a), Math.cos(a)]), blow = clamp((we.wind ?? 5) / 40, 0.05, 1);
@@ -5037,7 +5331,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           }
         }
       } else {
-        const conf = this._liveConf(), quiet = this._topic && this._topic !== "geraet", flows = conf.fluss === false || quiet || !this._strom ? [] : this._flows().filter((q) => !this._room || q.key.startsWith("v/") && this._room.power?.has(q.key.slice(2)) || q.key === `r/${this._room.id ?? this._room.label}`);
+        const quiet = this._topic && this._topic !== "geraet", flows = quiet ? [] : this._flows().filter((q) => !this._room || q.key.startsWith("v/") && this._room.power?.has(q.key.slice(2)) || q.key === `r/${this._room.id ?? this._room.label}`);
         if (flows.length) { moving = true; this._flowFx(g, at, ax, s, flows); }
         // Weg der letzten Bewegungen: verbindet die Melder der Etage in der Reihenfolge, in der sie ausgelöst haben
         const now = Date.now(), hits = (this._floor.marks ?? []).filter((m) => ["motion", "occupancy", "presence"].includes(this._hass.states[m.id]?.attributes.device_class)).map((m) => ({ m, s: this._hass.states[m.id] })).filter(({ s: q }) => ok(q) && q.last_changed).map(({ m, s: q }) => ({ m, age: q.state === "on" ? 0 : (now - new Date(q.last_changed)) / 6e4 })).filter((q) => q.age < 10).sort((a, b) => b.age - a.age);

@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.13.0";
+  const VERSION = "6.14.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -124,6 +124,7 @@
     .mark{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;height:26px;padding:0 5px;border-radius:13px;background:#0c1626e0;color:#a9bac8;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;--mdc-icon-size:16px;transition:opacity .3s,background .2s}
     .mark[hidden]{display:none}.mark.on{background:#ffc871;color:#281800}.mark.off{opacity:.45}.mark.move::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid #ffc871;animation:rb-ping 1.6s ease-out infinite}
     .mark.w1{background:#c9e6fb;color:#0b2233}.mark.w2{background:#ffc871;color:#281800}.mark.w3{background:#ff7f5c;color:#2b0a00}
+    .luft{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 14px;padding:12px 14px;border-radius:12px;background:#1a2631;text-align:left}.luft[hidden],.luft [hidden]{display:none}.luft>i{width:22px;height:22px;border-radius:50%}.luft b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}.luft .txt{display:flex;flex-direction:column}.luft small{font-size:14px;color:#a9bac8}.kurve{grid-column:1/-1;display:block;padding-top:8px}.kurve svg{display:block;width:100%;height:84px;overflow:visible}.zeit{display:flex;justify-content:space-between;padding-top:6px}.luft .zeit small{font-size:12px;font-variant-numeric:tabular-nums}
     .use{display:grid;gap:8px;border-radius:12px;background:#1a2631;padding:12px}.use h3{margin:0;font-size:15px;font-weight:500;display:flex;justify-content:space-between}.use button{display:grid;grid-template-columns:1fr auto;gap:4px 10px;text-align:left;font-size:14px;min-height:34px;align-items:center}.use i{grid-column:1/-1;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--w,#8fd3ff) var(--p,0%),#33444f var(--p,0%))}.use b,.use h3 span{font-weight:500;font-variant-numeric:tabular-nums}
     .open:not(.pick) .mark{pointer-events:auto;height:38px;min-width:38px;justify-content:center;padding:0 10px;border-radius:19px;font-size:14px;--mdc-icon-size:21px}.open:not(.pick) .mark::after{content:"";position:absolute;inset:-4px}
     .dock{position:absolute;left:0;right:0;bottom:max(34px, calc(var(--rb-safe, 0px) + 24px));display:flex;gap:6px;padding:0 12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}.dock::-webkit-scrollbar{display:none}.open .dock{display:none}ha-card:has(.draft) .dock{display:none}
@@ -152,7 +153,9 @@
     .alt{position:absolute;left:12px;right:12px;top:66px;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:#ffc871;color:#281800;font-size:14px;line-height:1.35;z-index:3}.alt span{flex:1}.alt button{flex:none;min-height:40px;padding:0 14px;border-radius:12px;background:#281800;color:#ffe9c4;font-size:14px}
     .paint{position:absolute;left:8px;right:8px;bottom:calc(max(12px, var(--rb-safe, 0px)) + 56px);max-width:560px;margin:0 auto;display:grid;gap:8px;padding:10px 12px;border-radius:16px;background:#101a24f2;color:#e8eff5;z-index:2;min-width:0}.paint{user-select:none;-webkit-user-select:none}.paint p{margin:0;font-size:13.5px;color:#a9bac8}
     .farben,.zeile{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0}.farben::-webkit-scrollbar,.zeile::-webkit-scrollbar{display:none}.farben{padding:3px}.farben button,.eigen{flex:none;width:38px;height:38px;border-radius:19px;border:1px solid #ffffff40;box-sizing:border-box}.farben [aria-pressed=true],.eigen.an{box-shadow:0 0 0 2px #101a24,0 0 0 4px #fff}
-    .eigen{position:relative;display:grid;place-items:center;background:conic-gradient(#e66,#ee6,#6e6,#6ee,#66e,#e6e,#e66);--mdc-icon-size:18px;color:#101a24;overflow:hidden}.eigen input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.eigen.an ha-icon{visibility:hidden}
+    .eigen{display:grid;place-items:center;background:conic-gradient(#e66,#ee6,#6e6,#6ee,#66e,#e6e,#e66);--mdc-icon-size:18px;color:#101a24}.farben .eigen{width:46px;height:38px}.eigen[aria-expanded=true]{box-shadow:0 0 0 2px #101a24,0 0 0 4px #ffc871}.meine{display:flex;gap:6px;flex:none}.meine:empty{display:none}.farben .natur{width:auto;padding:0 13px;background:#24333f;font-size:14px}.paint [hidden]{display:none!important}.paint button:disabled{opacity:.45}.dreh{display:flex;align-items:center;gap:7px;--mdc-icon-size:18px}.paint.seite{left:auto;right:12px;width:380px;box-sizing:border-box;bottom:auto;top:12px;max-height:calc(100% - 100px);overflow-y:auto}
+    .mixer{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:#1a2631}.mixer[hidden]{display:none}.mixer label{display:grid;grid-template-columns:82px 1fr;align-items:center;font-size:13.5px}.mixer input[type=range]::-webkit-slider-runnable-track{background:var(--t);height:12px;border-radius:6px}.mixer input[type=range]::-moz-range-track{background:var(--t);height:12px;border-radius:6px}.mixer input[type=range]::-webkit-slider-thumb{margin-top:-5px}.fuss{display:flex;align-items:center;gap:10px;font-size:13.5px;padding-top:4px}.fuss i{width:72px;height:32px;border-radius:9px;border:1px solid #ffffff40}.fuss span{margin-left:auto}.code{width:96px;height:36px;box-sizing:border-box;padding:0 10px;border:1px solid #4a5d6b;border-radius:9px;background:#101a24;color:#e8eff5;font:500 16px ui-monospace,Menlo,monospace;user-select:text;-webkit-user-select:text}.code.falsch{border-color:#ff7f5c}
+    @media(hover:hover) and (pointer:fine){.farben,.zeile{flex-wrap:wrap;overflow:visible}}
     .zeile button{flex:none;min-height:38px;padding:0 13px;border-radius:11px;background:#24333f;font-size:14px}.zeile [aria-pressed=true]{background:#e8eff5;color:#0c141b}
     .voll.slim .panel,.voll .panel.u{bottom:max(8px, var(--rb-safe, 0px))}.voll .hint{bottom:max(12px, var(--rb-safe, 0px))}
     .rooms{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -188,14 +191,24 @@
   float seam(float x,float w){ float d=abs(fract(x/w)-.5)*w*2.; float f=fwidth(x)*1.5; return smoothstep(w-.012-f,w-.004,d); }
   void main(){
     vec3 b=vc.rgb;
-    if(vc.a>.5&&vc.a<1.5){ float row=floor(vp.z/.16); float s=max(seam(vp.z,.16),seam(vp.x+mod(row*.77,1.9),1.9)*.8); b*=1.-planks*s; b*=1.+planks*.35*(fract(sin(row*12.9898+floor((vp.x+mod(row*.77,1.9))/1.9)*78.23)*43758.5)-.5); }
+    if(vc.a>.5&&vc.a<2.5&&vn.y>1.5||vc.a>.5&&vc.a<2.5&&abs(fract(vc.a+.5)-.5)>.004){
+      float wood=step(vc.a,1.5), kind=floor(vn.y+.5), an=(vc.a-(wood>.5?1.:2.))/.4*1.5707963; vec2 q=mat2(cos(an),sin(an),-sin(an),cos(an))*vp.xz;
+      if(wood>.5&&kind>1.5){
+        // Fischgrät: Stäbe 9 x 45 cm, abwechselnd quer und längs
+        const float w=.09, n=5.; vec2 p=q/w, c=floor(p), f=fract(p); float k=mod(c.x-c.y,2.*n), u, v; vec2 id; if(k<n){ u=k+f.x; v=f.y; id=vec2(c.x-k,c.y); } else { float j=2.*n-1.-k; u=j+f.y; v=f.x; id=vec2(c.x,c.y-j)+.5; }
+        float e=min(min(v,1.-v),min(u,n-u))*w, fw=length(fwidth(q))*.7, r=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.5), z=clamp(1.4-fw/.05,0.,1.);
+        b*=1.-planks*1.15*z*smoothstep(.005+fw,.001,e); b*=1.+z*planks*(.7*(r-.5)+(k<n?.18:-.18)); }
+      else if(wood>.5){ float row=floor(q.y/.16), x=q.x+mod(row*.77,1.9); b*=1.-planks*max(seam(q.y,.16),seam(x,1.9)*.8); b*=1.+planks*.35*(fract(sin(row*12.9898+floor(x/1.9)*78.23)*43758.5)-.5); }
+      else if(kind>8.5){ vec2 g=vp.xz*1.7; float m=0., a=.5; for(int i=0;i<4;i++){ vec2 c=floor(g), f=fract(g); f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(dot(c,vec2(127.1,311.7)),dot(c+vec2(1,0),vec2(127.1,311.7)),dot(c+vec2(0,1),vec2(127.1,311.7)),dot(c+1.,vec2(127.1,311.7))))*43758.5); m+=a*mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); g*=2.3; a*=.5; } b*=1.+(m-.47)*min(planks*1.5,.4); }
+      else { float w=kind>1.5?.8:.4; b*=1.-planks*max(seam(q.x,w),seam(q.y,w)); } }
+    else if(vc.a>.5&&vc.a<1.5){ float row=floor(vp.z/.16); float s=max(seam(vp.z,.16),seam(vp.x+mod(row*.77,1.9),1.9)*.8); b*=1.-planks*s; b*=1.+planks*.35*(fract(sin(row*12.9898+floor((vp.x+mod(row*.77,1.9))/1.9)*78.23)*43758.5)-.5); }
     if(vc.a>3.5&&vc.a<6.5){
       float h=dot(vp.xz,normalize(vec2(-vn.z,vn.x)+vec2(1e-5,0.)));
       if(vc.a<4.5){ float i=floor(h/.11), r=fract(sin(i*12.9898)*43758.5), z=clamp(1.3-fwidth(h)/.05,0.,1.); b*=1.+z*(.2*(r-.5)+.05*sin(vp.y*2.3+r*40.)*sin(h*95.+r*9.)); b*=1.-(.14+.46*z)*seam(h,.11); }
       else if(vc.a<5.5){ float i=floor(vp.y/.15), r=fract(sin(i*12.9898)*43758.5), z=clamp(1.3-fwidth(vp.y)/.07,0.,1.); b*=1.+z*(.16*(r-.5)+.05*sin(h*2.3+r*40.)*sin(vp.y*80.+r*9.)); b*=1.-(.12+.43*z)*seam(vp.y,.15); }
       else { float i=floor(vp.y/.083), x=h+mod(i,2.)*.125, r=fract(sin(i*12.9898+floor(x/.25)*78.233)*43758.5), z=clamp(1.3-fwidth(h)/.05,0.,1.); b=mix(b*(1.+z*.34*(r-.5)),mix(b,vec3(dot(b,vec3(.333))),.6)*1.25,z*.7*max(seam(vp.y,.083),seam(x,.25))); }
     }
-    else if(vc.a>8.5){ b=texture(tex,vc.rg).rgb; if(vc.a>9.25) b=b*.5+vec3(.3,.34,.42); } else if(vc.a>2.5&&vc.a<3.5) b=texture(tex,vc.rg).rgb; else if(vc.a>1.5&&vc.a<2.5){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
+    else if(vc.a>8.5){ b=texture(tex,vc.rg).rgb; if(vc.a>9.25) b=b*.5+vec3(.3,.34,.42); } else if(vc.a>2.5&&vc.a<3.5) b=texture(tex,vc.rg).rgb; else if(vn.y<1.5&&abs(vc.a-2.)<.004){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
     float far=1./gl_FragCoord.w, mist=fog.a>0.?1.-exp(-pow(far*fog.a,2.)):0.;
     if(glow>0.){ o=vec4(b,alpha*(1.-mist)); return; }
     vec3 N=normalize(vn); if(snow>0.&&vg>-1.5) b=mix(b,vec3(.95,.97,1.),snow*smoothstep(.55,.9,N.y));
@@ -209,6 +222,13 @@
       e+=env*f*g*g*1.5+vec3(1.,.96,.88)*sun.w*g*g*2.2*pow(max(dot(r,sun.xyz),0.),90.); for(int i=0;i<count;i++){ if(abs(floor(lg[i])-floor(vg))>.5) continue; e+=lc[i]*g*g*.35*pow(max(dot(r,normalize(lp[i]-vp)),0.),60.); } }
     if(paper.r<0.) e*=dim; vec3 q=1.-exp(-e*1.35); if(paper.r>=0.) q=mix(paper,q,dim); q=mix(q,fog.rgb,mist); o=vec4(q,alpha);
   }`;
+
+  /** Bodenarten: Name, Material im Plan, Muster (Länge der Normalen im Shader), Grundton. */
+  const FLOORS = { dielen: ["Dielen", "wood", 1, "wood"], fisch: ["Parkett, Fischgrät", "wood", 2, "wood"], fliesen: ["Fliesen", "tiles", 1, "tiles"], gross: ["Große Fliesen", "tiles", 2, "tiles"], beton: ["Beton", "concrete", 9, "carpet"], teppich: ["Teppich", "carpet", 1, "carpet"] };
+  const floorKind = (floor, boden) => (boden?.muster in FLOORS && FLOORS[boden.muster][1] === (floor === "oak" || !floor ? "wood" : floor === "stone" ? "tiles" : floor) ? boden.muster : ["tiles", "stone"].includes(floor) ? "fliesen" : floor === "concrete" ? "beton" : floor === "carpet" ? "teppich" : "dielen");
+  const setFloor = (room, art, winkel, farbe) => { room.floor_material = FLOORS[art][1]; const b = { muster: art, ...(winkel ? { winkel } : {}), ...(farbe ? { farbe } : {}) }; room.boden = b; };
+  /** Farbe, Material und Normale eines Bodens. */
+  const floorSkin = (r, st) => { const art = floorKind(r.floor, r.boden), [, mat, len, tone] = FLOORS[art], turn = (((((r.boden?.winkel ?? 0) + (art === "fisch" ? 45 : 0)) % 180) + 180) % 180), a = (turn > 90 ? turn - 180 : turn) / 90 * 0.4; return { col: dye(st, r.boden?.farbe, hex(st.floor[tone])), mat: mat === "carpet" ? 0 : (mat === "wood" ? 1 : 2) + (mat === "concrete" ? 0 : a), len }; };
 
   /** Oberflächen zum Streichen: Name und Kennzahl für den Shader. */
   const COATS = { putz: ["Glatt oder Putz", 0], latten: ["Holz, senkrecht", 4], bretter: ["Holz, waagrecht", 5], klinker: ["Klinker", 6] };
@@ -505,8 +525,8 @@
     /** Böden der Räume. */
     ground2(rooms, st, group) {
       for (const r of rooms) {
-        const mat = ["tiles", "stone"].includes(r.floor) ? 2 : ["carpet", "concrete"].includes(r.floor) ? 0 : 1, col = hex(mat === 2 ? st.floor.tiles : mat === 0 ? st.floor.carpet : st.floor.wood);
-        for (const t of triangles(r.pts)) for (const [x, z] of t) this.now.t.push(x, 0, z, 0, 1, 0, ...col, mat, group ?? r.group);
+        const { col, mat, len } = floorSkin(r, st);
+        for (const t of triangles(r.pts)) for (const [x, z] of t) this.now.t.push(x, 0, z, 0, len, 0, ...col, mat, group ?? r.group);
       }
     }
 
@@ -537,11 +557,11 @@
       for (const r of rooms) {
         this.group = r.group;
         this.part({ kind: "floor", room: r });
-        const mat = !r.walls ? 0 : ["tiles", "stone"].includes(r.floor) ? 2 : ["carpet", "concrete"].includes(r.floor) ? 0 : 1;
-        const col = hex(!r.walls ? st.floor.outside : mat === 2 ? st.floor.tiles : mat === 0 ? st.floor.carpet : st.floor.wood);
-        for (const t of triangles(r.pts)) for (const [x, z] of t) this.now.t.push(x, r.walls ? 0 : -0.04, z, 0, 1, 0, ...col, mat, r.group);
+        const { col, mat, len } = r.walls ? floorSkin(r, st) : { col: hex(st.floor.outside), mat: 0, len: 1 };
+        for (const t of triangles(r.pts)) for (const [x, z] of t) this.now.t.push(x, r.walls ? 0 : -0.04, z, 0, len, 0, ...col, mat, r.group);
         if (!r.walls) r.pts.forEach((p, i) => { const q = r.pts[(i + 1) % r.pts.length]; this.line([p[0], -0.03, p[1]], [q[0], -0.03, q[1]], hex(st.line)); });
       }
+      for (const r of rooms) if (r.air && r.walls) { this.group = r.group; this.part({ kind: "luft", room: r }); for (const t of triangles(r.pts)) for (const [x, z] of t) this.now.t.push(x, 0.02, z, 0, 1, 0, 1, 1, 1, 0, r.group); }
       this.walls(rooms, st);
       this.things(floor, rooms, st);
       this.o = { x: 0, y: 0, z: 0, rot: 0 };
@@ -714,7 +734,7 @@
 
     /* ---- Zeichnen ---- */
 
-    draw({ matrix, lights, toCam, focus, vis, lit, sun, fog, snow, hole, spread = 0, eye, look }) {
+    draw({ matrix, lights, toCam, focus, vis, lit, sun, fog, snow, hole, spread = 0, eye, look, luft }) {
       this.hole = hole;
       const { gl, u, st } = this;
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -777,7 +797,7 @@
         if (lines) gl.drawArrays(gl.LINES, p.l0, p.ln); else gl.drawArrays(gl.TRIANGLES, p.t0, p.tn);
       };
       gl.uniform1f(u.glow, 0);
-      const seen = this.parts.filter((p) => !p.ghost && !(p.inner && spread < 0.03)), solid = seen.filter((p) => p.a > 0.97 && p.kind !== "glass" && p.kind !== "lamp"), clear = seen.filter((p) => p.a <= 0.97 && p.a > 0.02 && (p.kind === "wall" || p.kind === "stuff") && p.tn);
+      const seen = this.parts.filter((p) => !p.ghost && !(p.inner && spread < 0.03)), solid = seen.filter((p) => p.a > 0.97 && p.kind !== "glass" && p.kind !== "lamp" && p.kind !== "luft"), clear = seen.filter((p) => p.a <= 0.97 && p.a > 0.02 && (p.kind === "wall" || p.kind === "stuff") && p.tn);
       const ghosts = this.parts.filter((p) => p.ghost && !p.blass && p.kind !== "glass" && !p.front && !p.wall?.front);
       if (ghosts.length) {
         // Untere Etage: erst nur die Tiefe, dann die vorderste Fläche zart darüber, damit sich nichts aufschaukelt
@@ -799,6 +819,8 @@
         gl.colorMask(true, true, true, true); pale.forEach((p) => paintAll(p, false, p.blass)); gl.uniform1f(u.glow, 1); pale.forEach((p) => p.ln && paintAll(p, true, st.lineA * p.blass * 1.4));
       }
       gl.depthMask(false);
+      gl.uniform1f(u.glow, 1);
+      for (const p of seen) if (p.kind === "luft") { const c = luft?.(p.room); if (c) { this.tint(c.slice(0, 3)); paint(p, false, c[3] * (0.25 + 0.75 * vis(p.room))); this.tint(null); } }
       gl.uniform1f(u.glow, 0);
       clear.forEach((p) => show(p, false, p.a));
       gl.uniform1f(u.glow, 1);
@@ -1238,7 +1260,7 @@
     const used = new Set((b?.floors ?? []).flatMap((f) => (f.furniture ?? []).map((m) => m.modell))).add(b?.live?.automodell?.modell), modelle = Object.fromEntries(Object.entries(b?.modelle ?? {}).filter(([k]) => used.has(k)));
     return { ...(b?.stil ? { stil: b.stil } : {}), ...houseOf(b), ...(b?.live && Object.keys(b.live).length ? { live: copy(b.live) } : {}), ...(b?.strom !== undefined ? { strom: !!b.strom } : {}), ...(b?.darunter === false ? { darunter: false } : {}), ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
       ...pick(f, ["id", "name", "height", "elevation"]), id: f.id ?? uid(),
-      rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand", "ohne", "anstrich"]) })),
+      rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand", "ohne", "anstrich", "boden"]) })),
       openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style", "contact", "contact_invert", "cover", "position_inverted", "hinge", "swing", "stand"]) })),
       furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = (/^light\./.test(m.entity ?? "") ? m.entity : Object.entries(m).find(([k, v]) => k !== "schalter" && typeof v === "string" && /^light\./.test(v))?.[1]); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "mount_y", "name", "farbe", "foto", "modell", "strom", "schalter", "aus"]), ...(light ? { entity: light } : {}) }; }),
       placements: (f.placements ?? []).map((p) => ({ id: uid(), ...pick(p, ["id", "entity_id", "x", "z", "y", "mount", "name", "strom"]) })),
@@ -1804,7 +1826,7 @@
           this.select("Bereich in Home Assistant", this.areas(), () => it.area_id, (v) => (it.area_id = v), true),
           this.num("Breite", () => Math.max(...it.points.map((p) => p[0])) - Math.min(...it.points.map((p) => p[0])), size(0, () => it.points.map((p) => p[0])), { min: 30 }),
           this.num("Tiefe", () => Math.max(...it.points.map((p) => p[1])) - Math.min(...it.points.map((p) => p[1])), size(1, () => it.points.map((p) => p[1])), { min: 30 }),
-          this.select("Boden", [["wood", "Holz"], ["tiles", "Fliesen"], ["carpet", "Teppich"], ["concrete", "Beton"]], () => (it.floor_material === "oak" ? "wood" : it.floor_material === "stone" ? "tiles" : it.floor_material ?? "wood"), (v) => (it.floor_material = v)),
+          this.select("Boden", Object.entries(FLOORS).map(([k, [n]]) => [k, n]), () => floorKind(it.floor_material, it.boden), (v) => setFloor(it, v, it.boden?.winkel, it.boden?.farbe)), this.num("Boden drehen", () => it.boden?.winkel ?? 0, (v) => setFloor(it, floorKind(it.floor_material, it.boden), v, it.boden?.farbe), { max: 180, unit: "Grad", f: 1 }), this.color("Bodenfarbe", () => it.boden?.farbe, (v) => setFloor(it, floorKind(it.floor_material, it.boden), it.boden?.winkel, v), "#c89f70"),
           this.color("Wandfarbe", () => it.wand, (v) => (it.wand = v), "#e6dfd3")),
           wrap(this.btn("Wände in 3D streichen", () => { this.outside = false; this.paint = true; this.act("look"); }, "", "mdi:format-paint")),
           this.el("p", {}, "Ziehe Ecken und Wandmitten, um die Form zu ändern. Nachbarräume gehen mit. Am Namen verschiebst du den ganzen Raum."),
@@ -2028,6 +2050,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         this.el("h4", {}, "Wärmepumpe"), found.pumpe ? this.el("p", {}, `Gefunden: ${[nm(found.pumpe.modus ?? found.pumpe.leistung), found.pumpe.strom && nm(found.pumpe.strom)].filter(Boolean).join(", ")}.`) : this.el("p", {}, "Keine Wärmepumpe gefunden."), ck("pumpe_an", "Wärmepumpe anzeigen"),
         found.pumpe && this.select("Eigener Stromzähler", [["", "keiner, Leistung schätzen"], ...watts.filter(([id]) => id !== found.pumpe.leistung)], () => c.pumpe_zaehler, (v) => { v ? (c.pumpe_zaehler = v) : delete c.pumpe_zaehler; }, true),
         found.pumpe && (() => { const p = () => c.pumpenplatz ?? { x: this.card._live?.pumpe?.platz?.[0] ?? 0, z: this.card._live?.pumpe?.platz?.[1] ?? 0 }, set = (k, v) => { c.pumpenplatz = { x: cm(p().x), z: cm(p().z), [k]: v }; }; return grid(this.num("Symbol nach rechts", () => p().x, (v) => set("x", v), { min: -5000, max: 9000 }), this.num("Symbol nach unten", () => p().z, (v) => set("z", v), { min: -5000, max: 9000 })); })(),
+        ...(() => { const co = Object.values(st).filter((s) => s.entity_id.startsWith("sensor.") && s.attributes.device_class === "carbon_dioxide"); return [this.el("h4", {}, "Raumluft"), co.length ? ck("luft", `CO₂ als Ampel zeigen (${co.map((s) => titleOf(s)).join(", ")})`) : this.el("p", {}, "Kein CO₂-Sensor gefunden."), co.length && c.luft !== false && grid(this.num("Gelb ab", () => c.luft_gelb ?? 1000, (v) => (c.luft_gelb = v), { min: 400, max: 5000, unit: "ppm", f: 1 }), this.num("Rot über", () => c.luft_rot ?? 1500, (v) => (c.luft_rot = v), { min: 400, max: 5000, unit: "ppm", f: 1 }))]; })(),
         this.el("h4", {}, "Haushalt"), ck("haushalt_an", [found.tonnen.length && `${found.tonnen.length} Tonnen`, found.geraete.length && found.geraete.map((g) => g.name).join(", "), found.post && "Briefkasten"].filter(Boolean).join(", ") || "Nichts Passendes gefunden"), found.tonnen.length > 0 && place("tonnenplatz", tonne, "Tonnen"),
         this.el("h4", {}, "Musik und Kameras"), ck("musik_an", `${this.card._players().length} Lautsprecher`), (() => { const a = this.el("textarea", { rows: 4, value: (c.durchsagen ?? SAY).join("\n") }); a.onchange = () => { const l = a.value.split("\n").map((q) => q.trim()).filter(Boolean).slice(0, 12); if (l.length && l.join() !== SAY.join()) c.durchsagen = l; else delete c.durchsagen; this.done(); }; return this.el("label", { className: "f wide" }, "Fertige Durchsagen, eine je Zeile", a); })(), ck("kamera_an", found.kamera.map((k) => k.name).join(", ") || "Keine Kamera gefunden"));
     }
@@ -2445,6 +2468,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
   /* ================= Live-Daten: Wetter, Energie, Auto, Haushalt, Musik, Kameras ================= */
 
+  /** Ampel für die Raumluft: grün, gelb, rot. */
+  const LUFT = ["#4fd08a", "#ffc53d", "#ff5c4d"];
   const LIVE = { wetter: ["Wetter", "mdi:weather-partly-cloudy"], energie: ["Energie", "mdi:solar-power"], auto: ["Auto", "mdi:car-electric"], haushalt: ["Haushalt", "mdi:broom"], musik: ["Musik", "mdi:speaker"], kamera: ["Kameras", "mdi:cctv"], pumpe: ["Wärmepumpe", "mdi:heat-pump"] };
   const SKY = {
     "clear-night": ["Klare Nacht", "mdi:weather-night", 0.05], cloudy: ["Bewölkt", "mdi:weather-cloudy", 0.9], fog: ["Nebel", "mdi:weather-fog", 0.8], hail: ["Hagel", "mdi:weather-hail", 0.95], lightning: ["Gewitter", "mdi:weather-lightning", 0.95],
@@ -2823,24 +2848,53 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     _paintMode(on, button) {
       this._card.classList.toggle("malen", on); button.setAttribute("aria-pressed", String(on));
-      this._paintBox?.remove(); this._paintBox = this._stroke = null;
+      this._paintBox?.remove(); this._paintBox = this._stroke = this._paintSync = this._mixSync = null;
       if (!on) { const was = this._brush; this._brush = null; return was ? this._fly(this._home()) : this._frame(); }
       const B = (this._brush = this._brushLast ??= { farbe: "#b98350", art: "latten", mode: "wand" }), el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; if (tag === "button") n.type = "button"; return n; };
       this._apart = false; this._spread = 0;
-      const box = (this._paintBox = el("div", "paint")), hint = el("p"), colors = el("div", "farben"), arts = el("div", "zeile"), modes = el("div", "zeile"), own = el("label", "eigen"), pick = el("input");
+      const box = (this._paintBox = el("div", "paint")), hint = el("p"), colors = el("div", "farben"), arts = el("div", "zeile"), modes = el("div", "zeile"), own = el("button", "eigen"), mix = el("div", "mixer"), mine = el("span", "meine");
       const sync = () => {
         for (const b of colors.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.c === B.farbe));
-        own.classList.toggle("an", !PAINTS.some(([c]) => c === B.farbe)); own.style.background = PAINTS.some(([c]) => c === B.farbe) ? "" : B.farbe;
+        // Eigene Farben, die im Haus schon vorkommen, stehen gleich neben dem Farbrad
+        const ed = this._editor.doc, had = [...new Set(JSON.stringify([ed.fassade, ed.dach?.farbe, ed.floors.map((f) => f.rooms.map((r) => [r.anstrich, r.boden?.farbe]))]).match(/#[0-9a-f]{6}/gi) ?? [])].filter((c) => !PAINTS.some(([p]) => p === c)).slice(-6).reverse();
+        if (mine.dataset.k !== had.join()) { mine.dataset.k = had.join(); mine.replaceChildren(...had.map((c) => swatch(c, `Eigene Farbe ${c}`))); }
+        for (const b of mine.children) b.setAttribute("aria-pressed", String(b.dataset.c === B.farbe));
+        const free = !PAINTS.some(([c]) => c === B.farbe) && !had.includes(B.farbe); own.classList.toggle("an", free); own.setAttribute("aria-expanded", String(!mix.hidden)); this._mixSync?.();
         for (const b of arts.children) b.setAttribute("aria-pressed", String(b.dataset.k === B.art));
         for (const b of modes.children) if (b.dataset.k) b.setAttribute("aria-pressed", String(b.dataset.k === B.mode));
-        hint.textContent = { breite: "Ziehe auf der Wand nach links oder rechts. Gestrichen wird genau diese Breite, vom Boden bis zur Decke.", stueck: "Tippe auf ein Wandstück: Gestrichen wird nur bis zur nächsten Querwand.", wand: this._floor.outside ? "Tippe auf eine Wand, einen Giebel oder das Dach." : "Tippe auf eine Wand.", bereich: "Ziehe auf einer Wand ein Rechteck auf. Neben dem Haus ziehen dreht die Ansicht.", alles: this._floor.outside ? "Tippe auf das Haus: Alle Außenwände bekommen diese Farbe." : "Tippe auf eine Wand: Der ganze Raum bekommt diese Farbe.", weg: "Tippe auf eine Farbe, um sie zu entfernen." }[B.mode];
+        const flat = B.mode === "boden", fa = B.boden; arts.hidden = flat; floors.hidden = natur.hidden = !flat;
+        natur.setAttribute("aria-pressed", String(flat && !fa.farbe)); if (flat && !fa.farbe) for (const b of colors.querySelectorAll("button:not(.natur)")) b.setAttribute("aria-pressed", "false");
+        for (const b of floors.children) if (b.dataset.k) b.setAttribute("aria-pressed", String(b.dataset.k === fa.art)); turn.lastChild.textContent = `Drehen, ${fa.winkel}°`; turn.hidden = ["beton", "teppich"].includes(fa.art); for (const b of [...floors.children, natur]) b.disabled = !B.raum; if (flat && !B.raum) for (const b of [...floors.children, natur]) b.setAttribute("aria-pressed", "false");
+        hint.textContent = { boden: B.raum ? `${B.raum.name}: Wähle Art, Farbe und Richtung.` : "Tippe zuerst auf den Boden, den du ändern willst.", breite: "Ziehe auf der Wand nach links oder rechts. Gestrichen wird genau diese Breite, vom Boden bis zur Decke.", stueck: "Tippe auf ein Wandstück: Gestrichen wird nur bis zur nächsten Querwand.", wand: this._floor.outside ? "Tippe auf eine Wand, einen Giebel oder das Dach." : "Tippe auf eine Wand.", bereich: "Ziehe auf einer Wand ein Rechteck auf. Neben dem Haus ziehen dreht die Ansicht.", alles: this._floor.outside ? "Tippe auf das Haus: Alle Außenwände bekommen diese Farbe." : "Tippe auf eine Wand: Der ganze Raum bekommt diese Farbe.", weg: "Tippe auf eine Farbe, um sie zu entfernen." }[B.mode];
       };
-      for (const [c, name] of PAINTS) { const b = el("button"); b.dataset.c = c; b.style.background = c; b.setAttribute("aria-label", name); b.title = name; b.onclick = () => { B.farbe = c; if (B.mode === "weg") B.mode = "wand"; sync(); }; colors.append(b); }
-      pick.type = "color"; pick.value = B.farbe; pick.setAttribute("aria-label", "Eigene Farbe"); pick.oninput = () => { B.farbe = pick.value; if (B.mode === "weg") B.mode = "wand"; sync(); }; own.append(pick, this._icon("mdi:palette")); colors.append(own);
+      const use = (c) => { B.farbe = c; if (B.mode === "boden") { B.boden.farbe = c; clearTimeout(this._floorT); this._floorT = setTimeout(() => this._layFloor(), 180); } if (B.mode === "weg") B.mode = "wand"; sync(); }, swatch = (c, name) => { const b = el("button"); b.dataset.c = c; b.style.background = c; b.setAttribute("aria-label", name); b.title = name; b.onclick = () => use(c); return b; };
+      own.append(this._icon("mdi:palette")); own.title = "Eigene Farbe mischen"; own.setAttribute("aria-label", own.title); own.onclick = () => { mix.hidden = !mix.hidden; sync(); };
+      this._mixer(el, mix, () => B.farbe, use);
+      colors.append(own, mine, ...PAINTS.map(([c, name]) => swatch(c, name)));
+      B.boden ??= { art: "dielen", winkel: 0, farbe: null };
+      const floors = el("div", "zeile"), natur = el("button", "natur", "Natur"); natur.title = "Übliche Farbe dieses Bodens"; natur.onclick = () => { B.boden.farbe = null; this._layFloor(); sync(); }; own.after(natur);
       for (const [k, [name]] of Object.entries(COATS)) { const b = el("button", "", name); b.dataset.k = k; b.onclick = () => { B.art = k; sync(); }; arts.append(b); }
-      for (const [k, name] of [["stueck", "Nur dieses Stück"], ["breite", "Breite ziehen"], ["wand", "Ganze Wand"], ["bereich", "Bereich"], ["alles", this._floor.outside ? "Ganzes Haus" : "Ganzer Raum"], ["weg", "Entfernen"]]) { const b = el("button", "", name); b.dataset.k = k; b.onclick = () => { B.mode = k; sync(); }; modes.append(b); }
-      const undo = el("button", "", "Rückgängig"); undo.onclick = () => { if (this._editor.pos > (B.from ?? 0)) { this._editor.step(-1); this._repaint(); } }; B.from = this._editor.pos; modes.append(undo);
-      box.append(hint, colors, arts, modes); this._card.append(box); sync(); this._fly(this._floor.outside ? { pitch: 0.36 } : {});
+      for (const [k, [name]] of Object.entries(FLOORS)) { const b = el("button", "", name); b.dataset.k = k; b.onclick = () => { B.boden.art = k; this._layFloor(); sync(); }; floors.append(b); }
+      const turn = el("button", "dreh"); turn.append(this._icon("mdi:rotate-right"), el("span")); turn.onclick = () => { B.boden.winkel = (B.boden.winkel + 45) % 180; this._layFloor(); sync(); }; floors.append(turn);
+      if (this._floor.outside && B.mode === "boden") B.mode = "wand"; B.raum = null;
+      for (const [k, name] of [["stueck", "Nur dieses Stück"], ["breite", "Breite ziehen"], ["wand", "Ganze Wand"], ["bereich", "Bereich"], ["alles", this._floor.outside ? "Ganzes Haus" : "Ganzer Raum"], ...(this._floor.outside ? [] : [["boden", "Boden"]]), ["weg", "Entfernen"]]) { const b = el("button", "", name); b.dataset.k = k; b.onclick = () => { B.mode = k; B.raum = null; sync(); }; modes.append(b); }
+      const undo = el("button", "", "Rückgängig"); undo.onclick = () => { if (this._editor.pos > (B.from ?? 0)) { this._editor.step(-1); this._repaint(); const r = B.raum && this._editor.doc.floors.flatMap((f) => f.rooms).find((q) => q.id === B.raum.id); if (r) B.boden = { art: floorKind(r.floor_material, r.boden), winkel: r.boden?.winkel ?? 0, farbe: r.boden?.farbe ?? null }; sync(); } }; B.from = this._editor.pos; modes.append(undo);
+      box.append(hint, colors, mix, arts, floors, modes); box.classList.toggle("seite", this._w > 860); this._card.append(box); this._paintSync = sync; sync(); this._fly(this._floor.outside ? { pitch: 0.36 } : {});
+    }
+    /** Farbmischer mit drei Reglern und einem Feld für den Farbcode; läuft überall gleich, auch in der Mac-App. */
+    _mixer(el, box, get, set) {
+      box.hidden = true; let H = 30, S = 50, L = 50, last = "";
+      const toHex = () => { const s = S / 100, l = L / 100, a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + H / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return `#${f(0)}${f(8)}${f(4)}`; };
+      const from = (c) => { const [r, g, b] = hex(c), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo; L = ((hi + lo) / 2) * 100; if (d > 0.002) { S = (d / (1 - Math.abs(hi + lo - 1) || 1)) * 100; H = ((hi === r ? (g - b) / d + 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60) % 360; } else S = 0; };
+      const code = el("input", "code"), show = el("i"), rows = [["Farbton", 360, () => H, (v) => (H = v), () => `linear-gradient(90deg,${[0, 60, 120, 180, 240, 300, 360].map((h) => `hsl(${h} 80% 55%)`).join()})`], ["Kräftigkeit", 100, () => S, (v) => (S = v), () => `linear-gradient(90deg,hsl(${H} 0% ${L}%),hsl(${H} 100% ${L}%))`], ["Helligkeit", 100, () => L, (v) => (L = v), () => `linear-gradient(90deg,#000,hsl(${H} ${S}% 50%),#fff)`]].map(([name, max, read, write, track]) => {
+        const l = el("label"), r = el("input"); r.type = "range"; r.min = 0; r.max = max; r.step = 1; r.setAttribute("aria-label", name); l.append(el("span", "", name), r); r.oninput = () => { write(+r.value); last = toHex(); set(last); }; box.append(l);
+        return () => { r.value = Math.round(read()); r.style.setProperty("--t", track()); };
+      });
+      code.type = "text"; code.maxLength = 7; code.spellcheck = false; code.autocapitalize = "off"; code.setAttribute("aria-label", "Farbcode"); for (const t of ["keydown", "keyup", "keypress"]) code.addEventListener(t, (e) => { e.stopPropagation(); if (t === "keydown" && e.key === "Enter") code.blur(); });
+      code.oninput = () => { const m = code.value.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i); code.classList.toggle("falsch", !m && code.value.length > 6); if (m) set(`#${(m[1].length === 3 ? [...m[1]].map((q) => q + q).join("") : m[1]).toLowerCase()}`); };
+      code.onblur = () => { code.value = get(); code.classList.remove("falsch"); };
+      const foot = el("div", "fuss"); foot.append(show, el("span", "", "Farbcode"), code); box.append(foot);
+      this._mixSync = () => { const c = get(); if (c !== last) { from(c); last = c; } rows.forEach((f) => f()); show.style.background = c; if (this.shadowRoot.activeElement !== code) code.value = c; };
     }
     /** Baut die Vorschau nach einem Pinselstrich neu, ohne die Kamera zu bewegen. */
     _repaint() {
@@ -2882,7 +2936,15 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         else if (B.mode === "alles") room.points.forEach((_, i) => set(i, (L) => [paint, ...L.filter((q) => q.x)]));
         else set(f.edge, () => [paint]);
       }
-      ed.done(); this._repaint();
+      ed.done(); if (this._paintBox && !this._paintBox.classList.contains("seite")) this._paintBox.querySelector(".mixer").hidden = true; this._repaint(); this._paintSync?.();
+    }
+    /** Legt den gewählten Boden in den angetippten Raum; ohne Punkt in den zuletzt angetippten. */
+    _layFloor(at) {
+      const ed = this._editor, B = this._brush, f = ed.doc.floors.find((q) => q.id === this._floor.id) ?? ed.doc.floors[this._floors.filter((q) => !q.outside).indexOf(this._floor)]; if (!B) return;
+      const room = at ? f?.rooms.find((r) => r.points?.length > 2 && inside(at, r.points)) : f?.rooms.find((r) => r.id === B.raum?.id); if (!room) return;
+      if (at) { B.raum = { id: room.id, name: this._floor.rooms.find((r) => r.id === room.id)?.label ?? room.name ?? "Raum" }; B.boden = { art: floorKind(room.floor_material, room.boden), winkel: room.boden?.winkel ?? 0, farbe: room.boden?.farbe ?? null }; if (B.boden.farbe) B.farbe = B.boden.farbe; this._frame(); }
+      else { setFloor(room, B.boden.art, B.boden.winkel, B.boden.farbe); ed.done(); this._repaint(); }
+      this._paintSync?.();
     }
     /** Beginnt, zieht und beendet ein Rechteck auf einer Wand. */
     _strokeTo(p, phase) {
@@ -3004,7 +3066,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const lights = (m) => [...new Set(Object.entries(m).filter(([k, v]) => k !== "schalter" && typeof v === "string" && /^light\./.test(v)).map(([, v]) => v))];
       return (b?.floors ?? []).map((f) => {
         const rooms = (f.rooms ?? []).filter((r) => r.points?.length > 2).map((r) => ({
-          id: r.id, name: r.name, area: r.area_id, pts: r.points, walls: true, floor: r.floor_material, wand: r.wand, anstrich: r.anstrich, heights: r.wall_heights ?? [],
+          id: r.id, name: r.name, area: r.area_id, pts: r.points, walls: true, floor: r.floor_material, boden: r.boden, wand: r.wand, anstrich: r.anstrich, heights: r.wall_heights ?? [],
           hidden: r.hidden ?? [], ohne: r.ohne ?? [], extra: r.panel ?? [], openings: (f.openings ?? []).filter((o) => o.room_id === r.id && !o.wall).map((o) => ({ ...o })),
         }));
         this._shareWalls(rooms);
@@ -3169,6 +3231,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           room.scenes = auto.map((e) => e.entity_id).filter((id) => domainOf(id) === "scene");
           const temps = auto.map((e) => e.entity_id).filter((id) => domainOf(id) === "sensor" && states[id].attributes.device_class === "temperature");
           room.temp = temps.length && temps.length <= 2 ? temps[0] : null;
+          room.air = auto.map((e) => e.entity_id).find((id) => domainOf(id) === "sensor" && states[id].attributes.device_class === "carbon_dioxide") ?? null;
           room.contacts = auto.map((e) => e.entity_id).filter((id) => domainOf(id) === "binary_sensor" && ["window", "door", "garage_door"].includes(states[id].attributes.device_class));
           const lamps = room.items.filter((id) => domainOf(id) === "light" && !room.feeds.has(id));
           const size = Math.min(...[0, 1].map((k) => Math.max(...room.pts.map((p) => p[k])) - Math.min(...room.pts.map((p) => p[k]))));
@@ -3192,7 +3255,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
             const [x, z] = autoSpot(i, own.length, room.pts, room.mid);
             return [{ id, x, z }];
           });
-          this._watch.push(...room.items, ...room.scenes, ...room.contacts, ...(room.temp ? [room.temp] : []), ...room.items.flatMap((id) => states[id].attributes.is_hue_group ? states[id].attributes.entity_id ?? [] : []));
+          this._watch.push(...room.items, ...room.scenes, ...room.contacts, ...(room.temp ? [room.temp] : []), ...(room.air ? [room.air] : []), ...room.items.flatMap((id) => states[id].attributes.is_hue_group ? states[id].attributes.entity_id ?? [] : []));
         }
       }
       this._linkHoles();
@@ -3462,11 +3525,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           for (const r of v) { r.w.textContent = r.v === null ? "keine Daten" : wattText(r.v); r.bar.style.setProperty("--p", `${clamp(((r.v ?? 0) / top) * 100, 0, 100)}%`); r.bar.style.setProperty("--w", (r.v ?? 0) >= 1500 ? "#ff7f5c" : (r.v ?? 0) >= 200 ? "#ffc871" : "#8fd3ff"); }
         });
       }
+      if (room.air && this._liveConf().luft !== false) this._luftBox(el, room);
       const open = el("p", "note");
       this._list.append(open);
       this._rows.push(() => {
         const names = room.contacts.filter((id) => this._hass.states[id]?.state === "on").map((id) => this._hass.states[id].attributes.friendly_name);
-        open.textContent = names.length ? `Offen: ${names.join(", ")}` : room.items.length || room.scenes.length || (this._strom && room.power.size) ? "" : "In diesem Raum gibt es noch keine Lampen oder Geräte.";
+        open.textContent = names.length ? `Offen: ${names.join(", ")}` : room.items.length || room.scenes.length || (this._strom && room.power.size) || this._luft(room) ? "" : "In diesem Raum gibt es noch keine Lampen oder Geräte.";
         open.hidden = !open.textContent;
       });
       this._list.scrollTop = top;
@@ -3643,6 +3707,44 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     /** Summe der Verbraucher in Watt; null, wenn in den Räumen nichts misst. */
     _watts(rooms, skip = null) { const v = rooms.flatMap((r) => [...(r.power?.keys() ?? [])]).filter((id, i, all) => all.indexOf(id) === i && !skip?.has(id)).map((id) => wattOf(this._hass, id)).filter((w) => w !== null); return v.length ? v.reduce((a, b) => a + b, 0) : null; }
 
+    /** Luftgüte eines Raums nach CO₂: 0 gut, 1 bald lüften, 2 lüften. */
+    _luft(room) {
+      const c = this._liveConf(); if (!room?.air || c.luft === false) return null;
+      const v = parseFloat(this._hass.states[room.air]?.state); if (!Number.isFinite(v)) return null;
+      const gelb = c.luft_gelb ?? 1000, rot = c.luft_rot ?? 1500, stufe = v > rot ? 2 : v >= gelb ? 1 : 0;
+      return { v, gelb, rot, stufe, text: `${Math.round(v).toLocaleString("de-DE")} ppm`, wort: ["Gute Luft", "Bald lüften", "Bitte lüften"][stufe], farbe: LUFT[stufe] };
+    }
+    _luftTint(room) {
+      const l = this._luft(room); if (!l?.stufe) return null;
+      const calm = matchMedia("(prefers-reduced-motion:reduce)").matches, day = !!STYLES[this._style()].day;
+      return l.stufe === 1 ? [1, 0.76, 0.12, day ? 0.2 : 0.15] : [0.95, 0.2, 0.14, (day ? 0.27 : 0.23) + (calm ? 0 : 0.09 * Math.sin((Date.now() / 3600) * Math.PI * 2))];
+    }
+    /** Karte im Raum: Wert, Ampel und Verlauf der letzten zwölf Stunden. */
+    _luftBox(el, room) {
+      const box = el("button", "luft"), dot = el("i"), t = el("span", "txt"), b = el("b"), sm = el("small"), pic = el("span", "kurve"); t.append(b, sm); box.append(dot, t, pic); box.onclick = () => this._info(room.air);
+      this._list.prepend(box);
+      const draw = () => {
+        const l = this._luft(room), H = 12 * 36e5, now = Date.now(), list = (room.airLog?.id === room.air ? room.airLog.list : []).filter((q) => q[0] > now - H); if (!l) return pic.replaceChildren();
+        const pts = [...list, [now, l.v]], top = Math.max(l.rot * 1.15, ...pts.map((q) => q[1] * 1.05)), low = Math.min(400, ...pts.map((q) => q[1])), W = 300, h = 84, X = (q) => ((q - now + H) / H) * W, Y = (v) => h - ((v - low) / (top - low)) * h, cut = (v) => clamp(Y(v) / h, 0, 1);
+        const id = `l${uid()}`, d = pts.map((q, i) => `${i ? "L" : "M"}${X(q[0]).toFixed(1)} ${Y(q[1]).toFixed(1)}`).join(""), lines = [[l.gelb, LUFT[1]], [l.rot, LUFT[2]]].map(([v, c]) => `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c}" stroke-width="1" stroke-dasharray="3 4" opacity=".7" vector-effect="non-scaling-stroke"/>`).join("");
+        const stops = [[0, 2], [cut(l.rot), 2], [cut(l.rot), 1], [cut(l.gelb), 1], [cut(l.gelb), 0], [1, 0]].map(([o, k]) => `<stop offset="${o}" stop-color="${LUFT[k]}"/>`).join("");
+        pic.innerHTML = pts.length < 3 ? "" : `<svg viewBox="0 0 ${W} ${h}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="${h}">${stops}</linearGradient></defs>${lines}<path d="${d}L${W} ${h}L${X(pts[0][0]).toFixed(1)} ${h}Z" fill="url(#${id})" opacity=".16"/><path d="${d}" fill="none" stroke="url(#${id})" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+        if (pts.length >= 3) { const foot = el("span", "zeit"); [12, 8, 4, 0].forEach((q) => foot.append(el("small", "", q ? clock(now - q * 36e5) : "jetzt"))); pic.append(foot); }
+        pic.hidden = pts.length < 3;
+      };
+      this._rows.push(() => {
+        const l = this._luft(room); box.hidden = !l; if (!l) return;
+        const q = (room.airLog?.list ?? []).filter((v) => v[0] <= Date.now() - 20 * 6e4).at(-1), d = q ? l.v - q[1] : 0;
+        dot.style.background = l.farbe; b.textContent = l.text; sm.textContent = [l.wort, d > 40 ? "steigt" : d < -40 ? "sinkt" : ""].filter(Boolean).join(", "); box.setAttribute("aria-label", `CO₂: ${b.textContent}, ${sm.textContent}`); draw();
+      });
+      if (!room.airLog || room.airLog.id !== room.air || Date.now() - room.airLog.at > 5 * 6e4) (async () => {
+        try {
+          const now = Date.now(), got = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(now - 12 * 36e5).toISOString(), end_time: new Date(now).toISOString(), entity_ids: [room.air], minimal_response: true, no_attributes: true, significant_changes_only: false });
+          const all = (got?.[room.air] ?? []).map((q) => [Math.max((q.lc ?? q.lu) * 1000, now - 12 * 36e5 + 1), parseFloat(q.s)]).filter((q) => Number.isFinite(q[1])), step = Math.max(1, Math.ceil(all.length / 240));
+          room.airLog = { id: room.air, at: now, list: all.filter((_, i) => i % step === 0 || i === all.length - 1) }; if (this._room === room) this._refresh();
+        } catch { /* ohne Verlauf bleibt der aktuelle Wert */ }
+      })();
+    }
     _temp(room) {
       const v = parseFloat(this._hass.states[room.temp]?.state);
       return Number.isFinite(v) ? `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })} °C` : null;
@@ -3695,7 +3797,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const cam = { yaw: this._cam.yaw, pitch: this._cam.pitch, ...over, ox: 0, oy: 0 };
       const pts = open ? this._room.pts : car ? [[car.x - 4, car.z - 4], [car.x + 4, car.z - 4], [car.x + 4, car.z + 4], [car.x - 4, car.z + 4]] : this._extent(), spread = this._floor.outside && !car ? this._floor.data.floors.length * LIFT * (this._apart ? 1 : 0) : 0, low = this._floor.below && !open && !car ? -2.2 : 0, tops = car ? 2 : this._floor.outside ? this._floor.top + spread : this._floor.rooms.some((r) => r.walls) ? WALL_H : 0.5;
       const box = { l: 14, t: 62, r: 14, b: panel ? 24 : this._card.classList.contains("has-dock") ? 84 : 34 };
-      if (this._paintBox) box.b = this._paintBox.offsetHeight + 82;
+      if (this._paintBox) { if (this._paintBox.classList.contains("seite")) { box.r = 406; box.b = 84; } else box.b = this._paintBox.offsetHeight + 82; }
       if (panel && slim) box.b = Math.min(this._h * (open ? 0.52 : 0.58), this._panel.offsetHeight || this._h * 0.45) + 14;
       else if (panel) box[this._side] += 312;
       const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
@@ -3817,7 +3919,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         halos.push({ x, y, v: v * (0.25 + 0.75 * (r.vis ?? 1)), c: col });
       }
       lights.sort((a, b) => b.own - a.own);
-      const more = this._scene.draw({ eye: this._axes().at, look: [c.x, c.z], matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => (this._floor.outside ? 1 : clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1)), spread: this._floor.outside ? this._spread : 0, hole, lit: (r) => !!r?.lights && this._lampsOn(r).length > 0, sun: this._floor.outside ? this._sun() : null, ...(this._floor.outside ? this._air() : {}) });
+      const more = this._scene.draw({ luft: (r) => this._luftTint(r), eye: this._axes().at, look: [c.x, c.z], matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => (this._floor.outside ? 1 : clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1)), spread: this._floor.outside ? this._spread : 0, hole, lit: (r) => !!r?.lights && this._lampsOn(r).length > 0, sun: this._floor.outside ? this._sun() : null, ...(this._floor.outside ? this._air() : {}) });
       if (this._floor.outside) this._paintSky();
       this._skyCv.style.display = this._floor.outside ? "" : "none";
       clearTimeout(this._fxT); cancelAnimationFrame(this._fxR); this._fx();
@@ -3829,8 +3931,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const id = this._one.id, at = [...this._floor.rooms.flatMap((r) => r.lamps ?? []).filter((l) => l.id === id).map((l) => l.hit), ...(this._holeAt ?? []).filter((q) => q.f === this._floor && (q.o.cover === id || q.o.contact === id)).map((q) => this._pt(q.x, 1.1, q.z)), ...(this._marks ?? []).filter((q) => q.m.id === id && !(this._holeAt ?? []).some((z) => z.o.cover === id)).map((q) => this._pt(q.m.x, q.m.y ?? markHeight(this._hass, id), q.m.z))];
         for (const [x, y] of at) { g.beginPath(); g.arc(x, y, 21, 0, 7); g.lineWidth = 5; g.strokeStyle = "rgba(10,14,20,.55)"; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = "#ffc871"; g.stroke(); }
       }
+      const sel = this._brush?.mode === "boden" && this._brush.raum && this._floor.rooms.find((r) => r.id === this._brush.raum.id);
+      if (sel) { g.beginPath(); sel.pts.forEach(([x, z], i) => { const p = this._pt(x, 0.03, z); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.closePath(); g.lineJoin = "round"; g.lineWidth = 6; g.strokeStyle = "rgba(10,14,20,.5)"; g.stroke(); g.lineWidth = 3; g.strokeStyle = "#ffc871"; g.stroke(); }
       this._markPlaces();
       this._labels();
+      // Rot atmet langsam; dafür reichen wenige Bilder je Sekunde
+      clearTimeout(this._luftT); if (!this._floor.outside && !document.hidden && !matchMedia("(prefers-reduced-motion:reduce)").matches && this._floor.rooms.some((r) => this._luft(r)?.stufe === 2)) this._luftT = setTimeout(() => this.isConnected && this._frame(), 90);
       return more || swinging || pulling;
     }
 
@@ -3840,15 +3946,15 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       // Was ein eigenes Symbol im Plan hat, steht nicht noch einmal unter dem Raumnamen
       const placed = new Set((this._marks ?? []).map((q) => q.m.power).filter(Boolean));
       const used = (this._marks ?? []).filter((q) => q.at).map(({ at, b }) => { const w = b.offsetWidth || 26, h = b.offsetHeight || 26; return { x: at.x - w / 2, y: at.y - h / 2, w, h }; });
-      const big = this._w < 620 ? 13 : 15, sizes = [big, big - 1.5, big - 3], area = (r) => (r.area2 ??= Math.abs(r.pts.reduce((q, [x, z], i) => { const [u, w] = r.pts[(i + 1) % r.pts.length]; return q + x * w - u * z; }, 0)));
+      const luftOf = (r) => this._luft(r)?.stufe ?? 0, big = this._w < 620 ? 13 : 15, sizes = [big, big - 1.5, big - 3], area = (r) => (r.area2 ??= Math.abs(r.pts.reduce((q, [x, z], i) => { const [u, w] = r.pts[(i + 1) % r.pts.length]; return q + x * w - u * z; }, 0)));
       // Kleine Räume zuerst: Sie haben am wenigsten Ausweichplätze
       for (const r of this._room || (this._topic && this._topic !== "geraet") ? [] : [...this._floor.rooms].sort((a, b) => area(a) - area(b))) {
         const spots = (r.spots2 ??= roomSpots(r)).map(([x, z]) => this._pt(x, 0.05, z));
-        const use = this._strom ? this._watts([r], placed) : null, info = [this._temp(r), use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), words = r.label.split(/ |(?<=\/)/);
+        const use = this._strom ? this._watts([r], placed) : null, luft = this._luft(r), warm = this._temp(r), co = luft ? `● ${luft.text}` : null, full = [warm, co, use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), subs = [full, ...(co ? [[warm, co].filter(Boolean).join(" · "), co, "●"] : []), ""].filter((t, i, all) => all.indexOf(t) === i), words = r.label.split(/ |(?<=\/)/);
         const forms = [[r.label], ...(words.length > 1 ? [[words.slice(0, -1).join(" "), words.at(-1)]] : [])];
         const px = r.pts.map(([x, z]) => this._pt(x, 0.05, z)[0]), room = Math.max(...px) - Math.min(...px);
         let hit = null;
-        search: for (const size of sizes) for (const sub of info ? [info, ""] : [""]) for (const lines of forms) {
+        search: for (const size of sizes) for (const sub of subs) for (const lines of forms) {
           g.font = `600 ${size}px Roboto,system-ui,sans-serif`;
           const wide = Math.max(...lines.map((t) => g.measureText(t).width)), w = Math.max(wide, sub ? g.measureText(sub).width * 0.9 : 0) + 4, h = lines.length * (size + 2) + (sub ? size + 1 : 0);
           if (wide > room * 1.05 && !(lines === forms.at(-1) && size === sizes[2] && wide < room * 1.45)) continue;
@@ -3866,7 +3972,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const write = (t, y, font, col) => { g.font = font; g.lineWidth = 3.5; g.strokeStyle = day ? "rgba(255,255,255,.8)" : "rgba(8,10,16,.78)"; g.strokeText(t, hit.x, y); g.fillStyle = col; g.fillText(t, hit.x, y); };
         let y = hit.y + (hit.size + 2) / 2;
         for (const t of hit.lines) { write(t, y, `600 ${hit.size}px Roboto,system-ui,sans-serif`, day ? "#1b2229" : "#f6f9fc"); y += hit.size + 2; }
-        if (hit.sub) write(hit.sub, y, `400 ${hit.size - 1}px Roboto,system-ui,sans-serif`, day ? "#3d4a55" : "#d5dee7");
+        if (hit.sub.includes("●")) {
+          // Der Punkt trägt die Ampelfarbe, der Rest bleibt schlicht
+          const font = `400 ${hit.size - 1}px Roboto,system-ui,sans-serif`, [a, b] = hit.sub.split("●"), rad = hit.size * 0.33, gap = b ? 1 : 0; g.font = font; const wa = g.measureText(a).width + (a ? 3 : 0), wb = g.measureText(b).width, x0 = hit.x - (wa + rad * 2 + gap + wb) / 2, mid = hit.x;
+          g.textAlign = "left"; hit.x = x0; if (a) write(a, y, font, day ? "#3d4a55" : "#d5dee7"); hit.x = x0 + wa + rad * 2 + gap; if (b) write(b, y, font, day ? "#3d4a55" : "#d5dee7"); g.textAlign = "center"; hit.x = mid;
+          g.beginPath(); g.arc(x0 + wa + rad, y - 0.5, rad, 0, 7); g.lineWidth = 3; g.strokeStyle = day ? "rgba(255,255,255,.9)" : "rgba(8,10,16,.78)"; g.stroke(); g.fillStyle = day ? ["#23a566", "#f0a800", "#e23b2e"][luftOf(r)] : LUFT[luftOf(r)]; g.fill();
+        } else if (hit.sub) write(hit.sub, y, `400 ${hit.size - 1}px Roboto,system-ui,sans-serif`, day ? "#3d4a55" : "#d5dee7");
       }
       g.globalAlpha = 1;
     }
@@ -3960,7 +4071,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
     _tap(p) {
       if (!this._floor) return;
-      if (this._brush) { const h = ["bereich", "breite"].includes(this._brush.mode) ? null : this._face(p); return void (h && this._coat(h)); }
+      if (this._brush?.mode === "boden") return void this._layFloor(this._ground(...p)); if (this._brush) { const h = ["bereich", "breite"].includes(this._brush.mode) ? null : this._face(p); return void (h && this._coat(h)); }
       // Symbole wie Auto oder Lautsprecher: Tippen öffnet sie, Wischen und Zoomen geht auch über ihnen
       const near2 = (x, y) => Math.hypot(x - p[0], y - p[1]), signs = this._room ? [] : (this._marks ?? []).filter((q) => q.at && Math.abs(q.at.x - p[0]) < Math.max(18, q.b.offsetWidth / 2 + 5) && Math.abs(q.at.y - p[1]) < Math.max(18, q.b.offsetHeight / 2 + 5)).sort((a, b) => near2(a.at.x, a.at.y) - near2(b.at.x, b.at.y));
       if (!this._room && !this._floor.outside) {
@@ -4166,9 +4277,10 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (out && (L.tonnen.length || L.geraete.length || L.warn.length)) add("haushalt", todo.some((t) => t.art === "alarm") ? "mdi:alert" : "mdi:broom", todo.length ? `${todo.length} im Haushalt` : "Haushalt", todo.some((t) => t.art === "alarm") ? "rot" : hot.length ? "an" : "");
         else if (hot.length) add("haushalt", hot[0].icon, hot.length > 1 ? `${hot[0].text} und ${hot.length - 1} mehr` : hot[0].art === "tonne" ? `${hot[0].text}: ${/morgen/.test(hot[0].sub) ? "morgen" : "heute"}` : hot[0].art === "fertig" ? `${hot[0].text} fertig` : hot[0].text, hot[0].art === "alarm" ? "rot" : "an");
       }
+      if (!this._neo) for (const f of this._floors) for (const r of f.rooms ?? []) { if (r === this._room || f.outside) continue; const l = this._luft(r); if (l?.stufe === 2) chips.unshift({ kind: `luft/${r.id ?? r.label}`, icon: "mdi:window-open-variant", text: `${r.label} lüften`, cls: "rot", run: () => { this._floorTabs.find((t) => t.f === f)?.b.click(); this._enter(r); } }); }
       const key = chips.map((c) => c.kind).join();
       if (this._dockKey !== key) { this._dockKey = key; box.replaceChildren(...chips.map((c) => { const b = document.createElement("button"), t = document.createElement("span"); b.append(this._icon(c.icon), t); b.onclick = () => (c.run ? c.run() : this._openTopic(c.kind)); return b; })); }
-      [...box.children].forEach((b, i) => { const c = chips[i]; b.className = c.cls; b.firstChild.setAttribute("icon", c.icon); b.lastChild.textContent = c.text; b.setAttribute("aria-label", LIVE[c.kind] ? `${LIVE[c.kind][0]}: ${c.text}` : `Etagen: ${c.text}`); });
+      [...box.children].forEach((b, i) => { const c = chips[i]; b.className = c.cls; b.firstChild.setAttribute("icon", c.icon); b.lastChild.textContent = c.text; b.setAttribute("aria-label", LIVE[c.kind] ? `${LIVE[c.kind][0]}: ${c.text}` : c.kind === "etagen" ? `Etagen: ${c.text}` : c.text); });
       this._card.classList.toggle("has-dock", !!chips.length);
     },
 

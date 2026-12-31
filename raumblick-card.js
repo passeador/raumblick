@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.22.0";
+  const VERSION = "6.23.1";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   /** Kurzform einer Etage für schmale Bildschirme. */
@@ -615,7 +615,7 @@
         this.group = r?.group ?? -1;
         this.o = { x: mid[0], y: 0, z: mid[1], rot: Math.atan2(w.b[1] - w.a[1], w.b[0] - w.a[0]) };
         this.part({ kind: "stuff", room: r, high: false });
-        this.box(0, 0, 0, len, w.h, w.t, hex(st.wall), { edge: st.top });
+        this.box(0, 0, 0, len, w.h, w.t, hex((st.real && w.farbe) || st.wall), { edge: st.top });
       }
       this.o = { x: 0, y: 0, z: 0, rot: 0 };
     }
@@ -1399,7 +1399,7 @@
       openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style", "blatt", "contact", "contact_invert", "cover", "position_inverted", "hinge", "swing", "stand"]) })),
       furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = (/^light\./.test(m.entity ?? "") ? m.entity : Object.entries(m).find(([k, v]) => k !== "schalter" && typeof v === "string" && /^light\./.test(v))?.[1]); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "neigung", "flaechen", "geraet", "mount_y", "name", "farbe", "foto", "modell", "strom", "schalter", "aus"]), ...(light ? { entity: light } : {}) }; }),
       placements: (f.placements ?? []).map((p) => ({ id: uid(), ...pick(p, ["id", "entity_id", "x", "z", "y", "mount", "name", "strom"]) })),
-      walls: (f.walls ?? []).map((w) => ({ id: uid(), ...pick(w, ["id", "a", "b", "thickness", "height"]) })),
+      walls: (f.walls ?? []).map((w) => ({ id: uid(), ...pick(w, ["id", "a", "b", "thickness", "height", "farbe"]) })),
       outdoor: (f.outdoor ?? []).filter((o) => o.area_id).map((o) => pick(o, ["id", "name", "area_id", "points"])),
     })) };
   }
@@ -1848,7 +1848,7 @@
       const icon = (a, i) => d.querySelector(`[data-a=${a}]`).append(card._icon(i));
       icon("close", "mdi:close"); icon("undo", "mdi:undo"); icon("redo", "mdi:redo");
       this.cv = d.querySelector("canvas"); this.g = this.cv.getContext("2d"); this.sheet = d.querySelector(".sheet"); this.say = d.querySelector(".say"); this.tools = d.querySelector(".down");
-      for (const [key, i, label] of [["room", "mdi:floor-plan", "Raum"], ["door", "mdi:door", "Tür"], ["window", "mdi:window-closed-variant", "Fenster"], ["stuff", "mdi:sofa", "Möbel"], ["lamp", "mdi:lightbulb", "Lampe"], ["device", "mdi:motion-sensor", "Gerät"], ["scan", "mdi:cube-scan", "LiDAR-Scan"], ["house", "mdi:home-roof", "Haus und Umgebung"], ["live", "mdi:car-electric", "Live-Daten"], ["look", "mdi:rotate-3d", "In 3D ansehen"], ["more", "mdi:dots-horizontal", "Mehr"]]) {
+      for (const [key, i, label] of [["room", "mdi:floor-plan", "Raum"], ["wand", "mdi:wall", "Wand"], ["door", "mdi:door", "Tür"], ["window", "mdi:window-closed-variant", "Fenster"], ["stuff", "mdi:sofa", "Möbel"], ["lamp", "mdi:lightbulb", "Lampe"], ["device", "mdi:motion-sensor", "Gerät"], ["scan", "mdi:cube-scan", "LiDAR-Scan"], ["house", "mdi:home-roof", "Haus und Umgebung"], ["live", "mdi:car-electric", "Live-Daten"], ["look", "mdi:rotate-3d", "In 3D ansehen"], ["more", "mdi:dots-horizontal", "Mehr"]]) {
         const b = document.createElement("button");
         b.className = "b"; b.dataset.a = key; b.append(card._icon(i), label);
         this.tools.append(b);
@@ -1871,6 +1871,12 @@
 
     /** Eine Änderung ist fertig: für „Rückgängig“ merken. */
     done() {
+      for (const f of this.doc.floors) for (const r of f.rooms) {
+        const o = r.anstrich && !this.carried?.has(r.id) && this.hist[this.pos]?.floors.flatMap((q) => q.rooms).find((q) => q.id === r.id); if (!o || o.points.length !== r.points.length) continue;
+        const was = this.edges(o), now = this.edges(r);
+        for (const [i, w] of Object.entries(r.anstrich)) { const a = was[i], b = now[i]; if (!a || !b || Math.abs(a.len - b.len) < 0.01 || Math.abs(a.u[0] * b.u[1] - a.u[1] * b.u[0]) > 0.02) continue; const d = (b.a[0] - a.a[0]) * a.u[0] + (b.a[1] - a.a[1]) * a.u[1]; if (Math.abs(d) > 0.005) for (const l of Object.values(w)) for (const q of l) if (q.x) q.x = q.x.map((v) => cm(v - d)); }
+      }
+      this.carried = null;
       // Von Hand verlegte Leitungen folgen, wenn sich der Raum ändert, zu dem sie führen
       const own = this.doc.live?.leitungen, was = this.hist[this.pos];
       if (own && was) { const now = this.doc.floors.flatMap((f) => f.rooms); for (const r of was.floors.flatMap((f) => f.rooms)) { const l = own[`r/${r.id}`]; if (!l) continue; const n = now.find((q) => q.id === r.id); if (!n) { delete own[`r/${r.id}`]; continue; } const a = centroid(r.points), b = centroid(n.points), e = l.at(-1); if (e && Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.01 && Math.hypot(e[0] - a[0], e[2] - a[1]) < 0.15) { e[0] = mm(b[0]); e[2] = mm(b[1]); } } }
@@ -1900,9 +1906,10 @@
       if (a === "look") { this.hide(); return this.card._preview(this.doc, this.outside ? "#haus" : this.floor.id); }
       this.outside = a === "house" || a === "live";
       this.choose(null);
-      this.mode = ["room", "door", "window"].includes(a) ? a : null;
+      this.mode = ["room", "wand", "door", "window"].includes(a) ? a : null;
       this.bars();
       if (a === "room") this.tell("Ziehe mit dem Finger ein Rechteck auf. Es rastet an Nachbarräumen ein.");
+      if (a === "wand") this.tell("Ziehe eine Linie. So entsteht eine einzelne Wand, der Raum bleibt ganz.");
       if (a === "door" || a === "window") this.tell(this.floor.rooms.length ? `Tippe auf die Wand, in die ${a === "door" ? "die Tür" : "das Fenster"} kommt.` : "Zeichne zuerst einen Raum.");
       if (a === "stuff") this.showCatalog();
       if (a === "lamp") this.showLamps();
@@ -1990,7 +1997,7 @@
           this.el("p", {}, "Ziehe sie auf dem Plan an die richtige Stelle. Mit Sensor öffnet und schließt sie sich in 3D von selbst."), wrap(del()));
       }
       if (k === "place") return this.fill(this.head(it.name || this.card._hass.states[it.entity_id]?.attributes.friendly_name || it.entity_id), grid(this.num("Über Boden", () => it.y ?? markHeight(this.card._hass, it.entity_id), (v) => (it.y = v), { max: 400 }), this.text("Eigener Name", () => it.name, (v) => (it.name = v || undefined)), this.select("Stromverbrauch messen mit", [["", "automatisch"], ...this.powers().slice(1)], () => it.strom, (v) => (v ? (it.strom = v) : delete it.strom), true)), this.el("p", {}, "Ziehe das Gerät an die richtige Stelle. In 3D erscheint es mit seinem aktuellen Zustand."), wrap(del()));
-      if (k === "wall") return this.fill(this.head("Einzelne Wand"), grid(this.num("Höhe", () => it.height ?? 2.5, (v) => (it.height = v), { min: 10, max: 300 }), this.num("Dicke", () => it.thickness ?? 0.1, (v) => (it.thickness = v), { min: 2, max: 60 })), wrap(del()));
+      if (k === "wall") return this.fill(this.head("Einzelne Wand"), grid(this.num("Höhe", () => it.height ?? 2.5, (v) => (it.height = v), { min: 10, max: 300 }), this.num("Dicke", () => it.thickness ?? 0.1, (v) => (it.thickness = v), { min: 2, max: 60 }), this.num("Länge", () => Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1]), (v) => { const l = Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1]) || 1; it.b = [0, 1].map((i) => mm(it.a[i] + ((it.b[i] - it.a[i]) * v) / l)); }, { min: 15 }), this.color("Farbe", () => it.farbe, (v) => (it.farbe = v), "#e6dfd3")), this.el("p", {}, "Diese Wand steht frei im Raum und teilt ihn nicht. Ziehe die Enden oder die ganze Wand."), wrap(del()));
       // Modelle behalten ihre Proportionen: Ein Maß ändert die anderen mit
       const was = { w: it.w, d: it.d, h: it.h }, size = (k) => (v) => { if (!it.modell) return void (it[k] = v); const f = v / was[k]; for (const n of ["w", "d", "h"]) it[n] = was[n] * f; for (const i of this.sheet.querySelectorAll("[data-size]")) if (i.dataset.size !== k) i.value = Math.round(it[i.dataset.size] * 100); };
       setTimeout(() => ["Breite", "Tiefe", "Höhe"].forEach((t, i) => { const f = [...this.sheet.querySelectorAll("label.f")].find((l) => l.firstChild.textContent.startsWith(t + " (")); f?.querySelector("input").setAttribute("data-size", "wdh"[i]); }));
@@ -2253,7 +2260,6 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (!Array.isArray(b.floors)) throw new Error("Das ist keine Plandatei von Raumblick oder NeonPlan.");
         this.doc = tidyPlan(b); this.at = 0; this.view = null; this.done(); this.choose(null); this.resize(); this.tell("Plan geladen. Mit „Rückgängig“ kommst du zurück.", 5000);
       }), "", "mdi:file-import"), this.btn("Plan als Datei sichern", () => this.share(), "", "mdi:file-export"),
-        this.btn("Einzelne Wand einfügen", () => { const [x, z] = this.centre(), w = { id: uid(), a: [x - 1, z], b: [x + 1, z], thickness: 0.1, height: 2.5 }; this.floor.walls.push(w); this.done(); this.choose({ kind: "wall", id: w.id }); this.tell("Ziehe die Enden an ihren Platz.", 3000); }, "", "mdi:wall"),
         this.el("p", {}, "Der gespeicherte Plan liegt in diesem Dashboard. Wer das Dashboard öffnen darf, kann ihn auch lesen."));
     }
     file(accept, use) {
@@ -2363,6 +2369,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
     /** Neue Umrisse eines Raums: Farben, offene Wände und Höhen kommen von der alten Wand an derselben Stelle. */
     carry(room, points, old, open = () => false) {
+      (this.carried ??= new Set()).add(room.id);
       const src = old.flatMap((r) => this.edges(r).map((e) => ({ ...e, h: r.wall_heights?.[e.i] ?? null, paint: r.anstrich?.[e.i] }))), heights = [], coat = {};
       room.points = points;
       for (const e of this.edges(room)) {
@@ -2491,7 +2498,16 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       for (const r of [...f.outdoor.map((o) => ({ ...o, out: true })), ...f.rooms]) { path(r.points); g.closePath(); g.fillStyle = r.out ? "#13211c" : r === it ? "#2b4560" : "#1b2b3a"; g.fill(); }
       if (this.outside && this.doc.umgebung) { const u = this.doc.umgebung, to = mapper(u); u.buildings.forEach((b, i) => { path(b.p.map(to)); g.closePath(); g.lineWidth = i === u.own ? 2.5 : 1; g.setLineDash(i === u.own ? [7, 5] : []); g.strokeStyle = i === u.own ? "#ffc871" : "#4d6376"; g.stroke(); }); g.setLineDash([]); }
       const wall = clamp(view.s * 0.12, 2, 12);
-      for (const r of f.rooms) for (const e of this.edges(r)) { path([e.a, e.b]); g.setLineDash(r.wall_heights?.[e.i] === 0 ? [6, 6] : []); g.lineWidth = r.wall_heights?.[e.i] === 0 ? 1.5 : wall; g.lineCap = "round"; g.strokeStyle = r === it ? "#8fd3ff" : "#7d93a6"; g.stroke(); }
+      // Offen ist eine Wand auch, wenn nur der Nachbarraum sie geöffnet hat; so zeigt der Plan dasselbe wie 3D
+      const kanten = f.rooms.flatMap((r) => this.edges(r)), ecken = f.rooms.flatMap((r) => r.points);
+      for (const e of kanten) {
+        const cut = [0, ...ecken.map((c) => this.off(e, c)).filter((v) => v.d < 0.1 && v.t > 0.05 && v.t < e.len - 0.05).map((v) => v.t).sort((a, b) => a - b), e.len];
+        for (let i = 0; i + 1 < cut.length; i++) {
+          if (cut[i + 1] - cut[i] < 0.02) continue;
+          const at = (t) => [e.a[0] + e.u[0] * t, e.a[1] + e.u[1] * t], mid = at((cut[i] + cut[i + 1]) / 2), auf = kanten.some((q) => q.r.wall_heights?.[q.i] === 0 && Math.abs(q.u[0] * e.u[1] - q.u[1] * e.u[0]) < 0.1 && this.off(q, mid).d < 0.1);
+          path([at(cut[i]), at(cut[i + 1])]); g.setLineDash(auf ? [6, 6] : []); g.lineWidth = auf ? 1.5 : wall; g.lineCap = "round"; g.strokeStyle = e.r === it ? "#8fd3ff" : "#7d93a6"; g.stroke();
+        }
+      }
       g.setLineDash([]);
       for (const w of f.walls) { path([w.a, w.b]); g.lineWidth = Math.max(2, view.s * (w.thickness ?? 0.1)); g.strokeStyle = w === it ? "#8fd3ff" : "#64798b"; g.stroke(); }
       for (const o of f.openings) {
@@ -2519,7 +2535,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         for (const p of it.points) { const q = this.px(p); g.beginPath(); g.arc(...q, 9, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#2a7fb8"; g.stroke(); }
       }
       if (this.sel?.kind === "wall" && it) for (const p of [it.a, it.b]) { g.beginPath(); g.arc(...this.px(p), 9, 0, 7); g.fillStyle = "#fff"; g.fill(); }
-      if (this.cut) { const [a, b] = this.cut.map((q) => this.px(q)); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineWidth = 4; g.strokeStyle = "#ffc871"; g.stroke(); }
+      if (this.cut) { const [a, b] = this.cut.map((q) => this.px(q)); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineWidth = 4; g.strokeStyle = "#ffc871"; g.stroke(); if (this.mode === "wand") { g.font = "600 13px Roboto,system-ui,sans-serif"; g.lineWidth = 4; g.strokeStyle = "#0b121b"; const t = `${Math.round(Math.hypot(this.cut[1][0] - this.cut[0][0], this.cut[1][1] - this.cut[0][1]) * 100)} cm`, x = (a[0] + b[0]) / 2 + 26, y = (a[1] + b[1]) / 2 - 16; g.strokeText(t, x, y); g.fillStyle = "#fff"; g.fillText(t, x, y); } }
       if (this.rect) { const [a, b] = this.rect; path([a, [b[0], a[1]], b, [a[0], b[1]]]); g.closePath(); g.fillStyle = "#8fd3ff33"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#8fd3ff"; g.stroke(); const q = this.px([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); g.fillStyle = "#fff"; g.fillText(`${Math.round(Math.abs(b[0] - a[0]) * 100)} × ${Math.round(Math.abs(b[1] - a[1]) * 100)} cm`, ...q); }
       if (this.scan?.walls) {
         const p = this.scanPlace();
@@ -2564,6 +2580,16 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (this.photo) { const b = this.photoBox(), c = this.photo.c.map((q) => [b.x + q[0] * b.k, b.y + q[1] * b.k]), i = c.map((q, i) => [Math.hypot(q[0] - x, q[1] - y), i]).sort((a, b) => a[0] - b[0])[0]; return i[0] < 44 ? { soft: true, move: (mx, my) => { this.photo.c[i[1]] = [clamp((mx - b.x) / b.k, 0, this.photo.src.width), clamp((my - b.y) / b.k, 0, this.photo.src.height)]; } } : { soft: true, move: () => {} }; }
       if (this.scan?.walls) { const s = this.scan, d0 = [s.dx, s.dz]; return { soft: true, move: (mx, my) => { const q = this.world(mx, my); s.dx = d0[0] + q[0] - p[0]; s.dz = d0[1] + q[1] - p[1]; } }; }
       if (this.mode === "room") { const a = [this.snap(p[0], 0), this.snap(p[1], 1)]; return { soft: true, move: (mx, my) => { const q = this.world(mx, my); this.rect = [a, [this.snap(q[0], 0), this.snap(q[1], 1)]]; }, end: () => { const r = this.rect; this.rect = null; if (r && Math.abs(r[1][0] - r[0][0]) > 0.3 && Math.abs(r[1][1] - r[0][1]) > 0.3) this.newRoom(r); } }; }
+      if (this.mode === "wand") {
+        const a = [this.snap(p[0], 0), this.snap(p[1], 1)];
+        return { soft: true, move: (mx, my) => {
+          const q = this.world(mx, my), dx = Math.abs(q[0] - a[0]), dz = Math.abs(q[1] - a[1]), b = [this.snap(q[0], 0), this.snap(q[1], 1)];
+          if (dz < dx * 0.18) b[1] = a[1]; else if (dx < dz * 0.18) b[0] = a[0]; this.cut = [a, b];
+        }, end: () => {
+          const l = this.cut; this.cut = null; if (!l || Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) < 0.15) return this.tell("Ziehe die Linie etwas länger.", 3000);
+          const w = { id: uid(), a: l[0].map(mm), b: l[1].map(mm), thickness: 0.1, height: this.floor.height ?? 2.5 }; this.floor.walls.push(w); this.done(); this.choose({ kind: "wall", id: w.id }); this.tell("Zum Ändern die Enden oder die ganze Wand ziehen.", 4000);
+        } };
+      }
       if (this.mode === "split" && it?.points) return { soft: true, move: (mx, my) => { const q = this.world(mx, my), ax = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]) ? 1 : 0, c = this.snapFree((q[ax] + p[ax]) / 2, ax, []); this.cut = [[...p], [...q]]; this.cut[0][ax] = this.cut[1][ax] = c; }, end: () => { const l = this.cut; this.cut = null; if (!l) return; const neu = this.split(it, ...l); if (!neu) return this.tell("Hier lässt sich der Raum nicht teilen. Ziehe die Linie ganz durch den Raum.", 4000); this.done(); this.choose({ kind: "room", id: neu.id }); this.tell("Geteilt. Gib dem neuen Bereich einen Namen oder verbinde ihn mit einem Nachbarn.", 6000); } };
       if (this.car) {
         const c = this.carSpot(), put = (v) => { (this.doc.live ??= {}).autoplatz = { x: cm(c.x), z: cm(c.z), rot: Math.round(c.rot), ...v }; }, end = () => { this.done(); this.carForm(); };
@@ -2633,6 +2659,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const door = this.mode === "door", width = Math.min(door ? 0.9 : 1.2, n.e.len), o = { id: uid(), room_id: n.e.r.id, edge: n.e.i, offset: cm(clamp(n.t, width / 2, Math.max(width / 2, n.e.len - width / 2))), width, type: this.mode, sill: door ? 0 : 0.9, height: door ? 2.01 : 1.2 };
         this.floor.openings.push(o); this.done(); return this.choose({ kind: "hole", id: o.id });
       }
+      if (this.mode === "wand") return this.tell("Ziehe mit dem Finger eine Linie.", 3000);
       if (this.mode === "split") return this.tell("Ziehe mit dem Finger eine Linie quer durch den Raum.", 4000);
       if (this.mode === "merge" && it?.points) {
         const o = this.floor.rooms.find((r) => r !== it && inside(p, r.points)); if (!o) return this.tell("Tippe in den Raum daneben.", 3000);
@@ -2640,17 +2667,26 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         this.done(); this.choose({ kind: "room", id: it.id }); return this.tell("Verbunden.", 3000);
       }
       if ((this.mode === "corner" || this.mode === "gap") && it?.points) {
-        const n = this.nearWall(p, [it]), gap = this.mode === "gap";
+        const n = this.nearWall(p, [it]), gap = this.mode === "gap"; let zu = false;
         if (n.d > Math.max(0.5, 26 / this.view.s)) return this.tell("Tippe genau auf eine Wand dieses Raums.", 3000);
         const hs = (it.wall_heights ??= it.points.map(() => null));
         while (hs.length < it.points.length) hs.push(null);
-        if (gap) hs[n.e.i] = hs[n.e.i] === 0 ? null : 0;
+        if (gap) {
+          const q = [n.e.a[0] + n.e.u[0] * n.t, n.e.a[1] + n.e.u[1] * n.t], hit = this.floor.rooms.flatMap((r) => this.edges(r)).filter((e) => Math.abs(e.u[0] * n.e.u[1] - e.u[1] * n.e.u[0]) < 0.05 && this.off(e, q).d < 0.05), offen = hit.filter((e) => e.r.wall_heights?.[e.i] === 0);
+          // Grenzen hier mehrere Räume an, ändert sich nur das Stück bis zum nächsten Raum
+          for (const e of offen.length ? offen : [n.e]) {
+            const r = e.r, m = this.off(e, q).t, on = this.floor.rooms.filter((o) => o !== r).flatMap((o) => o.points).map((c) => this.off(e, c)).filter((v) => v.d < 0.035 && v.t > 0.05 && v.t < e.len - 0.05).map((v) => v.t), lo = Math.max(0, ...on.filter((t) => t < m)), hi = Math.min(e.len, ...on.filter((t) => t >= m)), put = [lo, hi].filter((t) => t > 0 && t < e.len).map((t) => [mm(e.a[0] + e.u[0] * t), mm(e.a[1] + e.u[1] * t)]);
+            if (put.length) { const old = copy(r), holes = this.floor.openings.filter((o) => o.room_id === r.id).map((o) => [o, this.holeAt(o)]), l = [...r.points]; l.splice(e.i + 1, 0, ...put); this.carry(r, l, [old]); this.rehang(holes, [r]); }
+            const k = this.nearWall(q, [r]).e, h = (r.wall_heights ??= []); while (h.length < r.points.length) h.push(null); h[k.i] = offen.length ? null : 0;
+          }
+          zu = !!offen.length;
+        }
         else {
           // Stufe: zwei Punkte, damit sich die Hälfte der Wand verschieben lässt
           const q = [cm(n.e.a[0] + n.e.u[0] * n.t), cm(n.e.a[1] + n.e.u[1] * n.t)];
           this.reshape(() => { it.points.splice(n.e.i + 1, 0, [...q], [...q]); hs.splice(n.e.i + 1, 0, null, hs[n.e.i]); if (it.anstrich) { const old = it.anstrich, base = old[n.e.i] && Object.fromEntries(Object.entries(old[n.e.i]).map(([k, l]) => [k, l.filter((v) => !v.x)]).filter(([, l]) => l.length)); it.anstrich = Object.fromEntries(Object.entries(old).map(([k, v]) => [+k > n.e.i ? +k + 2 : k, v])); if (base && Object.keys(base).length) it.anstrich[n.e.i + 2] = copy(base); } it.points[n.e.i + 2] = [cm(q[0] + n.e.u[1] * 0.0), q[1]]; const m = [-n.e.u[1], n.e.u[0]], s = inside([q[0] + n.e.u[0] * 0.1 + m[0] * 0.1, q[1] + n.e.u[1] * 0.1 + m[1] * 0.1], it.points) ? 1 : -1, k = (n.e.i + 3) % it.points.length; for (const t of [it.points[n.e.i + 2], it.points[k]]) { t[0] = cm(t[0] + m[0] * s * 0.5); t[1] = cm(t[1] + m[1] * s * 0.5); } });
         }
-        this.mode = null; this.done(); this.form(); return this.tell(gap ? "" : "Ziehe jetzt Ecken und Wandmitten zurecht.", 4000);
+        this.mode = null; this.done(); this.form(); return this.tell(gap ? (zu ? "Wand geschlossen." : "Wand geöffnet.") : "Ziehe jetzt Ecken und Wandmitten zurecht.", gap ? 2500 : 4000);
       }
       this.choose(this.hit(x, y));
     }
@@ -3326,7 +3362,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           name: f.name || "Etage",
           elevation: f.elevation, height: f.height ?? 2.6,
           rooms: [...rooms, ...outside],
-          free: (f.walls ?? []).filter((w) => w.a && w.b).map((w) => ({ a: w.a, b: w.b, h: Math.min(w.height ?? 2.5, 2.5), t: w.thickness ?? 0.1 })),
+          free: (f.walls ?? []).filter((w) => w.a && w.b).map((w) => ({ a: w.a, b: w.b, h: Math.min(w.height ?? 2.5, 2.5), t: w.thickness ?? 0.1, farbe: w.farbe })),
           spots: [
             ...(f.placements ?? []).map((p) => ({ id: p.entity_id, x: p.x, z: p.z, y: p.y, type: { floor: "lamp_floor", table: "lamp_table", wall: "lamp_wall" }[p.mount] })),
             ...(f.furniture ?? []).flatMap((m) => lights(m).map((id) => ({ id, x: m.x, z: m.z, y: m.mount_y, w: m.w, h: m.h, type: m.type, rot: ((m.rotation || 0) * Math.PI) / 180, ...(m.neigung ? { tilt: (m.neigung * Math.PI) / 180 } : {}) }))),

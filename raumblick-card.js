@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.6.1";
+  const VERSION = "6.8.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -131,7 +131,7 @@
     .mark.still{height:22px;min-width:22px;padding:0;justify-content:center;border-radius:11px;--mdc-icon-size:14px;background:#0c1626b0}
     .topic.pick .mark{pointer-events:none}
     .mark.tap{height:32px;padding:0 11px;border-radius:16px;font-size:14px;color:#e8eff5}.mark.tap::after{content:"";position:absolute;inset:-6px}.mark.tap.on,.mark.tap.sun{color:#281800}.mark.car{box-shadow:inset 0 -3px 0 var(--k,#4fd08a)}
-    .mark.play{width:56px;height:56px;padding:0;border-radius:28px;justify-content:center;background-size:cover;background-position:center;border:2px solid #fff}.mark.bild ha-icon,.pic.bild ha-icon{visibility:hidden}.mark.play::before{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #8fd3ff;animation:rb-ping 2.2s ease-out infinite}.mark.gut{background:#4fd08a;color:#04210f}
+    .mark.play{width:56px;height:56px;padding:0;border-radius:28px;justify-content:center;background-size:cover;background-position:center;border:2px solid #fff}.mark.bild ha-icon,.pic.bild ha-icon{visibility:hidden}.welle{display:none}.mark.play .welle{display:block;position:absolute;inset:-2px;border-radius:50%;border:2px solid #8fd3ff;opacity:0;pointer-events:none;animation:rb-welle 3s ease-out infinite;animation-delay:calc(var(--n) * .28s)}.mark.gut{background:#4fd08a;color:#04210f}
     .fact{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px 0 12px;border-radius:12px;background:#1a2631;font-size:15px;text-align:left;--mdc-icon-size:20px}.fact ha-icon{color:#8ea3b4;flex:none}.fact span{flex:1}.fact b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}.fact[hidden],.use [hidden],.media [hidden],.chips [hidden]{display:none}
     .big{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:#1a2631;text-align:left;--mdc-icon-size:44px;flex-wrap:wrap}.big b{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}.big small{font-size:14px}.big>i{flex-basis:100%;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--w,#4fd08a) var(--p,0%),#33444f var(--p,0%))}
     .days{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;border-radius:12px;background:#1a2631;padding:10px 4px;text-align:center;font-size:14px}.days:empty{display:none}.days div{display:grid;gap:4px;justify-items:center}.days span{color:#a9bac8}.days b{font-weight:600}
@@ -144,9 +144,14 @@
     .say .rec{display:flex;align-items:center;justify-content:center;gap:6px;--mdc-icon-size:20px}.say .rec.an{background:#ff7f5c;color:#2b0a00}
     .wall{display:grid;gap:8px}.wall figure{margin:0;border-radius:12px;overflow:hidden;background:#1a2631}.wall .bild{aspect-ratio:16/9;background:#05090d;overflow:hidden;display:grid}.wall img{width:100%;height:100%;object-fit:cover;display:block}.wall .leer img{opacity:0}.wall .leer .bild::after{content:"Kein Standbild";grid-area:1/1;place-self:center;color:#a9bac8;font-size:14px}.wall figcaption{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 14px;font-size:15px}.wall figcaption span{flex:1}.wall figcaption button{min-height:40px;min-width:40px;padding:0 12px;border-radius:10px;background:#24333f;font-size:14px}
     .slim.topic .panel{max-height:58%}
+    @keyframes rb-welle{0%{transform:scale(1);opacity:.95}42%,to{transform:scale(1.95);opacity:0}}
     @keyframes rb-ping{to{transform:scale(1.7);opacity:0}}
     .draft{position:absolute;left:0;right:0;bottom:max(12px, var(--rb-safe, 0px));display:flex;gap:8px;justify-content:center;z-index:2}.draft button{min-height:46px;padding:0 18px;border-radius:23px;background:#e8eff5;color:#0c141b;font-size:15px;font-weight:600}.draft .go{background:#ffc871}.open .draft{display:none}
-    ha-card:has(.draft) .hint{display:none}
+    ha-card:has(.draft) .hint{display:none}.draft [aria-pressed=true]{background:#8fd3ff}.malen .marks{display:none}.malen .cv{touch-action:none}
+    .paint{position:absolute;left:8px;right:8px;bottom:calc(max(12px, var(--rb-safe, 0px)) + 56px);max-width:560px;margin:0 auto;display:grid;gap:8px;padding:10px 12px;border-radius:16px;background:#101a24f2;color:#e8eff5;z-index:2;min-width:0}.paint{user-select:none;-webkit-user-select:none}.paint p{margin:0;font-size:13.5px;color:#a9bac8}
+    .farben,.zeile{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0}.farben::-webkit-scrollbar,.zeile::-webkit-scrollbar{display:none}.farben{padding:3px}.farben button,.eigen{flex:none;width:38px;height:38px;border-radius:19px;border:1px solid #ffffff40;box-sizing:border-box}.farben [aria-pressed=true],.eigen.an{box-shadow:0 0 0 2px #101a24,0 0 0 4px #fff}
+    .eigen{position:relative;display:grid;place-items:center;background:conic-gradient(#e66,#ee6,#6e6,#6ee,#66e,#e6e,#e66);--mdc-icon-size:18px;color:#101a24;overflow:hidden}.eigen input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.eigen.an ha-icon{visibility:hidden}
+    .zeile button{flex:none;min-height:38px;padding:0 13px;border-radius:11px;background:#24333f;font-size:14px}.zeile [aria-pressed=true]{background:#e8eff5;color:#0c141b}
     .voll.slim .panel,.voll .panel.u{bottom:max(8px, var(--rb-safe, 0px))}.voll .hint{bottom:max(12px, var(--rb-safe, 0px))}
     .rooms{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     @media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
@@ -174,7 +179,7 @@
   const VERT = `#version 300 es
   in vec3 p; in vec3 n; in vec4 c; in float g; uniform mat4 m; uniform vec3 mp; uniform vec2 ms; uniform vec2 my; uniform float up; out vec3 vp; out vec3 vn; out vec4 vc; flat out float vg;
   void main(){ float s=sin(mp.z), k=cos(mp.z); vec2 d=p.xz-mp.xy; vp=vec3(mp.x+k*d.x-s*d.y+ms.x, my.x+(p.y-my.x)*my.y+up, mp.y+s*d.x+k*d.y+ms.y); vn=vec3(k*n.x-s*n.z, n.y, s*n.x+k*n.z); vc=c; vg=g; gl_Position=m*vec4(vp,1.); }`;
-  // c.a kodiert das Material: 0 = glatt, 1 = Holzdielen, 2 = Fliesen
+  // c.a kodiert das Material: 0 = glatt, 1 = Holzdielen, 2 = Fliesen, 3 = Foto, 4 = Latten senkrecht, 5 = Bretter waagrecht, 6 = Klinker
   const FRAG = `#version 300 es
   precision highp float; in vec3 vp; in vec3 vn; in vec4 vc; flat in float vg; out vec4 o;
   uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 paper; uniform vec4 sun; uniform vec4 fog; uniform float snow; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24]; uniform float ll[24]; uniform highp sampler2DArray mask; uniform vec4 mb;
@@ -182,7 +187,13 @@
   void main(){
     vec3 b=vc.rgb;
     if(vc.a>.5&&vc.a<1.5){ float row=floor(vp.z/.16); float s=max(seam(vp.z,.16),seam(vp.x+mod(row*.77,1.9),1.9)*.8); b*=1.-planks*s; b*=1.+planks*.35*(fract(sin(row*12.9898+floor((vp.x+mod(row*.77,1.9))/1.9)*78.23)*43758.5)-.5); }
-    if(vc.a>2.5) b=texture(tex,vc.rg).rgb; else if(vc.a>1.5){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
+    if(vc.a>3.5){
+      float h=dot(vp.xz,normalize(vec2(-vn.z,vn.x)+vec2(1e-5,0.)));
+      if(vc.a<4.5){ float i=floor(h/.11), r=fract(sin(i*12.9898)*43758.5), z=clamp(1.3-fwidth(h)/.05,0.,1.); b*=1.+z*(.2*(r-.5)+.05*sin(vp.y*2.3+r*40.)*sin(h*95.+r*9.)); b*=1.-(.14+.46*z)*seam(h,.11); }
+      else if(vc.a<5.5){ float i=floor(vp.y/.15), r=fract(sin(i*12.9898)*43758.5), z=clamp(1.3-fwidth(vp.y)/.07,0.,1.); b*=1.+z*(.16*(r-.5)+.05*sin(h*2.3+r*40.)*sin(vp.y*80.+r*9.)); b*=1.-(.12+.43*z)*seam(vp.y,.15); }
+      else { float i=floor(vp.y/.083), x=h+mod(i,2.)*.125, r=fract(sin(i*12.9898+floor(x/.25)*78.233)*43758.5), z=clamp(1.3-fwidth(h)/.05,0.,1.); b=mix(b*(1.+z*.34*(r-.5)),mix(b,vec3(dot(b,vec3(.333))),.6)*1.25,z*.7*max(seam(vp.y,.083),seam(x,.25))); }
+    }
+    else if(vc.a>2.5) b=texture(tex,vc.rg).rgb; else if(vc.a>1.5){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
     float far=1./gl_FragCoord.w, mist=fog.a>0.?1.-exp(-pow(far*fog.a,2.)):0.;
     if(glow>0.){ o=vec4(b,alpha*(1.-mist)); return; }
     vec3 N=normalize(vn); if(snow>0.&&vg>-1.5) b=mix(b,vec3(.95,.97,1.),snow*smoothstep(.55,.9,N.y));
@@ -193,6 +204,17 @@
       float w=.3+.7*max(dot(N,normalize(d)),0.); L+=lc[i]*v*w/(1.+.42*q); }
     vec3 e=b*L; if(paper.r<0.) e*=dim; vec3 q=1.-exp(-e*1.35); if(paper.r>=0.) q=mix(paper,q,dim); q=mix(q,fog.rgb,mist); o=vec4(q,alpha);
   }`;
+
+  /** Oberflächen zum Streichen: Name und Kennzahl für den Shader. */
+  const COATS = { putz: ["Glatt oder Putz", 0], latten: ["Holz, senkrecht", 4], bretter: ["Holz, waagrecht", 5], klinker: ["Klinker", 6] };
+  const PAINTS = [["#f4f1ea", "Weiß"], ["#e8d9b8", "Creme"], ["#e3b96a", "Sonnengelb"], ["#c98a5e", "Terrakotta"], ["#b98350", "Lärche"], ["#8d5a34", "Lasur braun"], ["#54392a", "Dunkelbraun"], ["#a39d93", "Holz vergraut"], ["#c9cbca", "Hellgrau"], ["#7d8387", "Grau"], ["#3d4246", "Anthrazit"], ["#8c2f28", "Schwedenrot"], ["#8fa58a", "Salbei"], ["#6f93ad", "Taubenblau"]];
+  /** Gewählte Farbe passend zum Stil: Neon bleibt dunkel, das weiße Modell blass, am Abend ist es außen dämmrig. */
+  function dye(st, farbe, base, out) {
+    if (!farbe || !/^#[0-9a-f]{6}$/i.test(farbe)) return base;
+    const c = hex(farbe);
+    if (st.real) return out && !st.day ? c.map((v) => v * 0.78) : c;
+    return st === STYLES.neon ? c.map((v, i) => mix(base[i], v * 0.62, 0.82)) : c.map((v, i) => mix(base[i], v, 0.4));
+  }
 
   /** So weit schwingt ein offenes Türblatt auf. */
   const SWING = 1.4;
@@ -464,19 +486,19 @@
 
     /** Die Etage darunter, damit sie durchscheinen kann. */
     under(floor, dy, st) {
-      const from = this.parts.length, keep = [this.segs, this.floor], rooms = floor.rooms.filter((r) => r.walls), groups = rooms.map((r) => r.group);
-      this.segs = null; this.floor = floor; rooms.forEach((r) => { r.group = -1; }); this.group = -1;
+      const from = this.parts.length, keep = [this.segs, this.floor, this.faces], rooms = floor.rooms.filter((r) => r.walls), groups = rooms.map((r) => r.group);
+      this.segs = this.faces = null; this.floor = floor; rooms.forEach((r) => { r.group = -1; }); this.group = -1;
       this.part({ kind: "floor" }); this.ground2(rooms, st, -1);
       this.wallTo = floor.height; this.walls(rooms, st); this.wallTo = null;
       this.things(floor, rooms, st);
       for (const p of this.parts.slice(from)) { p.ghost = true; p.down = dy; p.room = null; }
       rooms.forEach((r, i) => { r.group = groups[i]; });
-      [this.segs, this.floor] = keep; this.group = -1;
+      [this.segs, this.floor, this.faces] = keep; this.group = -1;
     }
 
     build(floor, styleName) {
       const st = (this.st = STYLES[styleName] ?? STYLES.neon), rooms = floor.rooms;
-      this.parts = []; this.floor = floor; this.segs = [];
+      this.parts = []; this.floor = floor; this.segs = []; this.faces = []; this.fassade = floor.fassade;
       // offen verbundene Räume teilen sich das Licht
       const up = rooms.map((_, i) => i), root = (i) => (up[i] === i ? i : (up[i] = root(up[i])));
       const near = (p) => rooms.findIndex((r) => r.walls && inside(p, r.pts));
@@ -512,6 +534,7 @@
       const corners = rooms.filter((r) => r.walls).flatMap((r) => r.pts), done = [];
       const at = (e, t) => [e.a[0] + e.u[0] * t, e.a[1] + e.u[1] * t];
       const who = (p) => rooms.find((r) => r.walls && inside(p, r.pts)) ?? null;
+      this.edgeList = edges;
       for (const e of edges) {
         const cuts = [0, e.len];
         for (const [x, z] of corners) { const dx = x - e.a[0], dz = z - e.a[1], t = dx * e.u[0] + dz * e.u[1]; if (Math.abs(dx * e.u[1] - dz * e.u[0]) < 0.12 && t > 0.05 && t < e.len - 0.05) cuts.push(t); }
@@ -535,13 +558,30 @@
       const half = A && B ? 0.06 : 0.11, lc = hex(st.line), tc = hex(st.top), cap = hex(st.wallTop);
       const seg = this.part({ kind: "wall", n, mid, A, B });
       const P = (t, y, s) => { const p = at(e, t); return [p[0] + n[0] * half * s, y, p[1] + n[1] * half * s]; };
+      // Anstrich beider Seiten: Er gehört zur Wand des Raums, innen „i“ und außen „a“
+      const coats = [[1, A], [-1, B]].map(([s, r]) => {
+        const owner = r ?? A ?? B ?? e.r, f = this.edgeList.find((q) => { if (q.r !== owner) return false; const x = mid[0] - q.a[0], z = mid[1] - q.a[1], t = x * q.u[0] + z * q.u[1]; return Math.abs(x * q.u[1] - z * q.u[0]) < 0.15 && t > -0.01 && t < q.len + 0.01 && Math.abs(q.u[0] * e.u[1] - q.u[1] * e.u[0]) < 0.1; }) ?? e;
+        const list = f.r.anstrich?.[f.i]?.[r ? "i" : "a"] ?? [], own = list.find((q) => !q.x), base = own ?? (r ? null : this.fassade), raw = hex(r ? (st.real && r.wand) || st.wall : st.wallOut), at2 = (t) => { const p = at(e, t); return (p[0] - f.a[0]) * f.u[0] + (p[1] - f.a[1]) * f.u[1]; };
+        this.faces?.push({ room: f.r.id, edge: f.i, side: r ? "i" : "a", o: [f.a[0] + n[0] * half * s, f.a[1] + n[1] * half * s], u: f.u, n: [n[0] * s, 0, n[1] * s], s0: Math.min(at2(t0), at2(t1)), s1: Math.max(at2(t0), at2(t1)), H, y0: 0, lift: 0 });
+        return { s, r, raw, at: at2, col: dye(st, base?.farbe, raw, !r), mat: COATS[base?.art]?.[1] ?? 0, spots: list.filter((q) => q.x) };
+      });
+      const skin = coats.find((c) => !c.r);
       const slab = (a, b, lo, hi) => {
         if (b - a < 0.005 || hi - lo < 0.005) return;
-        for (const [s, r] of [[1, A], [-1, B]]) { this.group = r?.group ?? -1; this.quad(P(a, lo, s), P(b, lo, s), P(b, hi, s), P(a, hi, s), [n[0] * s, 0, n[1] * s], hex(r ? (st.real && r.wand) || st.wall : st.wallOut)); }
+        for (const c of coats) {
+          const { s, r } = c, N = [n[0] * s, 0, n[1] * s];
+          this.group = r?.group ?? -1;
+          this.quad(P(a, lo, s), P(b, lo, s), P(b, hi, s), P(a, hi, s), N, c.col, c.mat);
+          // gestrichene Bereiche liegen als dünne Schicht darüber
+          c.spots.forEach((q, i) => {
+            const m0 = c.at(a), m1 = c.at(b), k = (m1 - m0) / (b - a), u = (q.x[0] - m0) / k + a, v = (q.x[1] - m0) / k + a, l = Math.max(a, Math.min(u, v)), h = Math.min(b, Math.max(u, v)), y0 = Math.max(lo, q.y[0]), y1 = Math.min(hi, q.y[1]), d = s * (1 + (0.004 + i * 0.002) / half);
+            if (h - l > 0.004 && y1 - y0 > 0.004) this.quad(P(l, y0, d), P(h, y0, d), P(h, y1, d), P(l, y1, d), N, dye(st, q.farbe, c.raw, !r), COATS[q.art]?.[1] ?? 0);
+          });
+        }
         this.group = (A ?? B)?.group ?? -1;
         this.quad(P(a, hi, 1), P(b, hi, 1), P(b, hi, -1), P(a, hi, -1), [0, 1, 0], hi >= H - 0.01 ? cap : hex(st.wall));
         if (lo > 0.02) this.quad(P(a, lo, 1), P(b, lo, 1), P(b, lo, -1), P(a, lo, -1), [0, -1, 0], hex(st.wall));
-        for (const [t, k] of [[a, -1], [b, 1]]) this.quad(P(t, lo, 1), P(t, hi, 1), P(t, hi, -1), P(t, lo, -1), [e.u[0] * k, 0, e.u[1] * k], hex(st.wall));
+        for (const [t, k] of [[a, -1], [b, 1]]) this.quad(P(t, lo, 1), P(t, hi, 1), P(t, hi, -1), P(t, lo, -1), [e.u[0] * k, 0, e.u[1] * k], ...(skin && (t === x0 || t === x1) ? [skin.col, skin.mat] : [hex(st.wall)]));
       };
       const block = (a, b, more) => { if (b - a > 0.01) this.segs?.push({ a: at(e, a), b: at(e, b), ...more }); }, tall = H > 1.5;
       const x0 = t0 - (t0 < 0.01 ? half : 0), x1 = t1 + (t1 > e.len - 0.01 ? half : 0);
@@ -640,7 +680,7 @@
 
     /* ---- Zeichnen ---- */
 
-    draw({ matrix, lights, toCam, focus, vis, lit, sun, fog, snow, hole, spread = 0 }) {
+    draw({ matrix, lights, toCam, focus, vis, lit, sun, fog, snow, hole, spread = 0, eye, look }) {
       this.hole = hole;
       const { gl, u, st } = this;
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -662,6 +702,13 @@
       const ease1 = (p, goal) => { p.a = Math.abs(goal - p.a) < 0.02 ? goal : p.a + (goal - p.a) * 0.18; if (p.a !== goal) moving = true; };
       for (const p of this.parts) {
         if (p.ghost) { if (p.kind === "wall") p.front = !(p.n[0] * toCam[0] + p.n[1] * toCam[1] > 0 ? p.A : p.B); continue; }
+        if (p.near) {
+          p.a = 1; if (!eye) continue;
+          // Steht es zwischen Kamera und Haus und ragt in die Sichtlinie?
+          const n = p.near, dx = eye[0] - look[0], dz = eye[2] - look[1], l2 = dx * dx + dz * dz || 1, k = ((n.x - look[0]) * dx + (n.z - look[1]) * dz) / l2, off = Math.abs((n.x - look[0]) * dz - (n.z - look[1]) * dx) / Math.sqrt(l2), e = n.r / Math.sqrt(l2);
+          if (k + e > 0.1 && k - e < 1.05 && off < n.r + 9 * Math.max(0, 1 - k) + 1.5 && n.top + 1 > eye[1] * clamp(k - e, 0, 1)) p.a = 0.07;
+          continue;
+        }
         if (p.outside) {
           p.a = p.see ?? 1;
           // Auseinandergezogen: Außenwände zum Betrachter hin werden durchsichtig, Anbaudächer verschwinden
@@ -909,7 +956,7 @@
     const used = new Set((b?.floors ?? []).flatMap((f) => (f.furniture ?? []).map((m) => m.modell))).add(b?.live?.automodell?.modell), modelle = Object.fromEntries(Object.entries(b?.modelle ?? {}).filter(([k]) => used.has(k)));
     return { ...(b?.stil ? { stil: b.stil } : {}), ...houseOf(b), ...(b?.live && Object.keys(b.live).length ? { live: copy(b.live) } : {}), ...(b?.strom !== undefined ? { strom: !!b.strom } : {}), ...(b?.darunter === false ? { darunter: false } : {}), ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
       ...pick(f, ["id", "name", "height", "elevation"]), id: f.id ?? uid(),
-      rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand", "ohne"]) })),
+      rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand", "ohne", "anstrich"]) })),
       openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style", "contact", "contact_invert", "cover", "position_inverted", "hinge", "swing", "stand"]) })),
       furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = (/^light\./.test(m.entity ?? "") ? m.entity : Object.entries(m).find(([k, v]) => k !== "schalter" && typeof v === "string" && /^light\./.test(v))?.[1]); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "mount_y", "name", "farbe", "foto", "modell", "strom", "schalter", "aus"]), ...(light ? { entity: light } : {}) }; }),
       placements: (f.placements ?? []).map((p) => ({ id: uid(), ...pick(p, ["id", "entity_id", "x", "z", "y", "mount", "name", "strom"]) })),
@@ -1038,6 +1085,7 @@
   /** Bringt Dach und Umgebung aus NeonPlan auf das eigene Format; eigene Daten bleiben, wie sie sind. */
   function houseOf(b) {
     const s = b?.settings ?? {}, r = s.roof, u = s.surroundings, out = {};
+    if (b?.fassade && Object.keys(b.fassade).length) out.fassade = copy(b.fassade);
     if (b?.dach) out.dach = copy(b.dach);
     else if (r) out.dach = {
       type: ROOFS[r.type] ? r.type : "gable", pitch: r.pitch ?? 30, overhang: r.overhang ?? 0.5, ...(r.ridge === "short" ? { quer: true } : {}),
@@ -1102,12 +1150,13 @@
 
   Object.assign(Scene.prototype, {
     /** Eine Fläche mit eigener Farbe, auch als Vieleck. */
-    poly(pts, n, col) { for (let i = 1; i + 1 < pts.length; i++) for (const p of [pts[0], pts[i], pts[i + 1]]) this.now.t.push(...p, ...n, ...col, 0, this.group); },
+    poly(pts, n, col, mat = 0) { for (let i = 1; i + 1 < pts.length; i++) for (const p of [pts[0], pts[i], pts[i + 1]]) this.now.t.push(...p, ...n, ...col, mat, this.group); },
 
     buildHouse(house, styleName) {
       const st = (this.st = STYLES[styleName] ?? STYLES.neon), pal = Object.fromEntries(Object.entries(SITE_COLORS[styleName] ?? SITE_COLORS.neon).map(([k, v]) => [k, hex(v)]));
       this.parts = []; this.floor = { boxes: [] }; this.group = -1; this.o = { x: 0, y: 0, z: 0, rot: 0 }; this.own = this.skin = null;
       const { floors, dach, umgebung: u } = house, base = footprint(floors);
+      this.faces = []; this.fassade = house.fassade; pal.roof = dye(st, dach?.farbe, pal.roof, true);
       const ground = groundAt(u);
       this.setShades(1, 1, 1, new Uint8Array(1)); this.box2 = [0, 0, 1, 1];
       for (const [fi, f] of floors.entries()) {
@@ -1116,7 +1165,9 @@
         this.part({ kind: "site" });
         this.ground2(rooms, st);
         this.wallTo = f.height;
+        const f0 = this.faces.length;
         this.walls(rooms, st);
+        for (const q of this.faces.slice(f0)) { q.y0 = f.elevation; q.lift = fi; }
         this.wallTo = null;
         const inner = this.parts.length;
         this.floor = f; this.things(f, rooms, st); this.fixtures(rooms); this.floor = { boxes: [] };
@@ -1135,6 +1186,7 @@
       const tip = this.parts.length;
       if (base && dach && dach.type !== "none") this.roof(base, dach, pal, st);
       for (const p of this.parts.slice(tip)) p.lift = floors.length;
+      for (const q of this.faces) if (q.poly) q.lift = floors.length;
       if (house.car) { this.group = -1; this.car({ ...house.car, outside: true }, st); }
       if (house.live?.stelle) this.bins(house.live.tonnen, house.live.stelle, st);
       this.group = -1;
@@ -1147,11 +1199,12 @@
       const { faces, gables } = roofFaces(base, d), lc = hex(st.top), up = (p, n, k) => [p[0] + n[0] * k, p[1] + n[1] * k, p[2] + n[2] * k];
       this.part({ kind: "site" });
       for (const f of faces) {
+        this.faces.push({ dach: true, poly: f.pts.map((p) => up(p, f.n, 0.16)), n: f.n });
         this.poly(f.pts.map((p) => up(p, f.n, 0.16)), f.n, pal.roof); this.poly(f.pts, f.n.map((v) => -v), pal.roof.map((v) => v * 0.7));
         f.pts.forEach((p, i) => { const q = f.pts[(i + 1) % f.pts.length], a = up(p, f.n, 0.16), b = up(q, f.n, 0.16); this.quad(p, q, b, a, [0, 0, 0.01], pal.roof.map((v) => v * 0.8)); this.line(a, b, lc); });
       }
       this.part({ kind: "site" });
-      for (const g of gables) { const [a, b, c] = g, n = Math.abs(a[0] - b[0]) < 1e-6 ? [Math.sign(a[0] - (base.x0 + base.x1) / 2), 0, 0] : [0, 0, Math.sign(a[2] - (base.z0 + base.z1) / 2)]; this.poly(g, n, hex(st.wallOut)); g.forEach((p, i) => this.line(p, g[(i + 1) % g.length], hex(st.line))); void b; void c; }
+      for (const [gi, g] of gables.entries()) { const [a, b, c] = g, n = Math.abs(a[0] - b[0]) < 1e-6 ? [Math.sign(a[0] - (base.x0 + base.x1) / 2), 0, 0] : [0, 0, Math.sign(a[2] - (base.z0 + base.z1) / 2)]; const coat = this.fassade?.giebel?.[gi] ?? this.fassade; this.faces.push({ giebel: gi, poly: g, n }); this.poly(g, n, dye(st, coat?.farbe, hex(st.wallOut), true), COATS[coat?.art]?.[1] ?? 0); g.forEach((p, i) => this.line(p, g[(i + 1) % g.length], hex(st.line))); void b; void c; }
       // Photovoltaik: Reihen ab der Traufe, u entlang der Traufe, v die Schräge hinauf
       this.part({ kind: "site" });
       this.group = -2;
@@ -1212,8 +1265,8 @@
         const side = line.map((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; return [1, -1].map((s) => { const e = p[0] + (n[0] * s * w.w) / 2, m = p[1] + (n[1] * s * w.w) / 2; return P(e, m, Math.max(ground(e, m), ground(p[0], p[1])) + lift[w.k]); }); });
         for (let i = 0; i + 1 < side.length; i++) if (Math.hypot(...line[i]) < R && Math.hypot(...line[i + 1]) < R) this.quad(side[i][0], side[i + 1][0], side[i + 1][1], side[i][1], relief ? slope(...line[i]) : UP, pal[w.k]);
       }
-      // Nachbarhäuser
-      this.part({ kind: "site" });
+      // Nachbarhäuser; nahe bekommen ein eigenes Teil, damit sie durchsichtig werden können, wenn sie im Blick stehen
+      const far = this.part({ kind: "site" }), solo = (m, r, top) => { if (Math.hypot(m[0] - 0, m[1] - 0) > 95) this.now = far; else { const q = P(m[0], m[1], 0); this.part({ kind: "stuff", near: { x: q[0], z: q[2], r, top } }); } };
       const hide = new Set([...(u.hide ?? []), ...(u.own != null ? [u.own] : [])]);
       u.buildings.forEach((b, i) => {
         const mid = b.p.reduce((s, q) => [s[0] + q[0] / b.p.length, s[1] + q[1] / b.p.length], [0, 0]);
@@ -1226,6 +1279,7 @@
         let A = spanOf(ux, uy), B = spanOf(-uy, ux);
         if (A[1] - A[0] < B[1] - B[0]) { [ux, uy] = [-uy, ux]; A = spanOf(ux, uy); B = spanOf(-uy, ux); }
         const wide = B[1] - B[0], pitched = b.h >= 5 && area < 420 && area > 0.68 * (A[1] - A[0]) * wide, rise = pitched ? Math.min(wide * 0.36, b.h * 0.45) : 0, top = base + b.h - rise;
+        solo(mid, Math.max(...b.p.map((q) => Math.hypot(q[0] - mid[0], q[1] - mid[1]))), top + rise);
         const ring = b.p.map((q) => P(q[0], q[1], 0)), c = P(mid[0], mid[1], 0);
         ring.forEach((p, j) => { const q = ring[(j + 1) % ring.length], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, n = [(q[2] - p[2]) / l, 0, -(q[0] - p[0]) / l], s = n[0] * ((p[0] + q[0]) / 2 - c[0]) + n[2] * ((p[2] + q[2]) / 2 - c[2]) < 0 ? -1 : 1; this.quad([p[0], foot, p[2]], [q[0], foot, q[2]], [q[0], top, q[2]], [p[0], top, p[2]], n.map((v) => v * s), pal.house); this.line([p[0], top, p[2]], [q[0], top, q[2]], pal.edge); this.line([p[0], ys[j], p[2]], [p[0], top, p[2]], pal.edge); });
         if (!pitched) { for (const t of triangles(b.p)) this.poly(t.map((q) => P(q[0], q[1], top)), [0, 1, 0], pal.roofN); return; }
@@ -1236,13 +1290,14 @@
         for (const [a, d] of [[0, 1], [1, 2], [2, 3], [3, 0], [2, 4], [4, 5], [5, 3]]) this.line(q[a], q[d], pal.edge);
       });
       // Bäume: einzelne aus der Karte, in Wäldern gestreut
-      this.part({ kind: "site" });
+      const wood = this.part({ kind: "site" }); let single = 0;
       let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       const trees = u.trees.map((t) => [...t, 6 + rnd() * 3]), woods = kinds.filter((a) => a.k === "wood");
       for (const a of woods) { const n = Math.min(260, ((a.x1 - a.x0) * (a.y1 - a.y0)) / 70); for (let i = 0; i < n; i++) { const e = a.x0 + rnd() * (a.x1 - a.x0), m = a.y0 + rnd() * (a.y1 - a.y0); if (Math.hypot(e, m) < R - 3 && Math.hypot(e, m) > 14 && inside([e, m], a.p)) trees.push([e, m, 9 + rnd() * 8]); } }
       for (const [e, n, h] of trees.slice(0, 900)) {
         if (Math.hypot(e, n) > R) continue;
         const [x, y, z] = P(e, n, ground(e, n)), r = h * 0.2, k = 0.85 + rnd() * 0.3, col = pal.tree.map((v) => Math.min(1, v * k)), tip = [x, y + h, z];
+        if (Math.hypot(e, n) < 60 && single++ < 70) this.part({ kind: "stuff", near: { x, z, r, top: y + h } }); else this.now = wood;
         for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, b = ((i + 1) / 6) * Math.PI * 2, m = (a + b) / 2, p = [x + Math.cos(a) * r, y + h * 0.14, z + Math.sin(a) * r], q = [x + Math.cos(b) * r, y + h * 0.14, z + Math.sin(b) * r]; this.poly([p, q, tip], [Math.cos(m) * 0.9, 0.35, Math.sin(m) * 0.9], col); if (st === STYLES.neon) this.line(p, tip, pal.contour); }
       }
     },
@@ -1469,6 +1524,7 @@
           this.num("Tiefe", () => Math.max(...it.points.map((p) => p[1])) - Math.min(...it.points.map((p) => p[1])), size(1, () => it.points.map((p) => p[1])), { min: 30 }),
           this.select("Boden", [["wood", "Holz"], ["tiles", "Fliesen"], ["carpet", "Teppich"], ["concrete", "Beton"]], () => (it.floor_material === "oak" ? "wood" : it.floor_material === "stone" ? "tiles" : it.floor_material ?? "wood"), (v) => (it.floor_material = v)),
           this.color("Wandfarbe", () => it.wand, (v) => (it.wand = v), "#e6dfd3")),
+          wrap(this.btn("Wände in 3D streichen", () => { this.outside = false; this.paint = true; this.act("look"); }, "", "mdi:format-paint")),
           this.el("p", {}, "Ziehe Ecken und Wandmitten, um die Form zu ändern. Nachbarräume gehen mit. Am Namen verschiebst du den ganzen Raum."),
           wrap(this.btn("Ecke einfügen", () => { this.mode = "corner"; this.tell("Tippe auf die Wand, die einen Knick bekommen soll."); }, "", "mdi:vector-point-plus"), this.btn("Wand öffnen oder schließen", () => { this.mode = "gap"; this.tell("Tippe auf die Wand dieses Raums."); }, "", "mdi:wall"), del()),
           ...[["ohne", "Ohne Symbol"], ["hidden", "Ganz ausgeblendet"]].filter(([key]) => it[key]?.length).flatMap(([key, text]) => [this.el("h4", {}, text), wrap(...it[key].map((id) => this.btn(`${this.card._hass.states[id]?.attributes.friendly_name ?? id} wieder zeigen`, () => { it[key] = it[key].filter((q) => q !== id); this.done(); this.form(); }, "", "mdi:eye")))]));
@@ -1654,7 +1710,10 @@
         this.num("Abstand seitlich", () => p.u, (v) => (p.u = v)), this.num("Abstand zur Traufe", () => p.v, (v) => (p.v = v)), this.select("Ausrichtung", [["1", "hochkant"], ["0", "quer"]], () => (p.hoch === false ? "0" : "1"), (v) => (p.hoch = v !== "0"))), wrap(this.btn("Modulfeld löschen", () => { d.pv.splice(i, 1); again(); }, "bad", "mdi:delete"))]; });
       this.fill(this.head("Haus und Umgebung"), this.btn("Haus von außen ansehen", () => { this.outside = true; this.act("look"); }, "go", "mdi:rotate-3d"),
         this.el("h4", {}, "Dach"), grid(this.select("Dachform", Object.entries(ROOFS), () => d.type, (v) => { d.type = v; setTimeout(() => this.showHouse()); }), d.type !== "flat" && d.type !== "none" && this.num("Neigung", () => d.pitch, (v) => (d.pitch = v), { min: 3, max: 65, unit: "Grad", f: 1 }), d.type !== "none" && this.num("Überstand", () => d.overhang, (v) => (d.overhang = v), { max: 200 }),
+          d.type !== "none" && this.color("Dachfarbe", () => d.farbe, (v) => (d.farbe = v), "#a85a44"),
           d.type !== "flat" && d.type !== "none" && this.select("First", [["", "längs"], ["1", "quer"]], () => (d.quer ? "1" : ""), (v) => { d.quer = !!v; setTimeout(() => this.showHouse()); })),
+        this.el("h4", {}, "Fassade"), grid(this.color("Farbe", () => this.doc.fassade?.farbe, (v) => ((this.doc.fassade ??= {}).farbe = v), "#d5d0c7"), this.select("Oberfläche", Object.entries(COATS).map(([k, v]) => [k, v[0]]), () => this.doc.fassade?.art ?? "putz", (v) => ((this.doc.fassade ??= {}).art = v))),
+        wrap(this.btn("Wände in 3D streichen", () => { this.outside = true; this.paint = true; this.act("look"); }, "go", "mdi:format-paint"), (this.doc.fassade || d.farbe) && this.btn("Farben zurücksetzen", () => { delete this.doc.fassade; delete d.farbe; again(); }, "bad", "mdi:delete")),
         this.el("h4", {}, "Photovoltaik"), ...fields, wrap(this.btn("Modulfeld hinzufügen", () => { const all = info?.faces.filter((x) => x.o).sort((a, b) => b.n[2] - a.n[2]) ?? [], from = (x) => d.pv.filter((p) => p.face === x.key).reduce((m, p) => Math.max(m, p.v + p.rows * ((p.hoch === false ? PV_W : PV_H) + PV_GAP) + 0.05), 0.4), f = all.find((x) => from(x) + PV_H <= x.ls - 0.1); if (!f) return this.tell(all.length ? "Auf dem Dach ist kein Platz mehr für ein Modulfeld." : "Wähle zuerst eine Dachform.", 4000); const v0 = cm(from(f)); const cols = Math.max(1, Math.floor((f.lu - 1) / (PV_W + PV_GAP))); d.pv.push({ id: uid(), face: f.key, u: cm((f.lu - cols * (PV_W + PV_GAP)) / 2), v: v0, rows: Math.max(1, Math.min(2, Math.floor((f.ls - v0 - 0.1) / (PV_H + PV_GAP)))), cols, hoch: true }); again(); }, "", "mdi:solar-panel-large")),
 this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten“ ein."),
         this.el("h4", {}, "Nachbarschaft und Gelände"),
@@ -1673,6 +1732,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       void spot; void bin;
       this.fill(this.head("Live-Daten"), this.btn("Haus von außen ansehen", () => { this.outside = true; this.act("look"); }, "go", "mdi:rotate-3d"),
         this.el("h4", {}, "Wetter"), ck("wetter_an", found.wetter ? `Himmel, Regen und Schnee nach ${nm(found.wetter)}` : "Kein Wetterdienst gefunden"),
+        this.el("h4", {}, "Sonne"), this.select("Sonnenbahn mit Auf- und Untergang", [["", "nur in der Außenansicht"], ["etagen", "auch in den Etagen"], ["aus", "nicht zeigen"]], () => (c.sonne === false ? "aus" : c.sonne), (v) => { if (!v) delete c.sonne; else c.sonne = v === "aus" ? false : v; }, true),
         this.el("h4", {}, "Energie"), ck("fluss", "Stromfluss als Leitungen zeigen"), pickW("Photovoltaik", "pv", findLive(h, { ...c, pv: null }).pv), pickW("Netz (Bezug und Einspeisung)", "netz", findLive(h, { ...c, netz: null }).netz), found.netz && this.select("Was stimmt gerade?", (() => { const w = wattOf(h, found.netz) ?? 0, t = wattText(Math.abs(w)); return Math.abs(w) < 1 ? [["", "positiv = Bezug aus dem Netz"], ["umgekehrt", "positiv = Einspeisung"]] : [["", w > 0 ? `Ich beziehe ${t} aus dem Netz` : `Ich speise ${t} ein`], ["umgekehrt", w > 0 ? `Ich speise ${t} ein` : `Ich beziehe ${t} aus dem Netz`]]; })(), () => c.netz_richtung, (q) => { q ? (c.netz_richtung = q) : delete c.netz_richtung; delete c.netz_umgekehrt; }, true), pickW("Hausakku", "akku", findLive(h, { ...c, akku: null }).akku),
         this.el("h4", {}, "Auto"), found.auto ? this.el("p", {}, `${found.auto.name} mit Akkustand${found.box ? ", Wallbox gefunden" : ""}.`) : this.el("p", {}, "Kein Auto mit Akkustand und Reichweite gefunden."), ck("auto_an", "Auto anzeigen, wenn es zu Hause steht"),
         found.auto && this.select("Farbe", [["", "Weiß"], ["#2b2f33", "Schwarz"], ["#8d949a", "Grau"], ["#8f2430", "Rot"], ["#2d4a78", "Blau"]], () => c.autofarbe, (v) => { v ? (c.autofarbe = v) : delete c.autofarbe; }), found.auto && place("autoplatz", plan, "Auto"),
@@ -2020,7 +2080,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         else {
           // Stufe: zwei Punkte, damit sich die Hälfte der Wand verschieben lässt
           const q = [cm(n.e.a[0] + n.e.u[0] * n.t), cm(n.e.a[1] + n.e.u[1] * n.t)];
-          this.reshape(() => { it.points.splice(n.e.i + 1, 0, [...q], [...q]); hs.splice(n.e.i + 1, 0, null, hs[n.e.i]); it.points[n.e.i + 2] = [cm(q[0] + n.e.u[1] * 0.0), q[1]]; const m = [-n.e.u[1], n.e.u[0]], s = inside([q[0] + n.e.u[0] * 0.1 + m[0] * 0.1, q[1] + n.e.u[1] * 0.1 + m[1] * 0.1], it.points) ? 1 : -1, k = (n.e.i + 3) % it.points.length; for (const t of [it.points[n.e.i + 2], it.points[k]]) { t[0] = cm(t[0] + m[0] * s * 0.5); t[1] = cm(t[1] + m[1] * s * 0.5); } });
+          this.reshape(() => { it.points.splice(n.e.i + 1, 0, [...q], [...q]); hs.splice(n.e.i + 1, 0, null, hs[n.e.i]); if (it.anstrich) { const old = it.anstrich, base = old[n.e.i] && Object.fromEntries(Object.entries(old[n.e.i]).map(([k, l]) => [k, l.filter((v) => !v.x)]).filter(([, l]) => l.length)); it.anstrich = Object.fromEntries(Object.entries(old).map(([k, v]) => [+k > n.e.i ? +k + 2 : k, v])); if (base && Object.keys(base).length) it.anstrich[n.e.i + 2] = copy(base); } it.points[n.e.i + 2] = [cm(q[0] + n.e.u[1] * 0.0), q[1]]; const m = [-n.e.u[1], n.e.u[0]], s = inside([q[0] + n.e.u[0] * 0.1 + m[0] * 0.1, q[1] + n.e.u[1] * 0.1 + m[1] * 0.1], it.points) ? 1 : -1, k = (n.e.i + 3) % it.points.length; for (const t of [it.points[n.e.i + 2], it.points[k]]) { t[0] = cm(t[0] + m[0] * s * 0.5); t[1] = cm(t[1] + m[1] * s * 0.5); } });
         }
         this.mode = null; this.done(); this.form(); return this.tell(gap ? "" : "Ziehe jetzt Ecken und Wandmitten zurecht.", 4000);
       }
@@ -2359,12 +2419,13 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (data.dach?.sensor) marks.push({ id: data.dach.sensor, power: data.dach.sensor, sun: true, name: "Photovoltaik", x: (base.x0 + base.x1) / 2, y: (roof?.ridge ?? base.y) + 1.4, z });
       const house = { id: "#haus", name: "Haus", outside: true, data, base, rooms: [], spots: [], boxes: [], free: [], marks, top: roof?.ridge ?? base.y };
       const thru = (this._editor?.showing ? this._editor.doc.darunter : raw?.darunter) !== false;
+      for (const f of floors) f.fassade = data.fassade;
       for (const f of floors) f.below = thru ? data.floors.filter((q) => q.elevation < f.elevation - 1 && q.rooms.some((r) => r.walls)).at(-1) ?? null : null;
       return [house, ...floors];
     }
 
     /** Punkte, die im Bild sein sollen: die Räume der Etage oder das Haus mit etwas Garten. */
-    _extent() { const b = this._floor.base, far = this._floor.outside && this._apart; return far ? [[b.x0 - 1, b.z0 - 1], [b.x1 + 1, b.z0 - 1], [b.x1 + 1, b.z1 + 1], [b.x0 - 1, b.z1 + 1]] : b ? [[b.x0 - 5, b.z0 - 5], [b.x1 + 5, b.z0 - 5], [b.x1 + 5, b.z1 + 5], [b.x0 - 5, b.z1 + 5]] : this._floor.rooms.flatMap((r) => r.pts); }
+    _extent() { const sun = this._sunOn?.() && this._sunRing(); if (sun) { const r = sun.r * (this._floor.outside ? 1 : 1.08); return Array.from({ length: 16 }, (_, i) => [sun.x + Math.cos((i / 8) * Math.PI) * r, sun.z + Math.sin((i / 8) * Math.PI) * r]); } const b = this._floor.base, far = this._floor.outside && (this._apart || this._brush); return far ? [[b.x0 - 1, b.z0 - 1], [b.x1 + 1, b.z0 - 1], [b.x1 + 1, b.z1 + 1], [b.x0 - 1, b.z1 + 1]] : b ? [[b.x0 - 5, b.z0 - 5], [b.x1 + 5, b.z0 - 5], [b.x1 + 5, b.z1 + 5], [b.x0 - 5, b.z1 + 5]] : this._floor.rooms.flatMap((r) => r.pts); }
     /** Richtung zur Sonne im Plan und ihre Stärke; nachts leuchtet der Mond schwach von Südosten. */
     _sun() {
       const a = this._hass?.states["sun.sun"]?.attributes ?? {}, day = !!STYLES[this._style()].day, up = typeof a.elevation === "number" && a.elevation > 0;
@@ -2434,11 +2495,95 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const bar = document.createElement("div"), back = document.createElement("button"), save = document.createElement("button");
       bar.className = "draft";
       back.textContent = "Weiter bearbeiten"; save.textContent = "Speichern"; save.className = "go";
-      const away = () => { bar.remove(); ed.showing = false; this._leave(); };
+      const brush = document.createElement("button"); brush.textContent = "Streichen"; brush.setAttribute("aria-pressed", "false"); brush.onclick = () => this._paintMode(!this._brush, brush);
+      const away = () => { this._paintMode(false, brush); bar.remove(); ed.showing = false; this._leave(); };
       back.onclick = () => { away(); ed.dlg.showModal(); ed.resize(); };
       save.onclick = () => { away(); ed.save(); };
-      bar.append(back, save);
+      bar.append(back, brush, save);
       this._card.append(bar);
+      if (ed.paint) { ed.paint = false; this._paintMode(true, brush); }
+    }
+
+    /* ---- Streichen in 3D ---- */
+
+    _paintMode(on, button) {
+      this._card.classList.toggle("malen", on); button.setAttribute("aria-pressed", String(on));
+      this._paintBox?.remove(); this._paintBox = this._stroke = null;
+      if (!on) { const was = this._brush; this._brush = null; return was ? this._fly(this._home()) : this._frame(); }
+      const B = (this._brush = this._brushLast ??= { farbe: "#b98350", art: "latten", mode: "wand" }), el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; if (tag === "button") n.type = "button"; return n; };
+      this._apart = false; this._spread = 0;
+      const box = (this._paintBox = el("div", "paint")), hint = el("p"), colors = el("div", "farben"), arts = el("div", "zeile"), modes = el("div", "zeile"), own = el("label", "eigen"), pick = el("input");
+      const sync = () => {
+        for (const b of colors.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.c === B.farbe));
+        own.classList.toggle("an", !PAINTS.some(([c]) => c === B.farbe)); own.style.background = PAINTS.some(([c]) => c === B.farbe) ? "" : B.farbe;
+        for (const b of arts.children) b.setAttribute("aria-pressed", String(b.dataset.k === B.art));
+        for (const b of modes.children) if (b.dataset.k) b.setAttribute("aria-pressed", String(b.dataset.k === B.mode));
+        hint.textContent = { wand: this._floor.outside ? "Tippe auf eine Wand, einen Giebel oder das Dach." : "Tippe auf eine Wand.", bereich: "Ziehe auf einer Wand ein Rechteck auf. Neben dem Haus ziehen dreht die Ansicht.", alles: this._floor.outside ? "Tippe auf das Haus: Alle Außenwände bekommen diese Farbe." : "Tippe auf eine Wand: Der ganze Raum bekommt diese Farbe.", weg: "Tippe auf eine Farbe, um sie zu entfernen." }[B.mode];
+      };
+      for (const [c, name] of PAINTS) { const b = el("button"); b.dataset.c = c; b.style.background = c; b.setAttribute("aria-label", name); b.title = name; b.onclick = () => { B.farbe = c; if (B.mode === "weg") B.mode = "wand"; sync(); }; colors.append(b); }
+      pick.type = "color"; pick.value = B.farbe; pick.setAttribute("aria-label", "Eigene Farbe"); pick.oninput = () => { B.farbe = pick.value; if (B.mode === "weg") B.mode = "wand"; sync(); }; own.append(pick, this._icon("mdi:palette")); colors.append(own);
+      for (const [k, [name]] of Object.entries(COATS)) { const b = el("button", "", name); b.dataset.k = k; b.onclick = () => { B.art = k; sync(); }; arts.append(b); }
+      for (const [k, name] of [["wand", "Ganze Wand"], ["bereich", "Bereich"], ["alles", this._floor.outside ? "Ganzes Haus" : "Ganzer Raum"], ["weg", "Entfernen"]]) { const b = el("button", "", name); b.dataset.k = k; b.onclick = () => { B.mode = k; sync(); }; modes.append(b); }
+      const undo = el("button", "", "Rückgängig"); undo.onclick = () => { if (this._editor.pos > (B.from ?? 0)) { this._editor.step(-1); this._repaint(); } }; B.from = this._editor.pos; modes.append(undo);
+      box.append(hint, colors, arts, modes); this._card.append(box); sync(); this._fly(this._floor.outside ? { pitch: 0.36 } : {});
+    }
+    /** Baut die Vorschau nach einem Pinselstrich neu, ohne die Kamera zu bewegen. */
+    _repaint() {
+      const ed = this._editor, id = this._floor.id;
+      this._loads = (this._loads ?? 0) + 1;
+      this._floors = this._withHouse(this._fromNeonPlan(copy(ed.doc)), true, ed.doc);
+      this._floor = this._floors.find((f) => f.id === id) ?? this._floors[0];
+      this._built = null; this._link(); this._tabs(); this._refresh(); this._frame();
+    }
+    /** Die vorderste sichtbare Fläche unter einem Bildpunkt; ein fester Partner erlaubt auch Punkte neben der Wand. */
+    _face(p, only) {
+      const ax = this._axes(), a = (p[0] - this._cam.ox) / ax.F, b = -(p[1] - this._cam.oy) / ax.F, d = [0, 1, 2].map((i) => ax.f[i] + ax.r[i] * a + ax.u[i] * b), out = this._floor.outside;
+      let best = null;
+      for (const f of only ? [only] : this._scene?.faces ?? []) {
+        const dn = d[0] * f.n[0] + d[1] * f.n[1] + d[2] * f.n[2]; if (dn > -1e-4) continue;
+        if (f.poly) {
+          const o = f.poly[0], t = ((o[0] - ax.at[0]) * f.n[0] + (o[1] - ax.at[1]) * f.n[1] + (o[2] - ax.at[2]) * f.n[2]) / dn; if (t < 0.1 || (best && t > best.t)) continue;
+          const q = d.map((v, i) => ax.at[i] + v * t), k = f.n.map(Math.abs).indexOf(Math.max(...f.n.map(Math.abs))), flat = (v) => v.filter((_, i) => i !== k);
+          if (inside(flat(q), f.poly.map(flat))) best = { f, t };
+          continue;
+        }
+        if ((f.side === "a") !== !!out) continue;
+        const t = ((f.o[0] - ax.at[0]) * f.n[0] + (f.o[1] - ax.at[2]) * f.n[2]) / dn; if (t < 0.1 || (best && t > best.t)) continue;
+        const q = d.map((v, i) => ax.at[i] + v * t), s = (q[0] - f.o[0]) * f.u[0] + (q[2] - f.o[1]) * f.u[1], y = q[1] - f.y0;
+        if (only || (s > f.s0 - 0.12 && s < f.s1 + 0.12 && y > -0.05 && y < f.H + 0.02)) best = { f, t, s: clamp(s, f.s0, f.s1), y: clamp(y, 0, f.H) };
+      }
+      return best;
+    }
+    _coat(hit, rect) {
+      const ed = this._editor, doc = ed.doc, B = this._brush, { f } = hit, paint = { farbe: B.farbe, art: B.art }, gone = B.mode === "weg", rooms = doc.floors.flatMap((q) => q.rooms), room = rooms.find((r) => r.id === f.room);
+      if (f.dach) { doc.dach ??= { type: "gable", pitch: 30, overhang: 0.5, pv: [] }; if (gone) delete doc.dach.farbe; else doc.dach.farbe = B.farbe; }
+      else if (B.mode === "alles" && this._floor.outside) { doc.fassade = { ...paint }; for (const r of rooms) for (const k of Object.keys(r.anstrich ?? {})) { if (r.anstrich[k].a) r.anstrich[k].a = r.anstrich[k].a.filter((q) => q.x); if (!r.anstrich[k].a?.length) delete r.anstrich[k].a; } }
+      else if (f.giebel !== undefined) { const F = (doc.fassade ??= {}), G = (F.giebel ??= {}); if (gone) delete G[f.giebel]; else G[f.giebel] = paint; if (!Object.keys(G).length) delete F.giebel; if (!Object.keys(F).length) delete doc.fassade; }
+      else if (room) {
+        const set = (i, job) => { const all = (room.anstrich ??= {}), W = (all[i] ??= {}), L = job(W[f.side] ?? []); if (L.length) W[f.side] = L; else delete W[f.side]; if (!Object.keys(W).length) delete all[i]; if (!Object.keys(all).length) delete room.anstrich; };
+        if (rect) set(f.edge, (L) => [...L.slice(-14), { ...paint, ...rect }]);
+        else if (gone) set(f.edge, (L) => { const i = L.findLastIndex((q) => q.x && hit.s >= q.x[0] && hit.s <= q.x[1] && hit.y >= q.y[0] && hit.y <= q.y[1]), j = i >= 0 ? i : L.findIndex((q) => !q.x); return L.filter((_, k) => k !== j); });
+        else if (B.mode === "alles") room.points.forEach((_, i) => set(i, (L) => [paint, ...L.filter((q) => q.x)]));
+        else set(f.edge, () => [paint]);
+      }
+      ed.done(); this._repaint();
+    }
+    /** Beginnt, zieht und beendet ein Rechteck auf einer Wand. */
+    _strokeTo(p, phase) {
+      if (phase === 0) { const h = this._face(p); if (!h || h.f.poly) return false; this._stroke = { f: h.f, a: [h.s, h.y], b: [h.s, h.y] }; return true; }
+      const S = this._stroke; if (!S) return false;
+      const h = this._face(p, S.f); if (h) { const near = (v, lo, hi) => (v - lo < 0.12 ? lo : hi - v < 0.12 ? hi : Math.round(v * 20) / 20); S.b = [near(h.s, S.f.s0, S.f.s1), near(h.y, 0, S.f.H)]; S.c = [near(S.a[0], S.f.s0, S.f.s1), near(S.a[1], 0, S.f.H)]; }
+      if (phase === 2) {
+        this._stroke = null; const c = S.c ?? S.a, x = [c[0], S.b[0]].sort((q, r) => q - r), y = [c[1], S.b[1]].sort((q, r) => q - r);
+        if (x[1] - x[0] > 0.1 && y[1] - y[0] > 0.1) this._coat({ f: S.f }, { x: x.map(cm), y: y.map(cm) });
+      }
+      this._fx();
+      return true;
+    }
+    _strokeFx(g, at) {
+      const { f, b } = this._stroke, a = this._stroke.c ?? this._stroke.a, P = (s, y) => at([f.o[0] + f.u[0] * s, f.y0 + y, f.o[1] + f.u[1] * s]), q = [P(a[0], a[1]), P(b[0], a[1]), P(b[0], b[1]), P(a[0], b[1])];
+      g.beginPath(); q.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.globalAlpha = 0.6; g.fillStyle = this._brush.farbe; g.fill(); g.globalAlpha = 1; g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke();
+      const text = `${Math.abs(b[0] - a[0]).toLocaleString("de-DE", { maximumFractionDigits: 2 })} × ${Math.abs(b[1] - a[1]).toLocaleString("de-DE", { maximumFractionDigits: 2 })} m`, m = [(q[0][0] + q[2][0]) / 2, Math.min(...q.map((p) => p[1])) - 12]; g.font = "600 13px Roboto,system-ui,sans-serif"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "rgba(5,8,18,.85)"; g.strokeText(text, m[0], m[1]); g.fillStyle = "#fff"; g.fillText(text, m[0], m[1]);
     }
 
     /** Legt den Plan in der Konfiguration dieser Karte ab, also im Dashboard. */
@@ -2539,7 +2684,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const lights = (m) => [...new Set(Object.entries(m).filter(([k, v]) => k !== "schalter" && typeof v === "string" && /^light\./.test(v)).map(([, v]) => v))];
       return (b?.floors ?? []).map((f) => {
         const rooms = (f.rooms ?? []).filter((r) => r.points?.length > 2).map((r) => ({
-          id: r.id, name: r.name, area: r.area_id, pts: r.points, walls: true, floor: r.floor_material, wand: r.wand, heights: r.wall_heights ?? [],
+          id: r.id, name: r.name, area: r.area_id, pts: r.points, walls: true, floor: r.floor_material, wand: r.wand, anstrich: r.anstrich, heights: r.wall_heights ?? [],
           hidden: r.hidden ?? [], ohne: r.ohne ?? [], extra: r.panel ?? [], openings: (f.openings ?? []).filter((o) => o.room_id === r.id && !o.wall).map((o) => ({ ...o })),
         }));
         this._shareWalls(rooms);
@@ -2926,7 +3071,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const b = document.createElement("button"), n = document.createElement("i");
         b.className = "floor";
         b.append(f.name, n);
-        b.onclick = () => { this._floor = f; this._room = this._topic = null; this._card.classList.remove("open", "topic"); this._roomNav(); this._refresh(); this._fly(this._home(), true); };
+        b.onclick = () => { this._floor = f; this._room = this._topic = null; if (this._brush) { const q = this._card.querySelector(".draft [aria-pressed]"); setTimeout(() => this._paintMode(true, q)); } this._card.classList.remove("open", "topic"); this._roomNav(); this._refresh(); this._fly(this._home(), true); };
         if (f.outside) { b.classList.add("whole"); b.setAttribute("aria-label", "Haus von außen"); b.replaceChildren(this._icon("mdi:home"), n); }
         top.append(b);
         return { f, b, n };
@@ -3218,6 +3363,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const cam = { yaw: this._cam.yaw, pitch: this._cam.pitch, ...over, ox: 0, oy: 0 };
       const pts = open ? this._room.pts : car ? [[car.x - 4, car.z - 4], [car.x + 4, car.z - 4], [car.x + 4, car.z + 4], [car.x - 4, car.z + 4]] : this._extent(), spread = this._floor.outside && !car ? this._floor.data.floors.length * LIFT * (this._apart ? 1 : 0) : 0, low = this._floor.below && !open && !car ? -2.2 : 0, tops = car ? 2 : this._floor.outside ? this._floor.top + spread : this._floor.rooms.some((r) => r.walls) ? WALL_H : 0.5;
       const box = { l: 14, t: 62, r: 14, b: panel ? 24 : this._card.classList.contains("has-dock") ? 84 : 34 };
+      if (this._paintBox) box.b = this._paintBox.offsetHeight + 82;
       if (panel && slim) box.b = Math.min(this._h * (open ? 0.52 : 0.58), this._panel.offsetHeight || this._h * 0.45) + 14;
       else if (panel) box[this._side] += 312;
       const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
@@ -3339,7 +3485,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         halos.push({ x, y, v: v * (0.25 + 0.75 * (r.vis ?? 1)), c: col });
       }
       lights.sort((a, b) => b.own - a.own);
-      const more = this._scene.draw({ matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => (this._floor.outside ? 1 : clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1)), spread: this._floor.outside ? this._spread : 0, hole, lit: (r) => !!r?.lights && this._lampsOn(r).length > 0, sun: this._floor.outside ? this._sun() : null, ...(this._floor.outside ? this._air() : {}) });
+      const more = this._scene.draw({ eye: this._axes().at, look: [c.x, c.z], matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => (this._floor.outside ? 1 : clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1)), spread: this._floor.outside ? this._spread : 0, hole, lit: (r) => !!r?.lights && this._lampsOn(r).length > 0, sun: this._floor.outside ? this._sun() : null, ...(this._floor.outside ? this._air() : {}) });
       if (this._floor.outside) this._paintSky();
       this._skyCv.style.display = this._floor.outside ? "" : "none";
       clearTimeout(this._fxT); cancelAnimationFrame(this._fxR); this._fx();
@@ -3409,6 +3555,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       cv.addEventListener("pointerdown", (e) => {
         this._pointers.set(e.pointerId, at(e));
         try { cv.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
+        if (this._pointers.size === 1 && this._brush?.mode === "bereich" && this._strokeTo(at(e), 0)) { this._down = { stroke: true, moved: true }; return; }
+        if (this._stroke) { this._stroke = null; this._fx(); }
         if (this._pointers.size === 1) this._down = { p: at(e), pan: e.pointerType === "mouse" && (e.button === 2 || e.shiftKey) ? this._ground(...at(e)) : null, moved: false, yaw: this._cam.yaw, pitch: this._cam.pitch };
         else if (this._pointers.size === 2) { this._down = { moved: true }; this._trip = null; this._pinch = { d: spread(), s: this._cam.dist, g: this._ground(...middle()) }; }
       });
@@ -3417,6 +3565,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const p = at(e), d = this._down;
         this._pointers.set(e.pointerId, p);
         if (this._pinch && this._pointers.size === 2) { this._trip = null; this._cam.dist = clamp((this._pinch.s * this._pinch.d) / spread(), 4, this._floor.outside ? 700 : 90); hold(this._pinch.g, middle()); return this._frame(); }
+        if (d?.stroke) return void this._strokeTo(p, 1);
         if (!d?.p) return;
         const dx = p[0] - d.p[0], dy = p[1] - d.p[1];
         if (!d.moved && Math.hypot(dx, dy) < 8) return;
@@ -3424,11 +3573,13 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         this._trip = null;
         if (d.pan) { hold(d.pan, p); return this._frame(); }
         this._cam.yaw = d.yaw - dx * 0.007;
-        this._cam.pitch = clamp(d.pitch + (e.pointerType === "mouse" || this._config.voll ? dy * 0.005 : 0), 0.3, 1.5);
+        this._cam.pitch = clamp(d.pitch + (e.pointerType === "mouse" || this._config.voll || this._brush ? dy * 0.005 : 0), this._floor.outside ? 0.07 : 0.3, 1.5);
+        if (this._floor.outside) this._above();
         this._frame();
       });
       const up = (e) => {
         const tap = e.type === "pointerup" && this._pointers.size === 1 && this._down?.p && !this._down.moved;
+        if (this._down?.stroke) { if (e.type === "pointerup") this._strokeTo(at(e), 2); else { this._stroke = null; this._fx(); } }
         this._pointers.delete(e.pointerId);
         if (this._pointers.size < 2) this._pinch = null;
         if (tap) this._tap(at(e));
@@ -3454,6 +3605,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     _tap(p) {
       if (!this._floor) return;
+      if (this._brush) { const h = this._brush.mode === "bereich" ? null : this._face(p); return void (h && this._coat(h)); }
       // Symbole wie Auto oder Lautsprecher: Tippen öffnet sie, Wischen und Zoomen geht auch über ihnen
       const near2 = (x, y) => Math.hypot(x - p[0], y - p[1]), signs = this._room ? [] : (this._marks ?? []).filter((q) => q.at && Math.abs(q.at.x - p[0]) < Math.max(18, q.b.offsetWidth / 2 + 5) && Math.abs(q.at.y - p[1]) < Math.max(18, q.b.offsetHeight / 2 + 5)).sort((a, b) => near2(a.at.x, a.at.y) - near2(b.at.x, b.at.y));
       if (!this._room && !this._floor.outside) {
@@ -3662,7 +3814,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     },
 
     /** Lautsprecher im Haus; derselbe aus mehreren Integrationen nur einmal, der spielende zuerst. */
-    _twins(id) { const st = this._hass.states, n = titleOf(st[id]), r = (i) => (st[i].state === "playing" ? 0 : st[i].state === "paused" ? 1 : OFF.includes(st[i].state) ? 4 : 2) + (st[i].attributes.entity_picture ? 0 : 0.5); return (this._live?.musik ?? []).filter((i) => st[i] && titleOf(st[i]) === n).sort((a, b) => r(a) - r(b))[0] ?? id; },
+    /** Güte der Anbindung eines Lautsprechers: herstellereigene zuerst, einfaches DLNA zuletzt. */
+    _via(i) { const p = this._hass.entities?.[i]?.platform ?? ""; return /dlna/.test(p) ? 3 : p === "linkplay" ? 2 : ["wiim", "sonos", "music_assistant", "apple_tv"].includes(p) ? 0 : 1; },
+    _twins(id) { const st = this._hass.states, n = titleOf(st[id]), r = (i) => (st[i].state === "playing" ? 0 : st[i].state === "paused" ? 1 : OFF.includes(st[i].state) ? 4 : 2) + (st[i].attributes.entity_picture_local ? 0 : st[i].attributes.entity_picture ? 0.2 : 0.4) + this._via(i) * 0.1; return (this._live?.musik ?? []).filter((i) => st[i] && titleOf(st[i]) === n).sort((a, b) => r(a) - r(b))[0] ?? id; },
     _players() { const seen = new Set(), st = this._hass.states; return (this._live?.musik ?? []).filter((id) => st[id] && !seen.has(titleOf(st[id])) && seen.add(titleOf(st[id]))).map((id) => this._twins(id)); },
 
     /* ---------- Karten in der Ecke ---------- */
@@ -3686,8 +3840,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (d === "media_player") this._list.append(this._media(el, id));
       else if (["light", "switch", "input_boolean", "fan", "cover", "climate", "lock"].includes(d) && !(d === "switch" && this._meters?.has(this._hass.entities?.[id]?.device_id))) this._list.append(this._row({ feeds: room?.feeds ?? new Set() }, id, el));
       else this._fact(el, titleOf(s), () => (d === "sensor" && s.attributes.device_class === "power" ? wattText(wattOf(this._hass, id)) : this._say(id) ?? "nicht erreichbar"), id, markIcon(s));
-      if (room) this._chips(el, [["Raum öffnen", () => this._enter(room)], ["Mehr", () => this._info(id)]]);
-      else this._chips(el, [["Mehr", () => this._info(id)]]);
+      if (room) this._chips(el, [["Raum öffnen", () => this._enter(room)], ["Mehr", () => this._info(d === "media_player" ? this._twins(id) : id)]]);
+      else this._chips(el, [["Mehr", () => this._info(d === "media_player" ? this._twins(id) : id)]]);
     },
 
     /** Blickrichtung aufs Auto, bei der das Haus dahinter liegt. */
@@ -3849,8 +4003,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     },
     /** Der Weg, über den ein Lautsprecher am besten eine Durchsage abspielt; null, wenn keiner geht. */
     _speaker(id) {
-      const st = this._hass.states, en = this._hass.entities ?? {}, n = titleOf(st[id]), rank = (i) => ["music_assistant", "sonos", "linkplay", "apple_tv"].includes(en[i]?.platform) ? 0 : /dlna/.test(en[i]?.platform ?? "") ? 2 : 1;
-      return [...new Set([...(this._live?.musik ?? []), id])].filter((i) => ok(st[i]) && titleOf(st[i]) === n && (st[i].attributes.supported_features ?? 0) & 512).sort((a, b) => rank(a) - rank(b))[0] ?? null;
+      const st = this._hass.states, n = titleOf(st[id]);
+      return [...new Set([...(this._live?.musik ?? []), id])].filter((i) => ok(st[i]) && titleOf(st[i]) === n && (st[i].attributes.supported_features ?? 0) & 512).sort((a, b) => this._via(a) - this._via(b))[0] ?? null;
     },
     _speech() { const l = Object.values(this._hass.states).filter((q) => domainOf(q.entity_id) === "tts" && q.state !== "unavailable").map((q) => q.entity_id); return l.find((i) => /cloud/.test(i)) ?? l[0] ?? null; },
     async _speak(text, to) {
@@ -3959,7 +4113,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (m.rolle === "netz") { const w = this._power().netz; hide = w === null; icon = "mdi:transmission-tower"; text = w === null ? "" : `${w < -5 ? "Einspeisung" : "Bezug"} ${wattText(Math.abs(w))}`; }
       if (m.rolle === "tonne") { const l = this._todo().filter((q) => q.art === "tonne"); hide = !l.length; icon = "mdi:trash-can"; text = l.length ? `${/morgen/.test(l[0].sub) ? "Morgen" : "Heute"}: ${l.map((q) => q.text).join(", ")}` : ""; cls += " on"; }
       if (m.kind === "pumpe") { const p = this._pump(); hide = !p; icon = p?.fault ? "mdi:alert" : "mdi:heat-pump"; text = [p?.fault ? "Störung" : p?.text, this._say(L.pumpe?.strom)].filter(Boolean).join(" · "); cls += p?.fault || p?.an ? " on" : ""; }
-      if (m.kind === "musik") { const s = st[this._twins(m.id)]; hide = !ok(s); this._cover(b, s); text = ""; if (s?.state === "playing") cls += " play"; else cls += " ruhig"; }
+      if (m.kind === "musik") { const s = st[this._twins(m.id)]; hide = !ok(s); this._cover(b, s); text = ""; if (s?.state === "playing") cls += " play"; else cls += " ruhig"; if (!b.querySelector(".welle")) for (let n = 0; n < 3; n++) { const w = document.createElement("i"); w.className = "welle"; w.style.setProperty("--n", n); b.append(w); } }
       b.className = cls + (b.cover ? " bild" : ""); i.setAttribute("icon", icon); t.textContent = text; t.hidden = !text; m.weg = hide; m.wand = this._floor.outside && m.rolle !== "pv"; b.setAttribute("aria-label", `${LIVE[m.kind][0]}: ${text || "öffnen"}`);
     },
     /**
@@ -3984,6 +4138,20 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       next(0);
     },
   });
+
+  /** Sonnenstand: Himmelsrichtung (Grad ab Norden) und Höhe über dem Horizont. */
+  function sunAt(t, lat, lon) {
+    const r = Math.PI / 180, d = t / 864e5 - 10957.5, g = (357.529 + 0.98560028 * d) * r, L = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * r, e = (23.439 - 0.00000036 * d) * r;
+    const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L)), H = ((18.697374558 + 24.06570982441908 * d) * 15 + lon) * r - ra, p = lat * r;
+    return { el: Math.asin(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(H)) / r, az: (Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(p) - Math.sin(p) * Math.cos(H)) / r + 360) % 360 };
+  }
+  /** Bahn eines Tages über dem Horizont mit Auf- und Untergang; Brechung und Sonnenrand zählen mit (-0,833 Grad). */
+  function sunDay(now, lat, lon) {
+    const from = new Date(now).setHours(0, 0, 0, 0), to = new Date(from + 36 * 36e5).setHours(0, 0, 0, 0), up = (t) => sunAt(t, lat, lon).el + 0.833, cross = (a, b) => { const s = up(a) > 0; for (let i = 0; i < 16; i++) { const m = (a + b) / 2; if (up(m) > 0 === s) a = m; else b = m; } return (a + b) / 2; };
+    let rise = null, set = null; const pts = [], add = (t) => pts.push({ t, ...sunAt(t, lat, lon) });
+    for (let t = from; t < to; t += 6e5) { const n = Math.min(t + 6e5, to), a = up(t) > 0, b = up(n) > 0; if (a) add(t); if (a !== b) { const c = cross(t, n); if (b) rise = c; else set = c; add(c); } }
+    return { rise, set, pts };
+  }
 
   /** Mondphase 0 … 1 (0 = Neumond, 0,5 = Vollmond). */
   const moonPhase = (t = Date.now()) => ((((t / 864e5 - 10962.76) / 29.530588853) % 1) + 1) % 1;
@@ -4018,7 +4186,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (q.day < 0.4) for (let i = 0; i < 160; i++) { const p = dir(rnd() * 360, 3 + rnd() * 70), k = rnd(); if (p && p[1] < hor) { g.fillStyle = `rgba(255,255,255,${(0.25 + k * 0.6) * (1 - q.cloud) * (1 - q.day * 2)})`; g.fillRect(p[0], p[1], 0.8 + k, 0.8 + k); } }
       const sun = this._hass.states["sun.sun"]?.attributes ?? {}, ball = (p, r, col, halo) => { const s = g.createRadialGradient(p[0], p[1], r * 0.6, p[0], p[1], r * 5); s.addColorStop(0, halo); s.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = s; g.fillRect(p[0] - r * 5, p[1] - r * 5, r * 10, r * 10); g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); };
       const az = sun.azimuth ?? 180;
-      if (q.el > -2) { const p = dir(az, Math.max(1.5, q.el)); if (p) { g.globalAlpha = 1 - q.cloud * 0.7; ball(p, 15, "#fff3c4", "rgba(255,226,140,.6)"); g.globalAlpha = 1; } }
+      if (q.el > -2) { const p = dir(az, 1.5 + Math.max(0, q.el) * 0.3); if (p) { if (hor > 76) p[1] = Math.max(p[1], 64); g.globalAlpha = 1 - q.cloud * 0.7; ball(p, 15, "#fff3c4", "rgba(255,226,140,.6)"); g.globalAlpha = 1; } }
       if (q.el < 4) {
         // vereinfachte Mondbahn: Abstand zur Sonne nach der Mondphase
         const ph = moonPhase(), maz = (az - ph * 360 + 720) % 360, mel = 40 * Math.sin((clamp((maz - 80) / 200, 0, 1)) * Math.PI), p = mel > 2 ? dir(maz, mel) : null;
@@ -4026,6 +4194,63 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       }
       const puff = q.day > 0.5 ? [255, 255, 255] : [74, 84, 104], tone = puff.map((v, i) => v + ((q.day > 0.5 ? [176, 184, 194] : [50, 56, 68])[i] - v) * q.cloud);
       if (this._style() !== "modell") for (let i = 0; i < Math.round(q.cloud * 34); i++) { const p = dir((rnd() * 360 + Date.now() / 60000) % 360, 4 + rnd() * 26), r = 26 + rnd() * 46, k = [rnd(), rnd(), rnd(), rnd()]; if (!p || p[1] > hor + 10) continue; for (let j = 0; j < 4; j++) { const x = p[0] + (j - 1.5) * r * 0.8, y = p[1] - k[j] * r * 0.35, s = r * (0.6 + k[j] * 0.5), f = g.createRadialGradient(x, y, 0, x, y, s); f.addColorStop(0, css(tone, 0.5)); f.addColorStop(1, css(tone, 0)); g.fillStyle = f; g.fillRect(x - s, y - s, s * 2, s * 2); } }
+    },
+
+    /** Hebt die Kamera an, bis sie über dem Gelände steht. */
+    _above() {
+      const u = this._floor.data?.umgebung; if (!u?.relief) return;
+      if (this._reliefOf !== u) { this._reliefOf = u; this._relief = groundAt(u); }
+      const a = ((u.nord ?? 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+      for (let i = 0; i < 60 && this._cam.pitch < 1.5; i++) { const [x, y, z] = this._axes().at, X = x - u.x, Z = z - u.z; if (y > this._relief(X * c + Z * s, X * s - Z * c) + 2) return; this._cam.pitch += 0.02; }
+    },
+    /** Ort des Hauses für die Sonnenbahn; ohne ihn gibt es keine. */
+    _site() { const c = this._hass.config ?? {}, u = this._floors?.[0]?.data?.umgebung ?? {}, lat = c.latitude ?? u.lat, lon = c.longitude ?? u.lon; return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null; },
+    _sunToday() { const p = this._site(), key = p && `${new Date().toDateString()} ${p.lat} ${p.lon}`; if (!p) return null; if (this._sunKey !== key) { this._sunKey = key; this._sunCache = sunDay(Date.now(), p.lat, p.lon); } return this._sunCache; },
+    /** Soll die Sonnenbahn auf dieser Etage zu sehen sein? */
+    _sunOn() { const m = this._liveConf().sonne; return !this._brush && !!this._live && !this._neo && !this._room && !this._topic && m !== false && (this._floor?.outside ? !!this._floor.base : m === "etagen") && !!this._site(); },
+    /** Mitte und Radius des Kompassrings. */
+    _sunRing() {
+      const f = this._floor, all = f.outside ? f.data.floors.flatMap((q) => q.rooms) : f.rooms, p = all.filter((r) => r.walls).flatMap((r) => r.pts); if (!p.length) return null;
+      const x = p.map((q) => q[0]), z = p.map((q) => q[1]), x0 = Math.min(...x), x1 = Math.max(...x), z0 = Math.min(...z), z1 = Math.max(...z);
+      return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2 + (f.outside ? 4 : 1.5), box: [x0, x1, z0, z1] };
+    },
+    _paintSun(g, ax, c) {
+      const day = this._sunToday(), ring = this._sunRing(); if (!day || !ring) return;
+      const light = !!STYLES[this._style()].day, a = this._hass.states["sun.sun"]?.attributes ?? {}, now = Date.now(), here = this._site(), pos = typeof a.elevation === "number" && typeof a.azimuth === "number" ? { el: a.elevation, az: a.azimuth } : sunAt(now, here.lat, here.lon);
+      const to = mapper({ nord: this._floors[0]?.data?.umgebung?.nord ?? 0, x: 0, z: 0 }), R = ring.r, spread = this._floor.outside ? (this._spread ?? 0) : 0, k = clamp(ax.F / c.dist / 26, 0.6, 1.5);
+      const spot = (az, el, q = 1) => { const u = (az * Math.PI) / 180, e = (Math.max(0, el) * Math.PI) / 180, [x, z] = to([Math.sin(u), Math.cos(u)]); return [ring.x + x * Math.cos(e) * R * q, 0.05 + Math.sin(e) * R * q, ring.z + z * Math.cos(e) * R * q]; };
+      const at = (p) => this._project(ax, c, p[0], p[1], p[2]), b = this._floor.base, high = b ? this._floor.top + spread * LIFT * this._floor.data.floors.length : 0;
+      // Was hinter dem Haus liegt, schimmert nur schwach durch
+      const hid = (p) => { if (!b) return false; if (spread < 0.05) return this._behind(p); for (let i = 1; i < 50; i++) { const q = p.map((v, j) => v + ((ax.at[j] - v) * i) / 50); if (q[1] > high) return false; if (q[0] > b.x0 && q[0] < b.x1 && q[2] > b.z0 && q[2] < b.z1) return true; } return false; };
+      const key = [c.yaw, c.pitch, c.dist, c.x, c.y, c.z, c.ox, c.oy, this._w, this._h, spread, R].map((v) => Math.round(v * 500)).join() + this._sunKey;
+      if (this._sunView?.key !== key) {
+        const line = (l) => l.map((p) => { const q = at(p); return { p: q, h: hid(p) }; });
+        this._sunView = { key, ring: line(Array.from({ length: 73 }, (_, i) => spot(i * 5, 0))), way: line(day.pts.map((q) => spot(q.az, q.el))) };
+      }
+      const V = this._sunView, faint = light ? [120, 84, 30] : [222, 170, 96], stroke = (m, n, col, lw) => { if (m.p[2] < 0.3 || n.p[2] < 0.3) return; g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(m.p[0], m.p[1]); g.lineTo(n.p[0], n.p[1]); g.stroke(); };
+      g.save(); g.lineCap = "butt";
+      for (let i = 1; i < V.ring.length; i++) stroke(V.ring[i - 1], V.ring[i], rgba(faint, (V.ring[i].h ? 0.08 : 0.42)), 1);
+      for (let i = 0; i < 24; i++) { const p = spot(i * 15, 0), q = spot(i * 15, 0, i % 6 ? 0.965 : 0.93); if (!hid(p)) stroke({ p: at(p) }, { p: at(q) }, rgba(faint, 0.55), 1); }
+      g.textAlign = "center"; g.textBaseline = "middle";
+      const edge = light ? "rgba(255,255,255,.85)" : "rgba(5,8,18,.85)";
+      for (const [t, az] of [["N", 0], ["O", 90], ["S", 180], ["W", 270]]) { const w = spot(az, 0, 1.07), p = at(w); if (p[2] < 0.3) continue; g.globalAlpha = hid(w) ? 0.2 : 1; g.font = `700 ${Math.round(13 * clamp(k, 0.85, 1.2))}px Roboto,system-ui,sans-serif`; g.lineWidth = 3; g.strokeStyle = edge; g.strokeText(t, p[0], p[1]); g.fillStyle = t === "N" ? (light ? "#b5401f" : "#ff9c7a") : light ? "#5a4420" : "#e9d3ac"; g.fillText(t, p[0], p[1]); g.globalAlpha = 1; }
+      // Bahn: rot am Horizont, hell am Mittag; der Rest des Tages ist blasser
+      const tone = (el) => { const q = clamp(el / 28, 0, 1); return light ? [mix(206, 232, q), mix(72, 150, q), mix(28, 20, q)] : [255, mix(104, 224, q), mix(58, 150, q)]; };
+      for (let i = 1; i < V.way.length; i++) { const m = V.way[i - 1], n = V.way[i], q = day.pts[i], f = (n.h ? 0.16 : 1) * (q.t <= now ? 1 : 0.7); if (day.pts[i].t - day.pts[i - 1].t > 12e5) continue; stroke(m, n, rgba(tone(q.el), 0.2 * f), 12 * k); stroke(m, n, rgba(tone(q.el), 0.95 * f), 3.4 * k); }
+      if (pos.el > -0.8) {
+        const w = spot(pos.az, pos.el), p = at(w), r = 5 * k, veil = 1 - this._weather().cloud * 0.55;
+        if (p[2] > 0.3) { const dim = hid(w) ? 0.3 : 1, s = g.createRadialGradient(p[0], p[1], r * 0.4, p[0], p[1], r * 4.2); s.addColorStop(0, `rgba(255,214,110,${0.75 * veil * dim})`); s.addColorStop(1, "rgba(255,200,90,0)"); g.fillStyle = s; g.beginPath(); g.arc(p[0], p[1], r * 4.2, 0, 7); g.fill(); g.globalAlpha = dim; g.strokeStyle = light ? "#c98a1a" : "#ffe7a8"; for (let i = 0; i < 12; i++) { const q = (i / 12) * Math.PI * 2, n = r * (i % 3 ? 2.1 : 3.3); g.lineWidth = i % 3 ? 1 : 1.6; g.beginPath(); g.moveTo(p[0] + Math.cos(q) * r * 0.9, p[1] + Math.sin(q) * r * 0.9); g.lineTo(p[0] + Math.cos(q) * n, p[1] + Math.sin(q) * n); g.stroke(); } g.fillStyle = light ? "#ffd24a" : "#fffbea"; g.beginPath(); g.arc(p[0], p[1], r, 0, 7); g.fill(); if (light) { g.lineWidth = 1.2; g.stroke(); } g.globalAlpha = 1; }
+      }
+
+      // Auf- und Untergang mit Uhrzeit
+      g.font = "600 13px Roboto,system-ui,sans-serif";
+      for (const [t, arrow] of [[day.rise, "↑"], [day.set, "↓"]]) {
+        if (t === null) continue;
+        const q = sunAt(t, here.lat, here.lon), e = spot(q.az, 0, 1.0), p = at(e); if (p[2] < 0.3) continue;
+        const text = `${arrow} ${clock(t)}`, bw = g.measureText(text).width + 18, x = clamp(p[0], bw / 2 + 6, this._w - bw / 2 - 6), y = p[1] + 16;
+        g.globalAlpha = hid(e) ? 0.45 : 1; g.fillStyle = light ? "rgba(255,248,232,.94)" : "rgba(52,38,24,.92)"; g.strokeStyle = light ? "#b9843a" : "#e2b36c"; g.lineWidth = 1.2; g.beginPath(); g.roundRect ? g.roundRect(x - bw / 2, y - 12, bw, 24, 12) : g.rect(x - bw / 2, y - 12, bw, 24); g.fill(); g.stroke(); g.fillStyle = light ? "#4a3110" : "#ffe9c4"; g.fillText(text, x, y + 0.5); g.globalAlpha = 1;
+      }
+      g.restore();
     },
 
     /** Leitungen des Stromflusses in der Außenansicht. */
@@ -4051,8 +4276,11 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const g = this._fxG; if (!g || !this._floor || !this._w) return;
       const still = matchMedia("(prefers-reduced-motion:reduce)").matches, { _w: w, _h: h } = this, ax = this._axes(), c = this._cam, at = (p) => this._project(ax, c, p[0], p[1], p[2]);
       g.setTransform(this._dpr, 0, 0, this._dpr, 0, 0); g.clearRect(0, 0, w, h);
+      if (this._stroke) this._strokeFx(g, at);
+      if (this._brush) return;
       if (this._neo || (this._editor && !this._editor.showing) || !this._live) return;
       let moving = false; const s = still ? 0 : t / 1000;
+      if (this._sunOn()) this._paintSun(g, ax, c);
       if (this._floor.outside) {
         const conf = this._liveConf();
         // Module schimmern nach ihrer Leistung

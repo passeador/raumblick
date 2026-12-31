@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.12.0";
+  const VERSION = "6.13.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -592,6 +592,13 @@
         return { s, r, raw, at: at2, col: dye(st, base?.farbe, raw, !r), mat: COATS[base?.art]?.[1] ?? 0, spots: list.filter((q) => q.x) };
       });
       const skin = coats.find((c) => !c.r);
+      const front = (t, k) => {
+        const p = at(e, t), R = who([p[0] + e.u[0] * k * 0.3, p[1] + e.u[1] * k * 0.3]), side = R ? "i" : "a";
+        const f = this.edgeList.find((q) => { if (R ? q.r !== R : q.r !== A && q.r !== B) return false; const x = p[0] - q.a[0], z = p[1] - q.a[1], l = x * q.u[0] + z * q.u[1]; return Math.abs(x * q.u[1] - z * q.u[0]) < 0.25 && l > -0.2 && l < q.len + 0.2 && Math.abs(q.u[0] * e.u[0] + q.u[1] * e.u[1]) < 0.15; }); if (!f) return null;
+        const l = (p[0] - f.a[0]) * f.u[0] + (p[1] - f.a[1]) * f.u[1], list = f.r.anstrich?.[f.i]?.[side] ?? [], on = (q) => q.x && l > q.x[0] - 0.15 && l < q.x[1] + 0.15 && q.y[0] < 0.1 && q.y[1] > H - 0.1, base = list.findLast(on) ?? list.find((q) => !q.x) ?? (R ? null : this.fassade);
+        return { group: R?.group ?? -1, col: dye(st, base?.farbe, hex(R ? (st.real && R.wand) || st.wall : st.wallOut), !R), mat: COATS[base?.art]?.[1] ?? 0 };
+      };
+      let ends = null;
       const slab = (a, b, lo, hi) => {
         if (b - a < 0.005 || hi - lo < 0.005) return;
         for (const c of coats) {
@@ -600,14 +607,15 @@
           this.quad(P(a, lo, s), P(b, lo, s), P(b, hi, s), P(a, hi, s), N, c.col, c.mat);
           // gestrichene Bereiche liegen als dünne Schicht darüber
           c.spots.forEach((q, i) => {
-            const m0 = c.at(a), m1 = c.at(b), k = (m1 - m0) / (b - a), u = (q.x[0] - m0) / k + a, v = (q.x[1] - m0) / k + a, l = Math.max(a, Math.min(u, v)), h = Math.min(b, Math.max(u, v)), y0 = Math.max(lo, q.y[0]), y1 = Math.min(hi, q.y[1]), d = s * (1 + (0.004 + i * 0.002) / half);
+            const m0 = c.at(a), m1 = c.at(b), k = (m1 - m0) / (b - a), u = (q.x[0] - m0) / k + a, v = (q.x[1] - m0) / k + a, l = Math.min(u, v) < t0 + 0.02 && a < t0 ? a : Math.max(a, Math.min(u, v)), h = Math.max(u, v) > t1 - 0.02 && b > t1 ? b : Math.min(b, Math.max(u, v)), y0 = Math.max(lo, q.y[0]), y1 = Math.min(hi, q.y[1]), d = s * (1 + (0.004 + i * 0.002) / half);
             if (h - l > 0.004 && y1 - y0 > 0.004) this.quad(P(l, y0, d), P(h, y0, d), P(h, y1, d), P(l, y1, d), N, dye(st, q.farbe, c.raw, !r), COATS[q.art]?.[1] ?? 0);
           });
         }
         this.group = (A ?? B)?.group ?? -1;
         this.quad(P(a, hi, 1), P(b, hi, 1), P(b, hi, -1), P(a, hi, -1), [0, 1, 0], hi >= H - 0.01 ? cap : hex(st.wall));
         if (lo > 0.02) this.quad(P(a, lo, 1), P(b, lo, 1), P(b, lo, -1), P(a, lo, -1), [0, -1, 0], hex(st.wall));
-        for (const [t, k] of [[a, -1], [b, 1]]) this.quad(P(t, lo, 1), P(t, hi, 1), P(t, hi, -1), P(t, lo, -1), [e.u[0] * k, 0, e.u[1] * k], ...(skin && (t === x0 || t === x1) ? [skin.col, skin.mat] : [hex(st.wall)]));
+        ends ??= [front(x0, -1), front(x1, 1)];
+        for (const [t, k] of [[a, -1], [b, 1]]) { const end = t === x0 && k < 0 ? ends[0] : t === x1 && k > 0 ? ends[1] : null; if (end) this.group = end.group; this.quad(P(t, lo, 1), P(t, hi, 1), P(t, hi, -1), P(t, lo, -1), [e.u[0] * k, 0, e.u[1] * k], ...(end ? [end.col, end.mat] : skin && (t === x0 || t === x1) ? [skin.col, skin.mat] : [hex(st.wall)])); this.group = (A ?? B)?.group ?? -1; }
       };
       const block = (a, b, more) => { if (b - a > 0.01) this.segs?.push({ a: at(e, a), b: at(e, b), ...more }); }, tall = H > 1.5;
       const x0 = t0 - (t0 < 0.01 ? half : 0), x1 = t1 + (t1 > e.len - 0.01 ? half : 0);
@@ -855,7 +863,7 @@
   }
 
   /** Liest ein glTF-Modell: Dreiecke in Metern mit einer Farbe je Ecke. `load` holt Dateien, auf die es verweist. */
-  async function readModel(json, bin, load, tinted = false, most = 1024) {
+  async function readModel(json, bin, load, tinted = false, most = 2048) {
     if (json.extensionsRequired?.some((x) => /draco|meshopt/i.test(x))) throw new Error("Dieses Modell ist komprimiert gespeichert (Draco oder Meshopt). Lade es ohne Komprimierung herunter.");
     const uri = async (u) => (/^data:/.test(u) ? (await fetch(u)).arrayBuffer() : load ? load(decodeURIComponent(u)) : Promise.reject(new Error("Das Modell besteht aus mehreren Dateien. Lade es als GLB herunter.")));
     const buffers = await Promise.all((json.buffers ?? []).map((b, i) => (b.uri ? uri(b.uri) : i === 0 && bin ? bin : Promise.reject(new Error("Im Modell fehlen Daten.")))));
@@ -894,7 +902,7 @@
         const img = ref ? await picture(ref.index, most) : null, rt = pbr.metallicRoughnessTexture, rimg = rt ? await picture(rt.index) : null, uv = ref && prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`] !== undefined ? read(prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`]).v : null, vc = prim.attributes.COLOR_0 !== undefined ? read(prim.attributes.COLOR_0) : null, count = idx ? idx.length : p.v.length / 3;
         const clear = mat.extensions?.KHR_materials_transmission?.transmissionFactor > 0.3 || (mat.alphaMode === "BLEND" && (f[3] ?? 1) < 0.8), rough = pbr.roughnessFactor ?? 1, coat = mat.extensions?.KHR_materials_clearcoat?.clearcoatFactor ?? 0, shine = clear ? 1 : clamp(Math.max(1.05 - rough * 1.25, coat), 0, 1);
         // Das aufgeklebte Bild behalten: Nummer des Bildes und Lage jeder Ecke darin
-        let map = -1; if (img && uv && !clear) { const tone = base.slice(0, 3).map(lin), key = `${ref.index}|${tone}`; map = maps.findIndex((m) => m.key === key); if (map < 0) map = maps.push({ key, tone, cv: img.cv }) - 1; }
+        let map = -1; if (img && uv && !clear) { const tone = base.slice(0, 3).map(lin), key = `${ref.index}|${tone}`; map = maps.findIndex((m) => m.key === key); if (map < 0) map = maps.push({ key, tone, img }) - 1; }
         for (let k = 0; k + 2 < count; k += 3) {
           gloss.push(shine);
           const t = [0, 1, 2].map((j) => (idx ? idx[k + j] : k + j)), cu = uv && [0, 1].map((c) => (uv[t[0] * 2 + c] + uv[t[1] * 2 + c] + uv[t[2] * 2 + c]) / 3);
@@ -953,7 +961,7 @@
   }
 
   /** Vereinfacht ein Dreiecksnetz nach der Quadrik-Fehlermethode: flache Stellen zuerst, Farbgrenzen und Ränder bleiben. */
-  function decimate(P, T, C, target) {
+  function decimate(P, T, C, target, loose = false) {
     let nt = T.length / 3; const nv = P.length / 3, Q = new Float64Array(nv * 10), E = new Float64Array(nt * 4), N = new Float64Array(nt * 3), dead = new Uint8Array(nt), dirty = new Uint8Array(nt), rim = new Uint8Array(nv), ts = new Int32Array(nv), tc = new Int32Array(nv);
     let refs = [], refv = [], gone = 0;
     const add = (v, a, b, c, d, w) => { const o = v * 10; Q[o] += a * a * w; Q[o + 1] += a * b * w; Q[o + 2] += a * c * w; Q[o + 3] += a * d * w; Q[o + 4] += b * b * w; Q[o + 5] += b * c * w; Q[o + 6] += b * d * w; Q[o + 7] += c * c * w; Q[o + 8] += c * d * w; Q[o + 9] += d * d * w; };
@@ -1002,7 +1010,7 @@
         if (dead[t] || dirty[t] || E[t * 4 + 3] > most) continue;
         for (let j = 0; j < 3; j++) {
           if (E[t * 4 + j] > most) continue;
-          const a = T[t * 3 + j], b = T[t * 3 + ((j + 1) % 3)]; if (rim[a] !== rim[b] || tc[a] > 4000 || tc[b] > 4000) continue;
+          const a = T[t * 3 + j], b = T[t * 3 + ((j + 1) % 3)]; if ((!loose && rim[a] !== rim[b]) || tc[a] > 4000 || tc[b] > 4000) continue;
           error(a, b); if (flips(a, b, m0) || flips(b, a, m1)) continue;
           for (let i = 0; i < 3; i++) P[a * 3 + i] = best[i]; for (let i = 0; i < 10; i++) Q[a * 10 + i] += Q[b * 10 + i];
           const start = refs.length; move(a, a, m0); move(a, b, m1); ts[a] = start; tc[a] = refs.length - start; tc[b] = 0;
@@ -1048,64 +1056,111 @@
   /** Lohnt es sich, das aufgeklebte Bild zu behalten? Ja, sobald es einen spürbaren Teil des Modells bedeckt. */
   const pictured = (raw) => { let n = 0; for (const w of raw.which ?? []) if (w >= 0) n++; return n > (raw.which?.length ?? 0) * 0.25; };
 
-  /** Modell mit aufgeklebtem Bild (Meshy, Scans, Spiele): Form vereinfachen, Bild behalten. */
+  /**
+   * Modell mit aufgeklebtem Bild (Meshy, Scans, Spiele): erst die Form vereinfachen, dann eine neue, passende
+   * Bildtafel anlegen und die Farben Punkt für Punkt von der ursprünglichen Oberfläche übertragen.
+   */
   function skinModel({ pos, col, maps, uvs, which, sheen }, most = 32000, S = 2048, heavy = 9e5) {
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { const k = i % 3; if (pos[i] < lo[k]) lo[k] = pos[i]; if (pos[i] > hi[k]) hi[k] = pos[i]; }
-    const size = hi.map((v, k) => Math.max(1e-6, v - lo[k])), big = Math.max(...size), n = pos.length / 9, seen = seenFrom(pos, lo, big, size);
-    const cell = (i, res) => { const f = res / big; return Math.round((pos[i * 3] - lo[0]) * f) * 1073741824 + Math.round((pos[i * 3 + 1] - lo[1]) * f) * 32768 + Math.round((pos[i * 3 + 2] - lo[2]) * f); };
-    let keep = null; if (seen) { const near = new Set(); for (let t = 0; t < n; t++) if (seen[t]) for (let j = 0; j < 3; j++) near.add(cell(t * 3 + j, 1200)); keep = new Uint8Array(n); for (let t = 0; t < n; t++) keep[t] = seen[t] || [0, 1, 2].every((j) => near.has(cell(t * 3 + j, 1200))) ? 1 : 0; }
-    // Einfarbige Teile bekommen ein Feld in einer kleinen Farbtafel neben den Bildern
-    const cn = new Uint32Array(n), count = new Map(); for (let t = 0; t < n; t++) if (which[t] < 0 && !(keep && !keep[t])) { let q = 0; for (let k = 0; k < 3; k++) q = q * 32 + Math.min(31, Math.round(((col[t * 9 + k] + col[t * 9 + 3 + k] + col[t * 9 + 6 + k]) / 3) * 31)); cn[t] = q; count.set(q, (count.get(q) ?? 0) + 1); }
-    const rgb = (q) => [(q >> 10) & 31, (q >> 5) & 31, q & 31], pal = [...count].sort((a, b) => b[1] - a[1]).slice(0, 256).map(([q]) => q), slot = new Map(pal.map((q, i) => [q, i])); for (const q of count.keys()) if (!slot.has(q)) { const v = rgb(q); let b = 0, d = 1e9; pal.forEach((w, i) => { const c = rgb(w), e = (v[0] - c[0]) ** 2 + (v[1] - c[1]) ** 2 + (v[2] - c[2]) ** 2; if (e < d) { d = e; b = i; } }); slot.set(q, b); }
-    const used = [...new Set(which.filter((w, t) => w >= 0 && !(keep && !keep[t])))], fields = used.length + (pal.length ? 1 : 0), g = Math.ceil(Math.sqrt(fields)), place = new Map(used.map((w, i) => [w, [(i % g) / g, Math.floor(i / g) / g]])), pc = [((fields - 1) % g) / g, Math.floor((fields - 1) / g) / g];
-    const U = new Float32Array(n * 6); for (let t = 0; t < n; t++) for (let j = 0; j < 3; j++) { if (which[t] >= 0) { const o = place.get(which[t]) ?? [0, 0]; U[t * 6 + j * 2] = o[0] + uvs[t * 6 + j * 2] / g; U[t * 6 + j * 2 + 1] = o[1] + uvs[t * 6 + j * 2 + 1] / g; } else { const i = slot.get(cn[t]) ?? 0; U[t * 6 + j * 2] = pc[0] + ((i % 16) + 0.5) / 16 / g; U[t * 6 + j * 2 + 1] = pc[1] + (Math.floor(i / 16) + 0.5) / 16 / g; } }
-    // Punkte verschweißen und zusammenhängende Bildstücke finden
-    const ids = new Map(), P = [], T = [], src = [], cu = new Map(), up = [], root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, first = [];
-    for (let t = 0; t < n; t++) {
-      if (keep && !keep[t]) continue;
-      const v = [0, 1, 2].map((j) => { const i = t * 3 + j, key = cell(i, 9000); let id = ids.get(key); if (id === undefined) { ids.set(key, (id = P.length / 3)); for (let k = 0; k < 3; k++) P.push((pos[i * 3 + k] - lo[k]) / big); } return id; });
-      if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) continue;
-      const c = v.map((id, j) => { const key = `${id}/${which[t] < 0 ? "p" + slot.get(cn[t]) : Math.round(U[t * 6 + j * 2] * 8192) + "/" + Math.round(U[t * 6 + j * 2 + 1] * 8192)}`; let q = cu.get(key); if (q === undefined) { cu.set(key, (q = up.length)); up.push(q); } return q; });
-      const a = root(c[0]); up[root(c[1])] = a; up[root(c[2])] = a; T.push(...v); src.push(t); first.push(c[0]);
-    }
-    const C = first.map(root), pp = Float64Array.from(P), org = Float64Array.from(P), T0 = Int32Array.from(T);
-    let goal = most, out = { T, C }, use = null;
-    for (let i = 0; i < 6; i++) {
-      if (out.T.length / 3 > goal) out = decimate(pp, Int32Array.from(out.T), Int32Array.from(out.C), goal);
-      use = new Map(); out.T.forEach((v, k) => { const key = v * 4194304 + out.C[(k / 3) | 0]; if (!use.has(key)) use.set(key, use.size); });
-      if (use.size < 65000) break;
-      goal = Math.min(goal, out.T.length / 3) * 0.75;
-    }
-    if (use.size >= 65536) throw new Error("Das Modell ist zu zerklüftet. Exportiere es mit weniger Dreiecken (bei Meshy: „Remesh“).");
-    // Lage im Bild neu bestimmen: nächster Punkt auf der ursprünglichen Oberfläche desselben Bildstücks
-    const G = 96, grid = new Map(), gk = (x, y, z, c) => ((x + 2) * 128 + y + 2) * 128 + z + 2 + c * 2097152;
-    for (let t = 0; t < C.length; t++) { const q = [0, 1, 2].map((k) => { const v = [0, 1, 2].map((j) => org[T0[t * 3 + j] * 3 + k] * G); return [Math.floor(Math.min(...v)), Math.floor(Math.max(...v))]; }); for (let x = q[0][0]; x <= q[0][1]; x++) for (let y = q[1][0]; y <= q[1][1]; y++) for (let z = q[2][0]; z <= q[2][1]; z++) { const k = gk(x, y, z, C[t]), l = grid.get(k); l ? l.push(t) : grid.set(k, [t]); } }
-    const by = new Map(); C.forEach((c, t) => { const l = by.get(c); l ? l.push(t) : by.set(c, [t]); });
-    const closest = (p, t) => {
-      const [a, b, c] = [0, 1, 2].map((j) => { const o = T0[t * 3 + j] * 3; return [org[o], org[o + 1], org[o + 2]]; }), sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
-      const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap), bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp), cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp), vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4; let v, w;
-      if (d1 <= 0 && d2 <= 0) v = w = 0; else if (d3 >= 0 && d4 <= d3) { v = 1; w = 0; } else if (vc <= 0 && d1 >= 0 && d3 <= 0) { v = d1 / (d1 - d3); w = 0; } else if (d6 >= 0 && d5 <= d6) { v = 0; w = 1; } else if (vb <= 0 && d2 >= 0 && d6 <= 0) { v = 0; w = d2 / (d2 - d6); } else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / (d4 - d3 + d5 - d6); v = 1 - w; } else { const k = va + vb + vc || 1; v = vb / k; w = vc / k; }
-      const e = Math.hypot(a[0] + ab[0] * v + ac[0] * w - p[0], a[1] + ab[1] * v + ac[1] * w - p[1], a[2] + ab[2] * v + ac[2] * w - p[2]); return [e, 1 - v - w, v, w];
+    const size = hi.map((v, k) => Math.max(1e-6, v - lo[k])), big = Math.max(...size), n = pos.length / 9, Q = new Float32Array(pos.length); for (let i = 0; i < pos.length; i++) Q[i] = (pos[i] - lo[i % 3]) / big;
+    // 1. Punkte verschweißen; sehr feine Netze dabei so weit vergröbern, dass etwa 700 000 Dreiecke bleiben
+    const weld = (res) => {
+      const ids = new Map(), sum = [], T = [], dup = new Map(), v = [0, 0, 0];
+      for (let t = 0; t < n; t++) {
+        for (let j = 0; j < 3; j++) { const i = t * 9 + j * 3, key = (Math.round(Q[i] * res) * 16384 + Math.round(Q[i + 1] * res)) * 16384 + Math.round(Q[i + 2] * res); let id = ids.get(key); if (id === undefined) { ids.set(key, (id = sum.length / 4)); sum.push(0, 0, 0, 0); } const o = id * 4; sum[o] += Q[i]; sum[o + 1] += Q[i + 1]; sum[o + 2] += Q[i + 2]; sum[o + 3]++; v[j] = id; }
+        if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) continue;
+        // Fallen Vorder- und Rückseite aufeinander, verschwinden beide, sonst entstünden offene Ränder
+        const a = Math.min(...v), c = Math.max(...v), mid = v[0] + v[1] + v[2] - a - c, key = a * 16777216 + c, even = (v[0] < v[1]) + (v[1] < v[2]) + (v[2] < v[0]) === 2 ? 1 : -1;
+        const l = dup.get(key); let hit = -1; if (l) for (let i = 0; i < l.length; i += 3) if (l[i] === mid && l[i + 1]) { hit = i; break; }
+        if (hit >= 0) { if (l[hit + 1] !== even) { T[l[hit + 2]] = -1; l[hit + 1] = 0; } continue; }
+        if (l) l.push(mid, even, T.length); else dup.set(key, [mid, even, T.length]);
+        T.push(v[0], v[1], v[2]);
+      }
+      const P = new Float64Array((sum.length / 4) * 3); for (let i = 0; i < P.length / 3; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = sum[i * 4 + k] / sum[i * 4 + 3];
+      let w = 0; for (let i = 0; i < T.length; i += 3) if (T[i] >= 0) { T[w] = T[i]; T[w + 1] = T[i + 1]; T[w + 2] = T[i + 2]; w += 3; } T.length = w;
+      return { P, T };
     };
-    const p = new Int16Array(use.size * 3), u = new Uint16Array(use.size * 2), sh = new Uint8Array(use.size), clip = (v) => Math.round(clamp(v, -1, 1) * 32767);
-    for (const [key, i] of use) {
-      const c = key % 4194304, v = Math.floor(key / 4194304), q = [pp[v * 3], pp[v * 3 + 1], pp[v * 3 + 2]]; for (let k = 0; k < 3; k++) p[i * 3 + k] = clip(((q[k] * big) / size[k]) * 2 - 1);
-      let best = null, bt = 0; const test = (t) => { const r = closest(q, t); if (!best || r[0] < best[0]) { best = r; bt = t; } }, all = by.get(c);
-      if (all.length < 40) all.forEach(test); else { const [x, y, z] = q.map((n) => Math.floor(n * G)); for (let r = 0; r < 5 && !(best && best[0] * G < r - 0.0); r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) for (let dz = -r; dz <= r; dz++) if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) === r) grid.get(gk(x + dx, y + dy, z + dz, c))?.forEach(test); if (!best) all.forEach(test); }
-      const s = src[bt]; for (let k = 0; k < 2; k++) u[i * 2 + k] = Math.round(clamp(U[s * 6 + k] * best[1] + U[s * 6 + 2 + k] * best[2] + U[s * 6 + 4 + k] * best[3], 0, 1) * 65535);
-      sh[i] = Math.round((sheen[s * 3] * best[1] + sheen[s * 3 + 1] * best[2] + sheen[s * 3 + 2] * best[3]) * 255);
+    let res = n > 9e5 ? 600 : 9000, net = weld(res); for (let i = 0; i < 4 && net.T.length / 3 > 9e5; i++) net = weld((res = Math.min(res, 600) * Math.sqrt(7e5 / (net.T.length / 3))));
+    // 2. Verdecktes weglassen
+    { const { P, T } = net, flat = new Float32Array(T.length * 3); T.forEach((v, i) => { for (let k = 0; k < 3; k++) flat[i * 3 + k] = P[v * 3 + k]; }); const seen = seenFrom(flat, [0, 0, 0], 1, size.map((v) => v / big));
+      if (seen) { const touch = new Uint8Array(P.length / 3); for (let t = 0; t < seen.length; t++) if (seen[t]) for (let j = 0; j < 3; j++) touch[T[t * 3 + j]] = 1; for (let r = 0; r < 5; r++) { const was = touch.slice(); for (let t = 0; t < T.length; t += 3) if (was[T[t]] || was[T[t + 1]] || was[T[t + 2]]) touch[T[t]] = touch[T[t + 1]] = touch[T[t + 2]] = 1; } const out = []; for (let t = 0; t < seen.length; t++) if (seen[t] || (touch[T[t * 3]] && touch[T[t * 3 + 1]] && touch[T[t * 3 + 2]])) out.push(T[t * 3], T[t * 3 + 1], T[t * 3 + 2]); if (out.length > 30) net.T = out; } }
+    // 3. Form vereinfachen
+    const P = net.P; let F = net.T; for (const loose of [false, true]) if (F.length / 3 > most * (loose ? 1.2 : 1)) F = decimate(P, Int32Array.from(F), new Uint8Array(F.length / 3), most, loose).T;
+    { const ok = []; for (let t = 0; t < F.length; t += 3) { const [a, b, c] = [F[t] * 3, F[t + 1] * 3, F[t + 2] * 3], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]); if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) > 1e-11) ok.push(F[t], F[t + 1], F[t + 2]); } F = ok; }
+    const m = F.length / 3;
+    if (!m || m > 65000) throw new Error("Das Modell ist zu zerklüftet. Exportiere es mit weniger Dreiecken (bei Meshy: „Remesh“).");
+    // 4. In flache Stücke zerlegen
+    const N = new Float64Array(m * 3), area = new Float64Array(m), near = new Map(), nb = Array.from({ length: m }, () => []);
+    for (let t = 0; t < m; t++) {
+      const [a, b, c] = [F[t * 3] * 3, F[t * 3 + 1] * 3, F[t * 3 + 2] * 3], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]), f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...f) || 1e-30; for (let k = 0; k < 3; k++) N[t * 3 + k] = f[k] / l; area[t] = l / 2;
+      for (let j = 0; j < 3; j++) { const x = F[t * 3 + j], y = F[t * 3 + ((j + 1) % 3)], key = x < y ? x * 4194304 + y : y * 4194304 + x, o = near.get(key); if (o === undefined) near.set(key, t); else { nb[t].push(o); nb[o].push(t); } }
     }
-    // Bilder zusammensetzen; Lücken dazwischen mit den Nachbarfarben füllen, sonst laufen helle Säume hinein
-    const paint = (S) => {
-      const mk = (w) => { const c = document.createElement("canvas"); c.width = c.height = w; return c; }, sheet = mk(S), sg = sheet.getContext("2d"), f = S / g;
-      used.forEach((w) => { const m = maps[w], [x, y] = place.get(w); sg.drawImage(m.cv, x * S, y * S, f, f); if (m.tone.some((v) => v < 0.995)) { sg.globalCompositeOperation = "multiply"; sg.fillStyle = `rgb(${m.tone.map((v) => Math.round(v * 255))})`; sg.fillRect(x * S, y * S, f, f); sg.globalCompositeOperation = "source-over"; } });
-      const cut = mk(S), cg = cut.getContext("2d"); cg.lineWidth = 1; cg.beginPath(); let batch = 0; const flush = () => { cg.fill("nonzero"); cg.stroke(); cg.beginPath(); batch = 0; }; for (const t of src) if (which[t] >= 0) { if (++batch > 200) flush(); cg.moveTo(U[t * 6] * S, U[t * 6 + 1] * S); cg.lineTo(U[t * 6 + 2] * S, U[t * 6 + 3] * S); cg.lineTo(U[t * 6 + 4] * S, U[t * 6 + 5] * S); cg.closePath(); } flush(); cg.globalCompositeOperation = "source-in"; cg.drawImage(sheet, 0, 0);
-      const all = mk(S), ag = all.getContext("2d"); ag.drawImage(cut, 0, 0); ag.globalCompositeOperation = "destination-over"; let low = cut; for (let w = S / 2; w >= 1; w /= 2) { const c = mk(w); c.getContext("2d").drawImage(low, 0, 0, w, w); low = c; ag.drawImage(c, 0, 0, S, S); if (w <= S / 8) ag.drawImage(c, 0, 0, S, S); }
-      ag.globalCompositeOperation = "source-over"; if (pal.length) pal.forEach((q, i) => { ag.fillStyle = `rgb(${rgb(q).map((v) => Math.round((v / 31) * 255))})`; ag.fillRect(pc[0] * S + ((i % 16) * f) / 16, pc[1] * S + (Math.floor(i / 16) * f) / 16, f / 16 + 1, f / 16 + 1); });
-      let url = all.toDataURL("image/webp", 0.82); if (!/^data:image\/webp/.test(url)) url = all.toDataURL("image/jpeg", 0.8); return url;
+    const order = Array.from({ length: m }, (_, i) => i).sort((a, b) => area[b] - area[a]); let part = new Int32Array(m).fill(-1), sheets = [];
+    const grow = (free) => { for (const s of order) { if (!free[s]) continue; const id = sheets.length, list = [s], sum = [N[s * 3], N[s * 3 + 1], N[s * 3 + 2]].map((v) => v * (area[s] + 1e-12)); free[s] = 0; part[s] = id;
+      for (let i = 0; i < list.length; i++) for (const o of nb[list[i]]) { if (!free[o]) continue; const l = Math.hypot(...sum) || 1; if (N[o * 3] * N[s * 3] + N[o * 3 + 1] * N[s * 3 + 1] + N[o * 3 + 2] * N[s * 3 + 2] < 0.55 || (N[o * 3] * sum[0] + N[o * 3 + 1] * sum[1] + N[o * 3 + 2] * sum[2]) / l < 0.6) continue; free[o] = 0; part[o] = id; list.push(o); for (let k = 0; k < 3; k++) sum[k] += N[o * 3 + k] * area[o]; }
+      sheets.push({ list, sum }); } };
+    // Ein Stück flach hinlegen und so drehen, dass es wenig Platz braucht
+    const lay = (q) => {
+      const l = Math.hypot(...q.sum) || 1, w = q.sum.map((v) => v / l), h = Math.abs(w[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; let x = cross(h, w); const xl = Math.hypot(...x); x = x.map((v) => v / xl); const y = cross(w, x);
+      const flat = new Map(); for (const t of q.list) for (let j = 0; j < 3; j++) { const v = F[t * 3 + j]; if (!flat.has(v)) flat.set(v, [P[v * 3] * x[0] + P[v * 3 + 1] * x[1] + P[v * 3 + 2] * x[2], P[v * 3] * y[0] + P[v * 3 + 1] * y[1] + P[v * 3 + 2] * y[2]]); }
+      let best = null; for (let a = 0; a < 90; a += 7.5) { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [u, v] of flat.values()) { const X = u * c - v * s, Y = u * s + v * c; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; } const A = (x1 - x0) * (y1 - y0); if (!best || A < best.A) best = { A, c, s, x0, y0, w: x1 - x0, h: y1 - y0 }; }
+      const turn = best.h > best.w; q.w = turn ? best.h : best.w; q.h = turn ? best.w : best.h; q.at = new Map([...flat].map(([v, [a, b]]) => { const X = a * best.c - b * best.s - best.x0, Y = a * best.s + b * best.c - best.y0; return [v, turn ? [Y, X] : [X, Y]]; }));
     };
-    let x = paint(S); for (let w = S; x.length > heavy && w > 512; ) x = paint((w /= 2));
-    return { size, tris: out.C.length, data: { v: 3, p: b64(new Uint8Array(p.buffer)), u: b64(new Uint8Array(u.buffer)), g: b64(sh), i: b64(new Uint8Array(Uint16Array.from(out.T, (v, k) => use.get(v * 4194304 + out.C[(k / 3) | 0])).buffer)), x } };
+    const PAD = 3, pack = () => {
+      sheets.forEach((q) => q.at || lay(q)); const sorted = [...sheets].sort((a, b) => b.h - a.h); let k = Math.sqrt((S * S * 0.95) / sheets.reduce((s, q) => s + q.w * q.h, 1e-9));
+      for (let i = 0; i < 400; i++, k *= 0.975) { let x = 0, y = 0, row = 0, ok = true; for (const q of sorted) { const w = Math.ceil(q.w * k) + PAD * 2, h = Math.ceil(q.h * k) + PAD * 2; if (x + w > S) { x = 0; y += row; row = 0; } if (w > S || y + h > S) { ok = false; break; } q.x = x + PAD; q.y = y + PAD; x += w; row = Math.max(row, h); } if (ok) break; }
+      return k;
+    };
+    // 5. Jedes Dreieck in die Tafel zeichnen; überlappende Stellen kommen in ein eigenes Stück
+    const own = new Int32Array(S * S), W = [0, 0, 0]; let k = 1;
+    const corners = (t) => { const q = sheets[part[t]]; return [0, 1, 2].map((j) => { const a = q.at.get(F[t * 3 + j]); return [q.x + a[0] * k, q.y + a[1] * k]; }); };
+    const raster = (t, slack, hit) => { const [a, b, c] = corners(t), d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(d) < 1e-9) return; const e = [Math.hypot(c[0] - b[0], c[1] - b[1]), Math.hypot(a[0] - c[0], a[1] - c[1]), Math.hypot(b[0] - a[0], b[1] - a[1])].map((l) => (-slack * l) / Math.abs(d)), x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]) - slack - 0.5)), x1 = Math.min(S - 1, Math.ceil(Math.max(a[0], b[0], c[0]) + slack)), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]) - slack - 0.5)), y1 = Math.min(S - 1, Math.ceil(Math.max(a[1], b[1], c[1]) + slack));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = x + 0.5, Y = y + 0.5; W[1] = ((X - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (Y - a[1])) / d; W[2] = ((b[0] - a[0]) * (Y - a[1]) - (X - a[0]) * (b[1] - a[1])) / d; W[0] = 1 - W[1] - W[2]; if (W[0] >= e[0] && W[1] >= e[1] && W[2] >= e[2]) hit(y * S + x); } };
+    grow(new Uint8Array(m).fill(1)); k = pack();
+    for (let round = 0; round < 4; round++) {
+      own.fill(0); const out = []; for (let t = 0; t < m; t++) { let bad = 0, all = 0; raster(t, 0, (i) => { all++; if (own[i]) bad++; else own[i] = t + 1; }); if (bad > 3 && bad > all * 0.2) out.push(t); }
+      if (!out.length) break;
+      const free = new Uint8Array(m), hurt = new Set(); for (const t of out) { free[t] = 1; hurt.add(part[t]); } for (const h of hurt) { const q = sheets[h]; q.list = q.list.filter((t) => !free[t]); q.at = null; if (!q.list.length) { q.list = [out[0]]; } } grow(free); k = pack();
+    }
+    own.fill(0); for (let t = 0; t < m; t++) raster(t, 0, (i) => { own[i] ||= t + 1; }); for (let t = 0; t < m; t++) raster(t, 1.6, (i) => { own[i] ||= -(t + 1); });
+    // 6. Suchgitter über die ursprünglichen Dreiecke
+    const G = clamp(Math.round(Math.sqrt(n / 6)), 24, 220), dim = size.map((v) => Math.floor((v / big) * G) + 1), start = new Int32Array(dim[0] * dim[1] * dim[2] + 1), box = (t, f) => { const o = t * 9, r = []; for (let k = 0; k < 3; k++) { const a = Q[o + k], b = Q[o + 3 + k], c = Q[o + 6 + k]; r.push(Math.min(dim[k] - 1, Math.floor(Math.min(a, b, c) * G)), Math.min(dim[k] - 1, Math.floor(Math.max(a, b, c) * G))); } for (let x = r[0]; x <= r[1]; x++) for (let y = r[2]; y <= r[3]; y++) for (let z = r[4]; z <= r[5]; z++) f((x * dim[1] + y) * dim[2] + z); };
+    for (let t = 0; t < n; t++) box(t, (c) => start[c + 1]++); for (let i = 1; i < start.length; i++) start[i] += start[i - 1]; const fill = start.slice(), items = new Int32Array(start[start.length - 1]); for (let t = 0; t < n; t++) box(t, (c) => { items[fill[c]++] = t; });
+    const mark = new Int32Array(n); let tick = 0, bt = -1, bd = 0, b1 = 0, b2 = 0;
+    const test = (t, x, y, z, nx, ny, nz) => {
+      if (mark[t] === tick) return; mark[t] = tick;
+      const o = t * 9, ax = Q[o], ay = Q[o + 1], az = Q[o + 2], ux = Q[o + 3] - ax, uy = Q[o + 4] - ay, uz = Q[o + 5] - az, vx = Q[o + 6] - ax, vy = Q[o + 7] - ay, vz = Q[o + 8] - az, px = x - ax, py = y - ay, pz = z - az;
+      const d1 = ux * px + uy * py + uz * pz, d2 = vx * px + vy * py + vz * pz, uu = ux * ux + uy * uy + uz * uz, uv = ux * vx + uy * vy + uz * vz, vv = vx * vx + vy * vy + vz * vz, d3 = d1 - uu, d4 = d2 - uv, d5 = d1 - uv, d6 = d2 - vv, C = d1 * d4 - d3 * d2, B = d5 * d2 - d1 * d6, A = d3 * d6 - d5 * d4; let v, w;
+      if (d1 <= 0 && d2 <= 0) v = w = 0; else if (d3 >= 0 && d4 <= d3) { v = 1; w = 0; } else if (C <= 0 && d1 >= 0 && d3 <= 0) { v = d1 / (d1 - d3 || 1); w = 0; } else if (d6 >= 0 && d5 <= d6) { v = 0; w = 1; } else if (B <= 0 && d2 >= 0 && d6 <= 0) { v = 0; w = d2 / (d2 - d6 || 1); } else if (A <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / (d4 - d3 + d5 - d6 || 1); v = 1 - w; } else { const q = A + B + C || 1; v = B / q; w = C / q; }
+      const ex = ux * v + vx * w - px, ey = uy * v + vy * w - py, ez = uz * v + vz * w - pz, fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx, facing = fx * nx + fy * ny + fz * nz; let e = ex * ex + ey * ey + ez * ez; if (e >= bd) return;
+      // Flächen, die weit wegzeigen, gehören meist zur Rückseite oder zum Nachbarteil
+      if (facing < 0.25 * Math.sqrt(fx * fx + fy * fy + fz * fz)) e = e * 6 + 1e-6; if (e < bd) { bd = e; bt = t; b1 = v; b2 = w; }
+    };
+    const find = (x, y, z, nx, ny, nz) => {
+      tick++; bd = 1e9; const last = bt; bt = -1; if (last >= 0) test(last, x, y, z, nx, ny, nz); const X = Math.floor(x * G), Y = Math.floor(y * G), Z = Math.floor(z * G);
+      for (let r = 0; r < 12; r++) { if (r > 0) { const d = (r - 1 + Math.min(x * G - X, X + 1 - x * G, y * G - Y, Y + 1 - y * G, z * G - Z, Z + 1 - z * G)) / G; if (d > 0 && d * d > bd) break; }
+        for (let i = Math.max(0, X - r); i <= Math.min(dim[0] - 1, X + r); i++) for (let j = Math.max(0, Y - r); j <= Math.min(dim[1] - 1, Y + r); j++) { const edge = Math.abs(i - X) === r || Math.abs(j - Y) === r; for (let l = Math.max(0, Z - r); l <= Math.min(dim[2] - 1, Z + r); l++) { if (!edge && Math.abs(l - Z) !== r) continue; const c = (i * dim[1] + j) * dim[2] + l; if (start[c] === start[c + 1]) continue; const gx = Math.max(i / G - x, x - (i + 1) / G, 0), gy = Math.max(j / G - y, y - (j + 1) / G, 0), gz = Math.max(l / G - z, z - (l + 1) / G, 0); if (gx * gx + gy * gy + gz * gz >= bd) continue; for (let q = start[c]; q < start[c + 1]; q++) test(items[q], x, y, z, nx, ny, nz); } } }
+      return bt;
+    };
+    // 7. Farben übertragen
+    const sheet = document.createElement("canvas"); sheet.width = sheet.height = S; const sg = sheet.getContext("2d"), im = sg.createImageData(S, S), px = im.data;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = y * S + x, o = own[i]; if (!o) continue; const t = Math.abs(o) - 1, [a, b, c] = own.last === t ? own.pts : (own.pts = corners((own.last = t))), d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) || 1e-9, X = x + 0.5, Y = y + 0.5, w1 = clamp(((X - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (Y - a[1])) / d, 0, 1), w2 = clamp(((b[0] - a[0]) * (Y - a[1]) - (X - a[0]) * (b[1] - a[1])) / d, 0, 1), w0 = Math.max(0, 1 - w1 - w2), A = F[t * 3] * 3, B = F[t * 3 + 1] * 3, C = F[t * 3 + 2] * 3;
+      const s = find(P[A] * w0 + P[B] * w1 + P[C] * w2, P[A + 1] * w0 + P[B + 1] * w1 + P[C + 1] * w2, P[A + 2] * w0 + P[B + 2] * w1 + P[C + 2] * w2, N[t * 3], N[t * 3 + 1], N[t * 3 + 2]); if (s < 0) continue;
+      const s0 = 1 - b1 - b2, M = which[s] >= 0 ? maps[which[s]] : null, e = i * 4; px[e + 3] = 255;
+      if (M) { const im2 = M.img, u = clamp((uvs[s * 6] * s0 + uvs[s * 6 + 2] * b1 + uvs[s * 6 + 4] * b2) * im2.width - 0.5, 0, im2.width - 1.001), v = clamp((uvs[s * 6 + 1] * s0 + uvs[s * 6 + 3] * b1 + uvs[s * 6 + 5] * b2) * im2.height - 0.5, 0, im2.height - 1.001), u0 = u | 0, v0 = v | 0, fu = u - u0, fv = v - v0, at = (v0 * im2.width + u0) * 4, dn = im2.width * 4, D = im2.data; for (let q = 0; q < 3; q++) px[e + q] = ((D[at + q] * (1 - fu) + D[at + 4 + q] * fu) * (1 - fv) + (D[at + dn + q] * (1 - fu) + D[at + dn + 4 + q] * fu) * fv) * M.tone[q]; }
+      else for (let q = 0; q < 3; q++) px[e + q] = (col[s * 9 + q] * s0 + col[s * 9 + 3 + q] * b1 + col[s * 9 + 6 + q] * b2) * 255;
+    }
+    sg.putImageData(im, 0, 0);
+    // Lücken zwischen den Stücken mit den Nachbarfarben füllen
+    const mk = (w) => { const c = document.createElement("canvas"); c.width = c.height = w; return c; }, all = mk(S), ag = all.getContext("2d"); ag.drawImage(sheet, 0, 0); ag.globalCompositeOperation = "destination-over"; { let low = sheet; for (let w = S; w > 2; ) { w = Math.max(1, Math.floor(w / 2)); const c = mk(w); c.getContext("2d").drawImage(low, 0, 0, w, w); low = c; ag.drawImage(c, 0, 0, S, S); if (w <= S / 8) ag.drawImage(c, 0, 0, S, S); } }
+    const save = (w) => { let c = all; if (w < S) { c = mk(w); const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(all, 0, 0, w, w); } const url = c.toDataURL("image/webp", 0.85); return /^data:image\/webp/.test(url) ? url : c.toDataURL("image/jpeg", 0.82); };
+    let x = save(S); for (let w = S; x.length > heavy && w > 700; ) x = save((w = Math.round(w * 0.8)));
+    // 8. Ablegen: ein Punkt je Ecke und Stück
+    const use = new Map(); for (let t = 0; t < m; t++) for (let j = 0; j < 3; j++) { const key = F[t * 3 + j] * 65536 + part[t]; if (!use.has(key)) use.set(key, use.size); } if (use.size > 65535) throw new Error("Das Modell ist zu zerklüftet. Exportiere es mit weniger Dreiecken (bei Meshy: „Remesh“).");
+    const p = new Int16Array(use.size * 3), u = new Uint16Array(use.size * 2), sh = new Uint8Array(use.size), idx = new Uint16Array(m * 3), clip = (v) => Math.round(clamp(v, -1, 1) * 32767);
+    for (let t = 0; t < m; t++) for (let j = 0; j < 3; j++) { const v = F[t * 3 + j], i = use.get(v * 65536 + part[t]), q = sheets[part[t]], a = q.at.get(v); idx[t * 3 + j] = i; for (let c = 0; c < 3; c++) p[i * 3 + c] = clip(((P[v * 3 + c] * big) / size[c]) * 2 - 1); u[i * 2] = clamp(Math.round(((q.x + a[0] * k) / S) * 65535), 0, 65535); u[i * 2 + 1] = clamp(Math.round(((q.y + a[1] * k) / S) * 65535), 0, 65535); if (!sh[i]) { const s = find(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], N[t * 3], N[t * 3 + 1], N[t * 3 + 2]); if (s >= 0) sh[i] = Math.round((sheen[s * 3] * (1 - b1 - b2) + sheen[s * 3 + 1] * b1 + sheen[s * 3 + 2] * b2) * 255); } }
+    return { size, tris: m, data: { v: 3, p: b64(new Uint8Array(p.buffer)), u: b64(new Uint8Array(u.buffer)), g: b64(sh), i: b64(new Uint8Array(idx.buffer)), x } };
   }
 
   /** Fasst nahe Punkte zusammen, bis höchstens `most` Dreiecke übrig sind, und packt das Ergebnis kompakt. */
@@ -1851,7 +1906,7 @@
     /** Setzt ein eingelesenes Modell in seiner echten Größe in den Plan. */
     addModel(raw, name) {
       const few = new Set(); for (let i = 0; i < raw.col.length && few.size <= 60; i += 9) few.add(raw.col.slice(i, i + 3).map((v) => Math.round(v * 24)).join());
-      const { size, tris, data } = pictured(raw) ? skinModel(raw, 9000, 1024, 3e5) : few.size <= 60 ? fineModel(raw, 14000) : shrinkModel(raw, 8000), big = Math.max(...size);
+      const { size, tris, data } = pictured(raw) ? skinModel(raw, 16000, 1536, 5e5) : few.size <= 60 ? fineModel(raw, 14000) : shrinkModel(raw, 8000), big = Math.max(...size);
       // glTF rechnet in Metern; manche Dateien stehen trotzdem in Zentimetern, Millimetern oder Zoll
       const k = big >= 0.04 && big <= 6 ? 1 : [0.01, 0.001, 0.0254].find((f) => big * f >= 0.15 && big * f <= 4) ?? 1 / big, key = uid();
       (this.doc.modelle ??= {})[key] = data;
@@ -2778,12 +2833,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         own.classList.toggle("an", !PAINTS.some(([c]) => c === B.farbe)); own.style.background = PAINTS.some(([c]) => c === B.farbe) ? "" : B.farbe;
         for (const b of arts.children) b.setAttribute("aria-pressed", String(b.dataset.k === B.art));
         for (const b of modes.children) if (b.dataset.k) b.setAttribute("aria-pressed", String(b.dataset.k === B.mode));
-        hint.textContent = { wand: this._floor.outside ? "Tippe auf eine Wand, einen Giebel oder das Dach." : "Tippe auf eine Wand.", bereich: "Ziehe auf einer Wand ein Rechteck auf. Neben dem Haus ziehen dreht die Ansicht.", alles: this._floor.outside ? "Tippe auf das Haus: Alle Außenwände bekommen diese Farbe." : "Tippe auf eine Wand: Der ganze Raum bekommt diese Farbe.", weg: "Tippe auf eine Farbe, um sie zu entfernen." }[B.mode];
+        hint.textContent = { breite: "Ziehe auf der Wand nach links oder rechts. Gestrichen wird genau diese Breite, vom Boden bis zur Decke.", stueck: "Tippe auf ein Wandstück: Gestrichen wird nur bis zur nächsten Querwand.", wand: this._floor.outside ? "Tippe auf eine Wand, einen Giebel oder das Dach." : "Tippe auf eine Wand.", bereich: "Ziehe auf einer Wand ein Rechteck auf. Neben dem Haus ziehen dreht die Ansicht.", alles: this._floor.outside ? "Tippe auf das Haus: Alle Außenwände bekommen diese Farbe." : "Tippe auf eine Wand: Der ganze Raum bekommt diese Farbe.", weg: "Tippe auf eine Farbe, um sie zu entfernen." }[B.mode];
       };
       for (const [c, name] of PAINTS) { const b = el("button"); b.dataset.c = c; b.style.background = c; b.setAttribute("aria-label", name); b.title = name; b.onclick = () => { B.farbe = c; if (B.mode === "weg") B.mode = "wand"; sync(); }; colors.append(b); }
       pick.type = "color"; pick.value = B.farbe; pick.setAttribute("aria-label", "Eigene Farbe"); pick.oninput = () => { B.farbe = pick.value; if (B.mode === "weg") B.mode = "wand"; sync(); }; own.append(pick, this._icon("mdi:palette")); colors.append(own);
       for (const [k, [name]] of Object.entries(COATS)) { const b = el("button", "", name); b.dataset.k = k; b.onclick = () => { B.art = k; sync(); }; arts.append(b); }
-      for (const [k, name] of [["wand", "Ganze Wand"], ["bereich", "Bereich"], ["alles", this._floor.outside ? "Ganzes Haus" : "Ganzer Raum"], ["weg", "Entfernen"]]) { const b = el("button", "", name); b.dataset.k = k; b.onclick = () => { B.mode = k; sync(); }; modes.append(b); }
+      for (const [k, name] of [["stueck", "Nur dieses Stück"], ["breite", "Breite ziehen"], ["wand", "Ganze Wand"], ["bereich", "Bereich"], ["alles", this._floor.outside ? "Ganzes Haus" : "Ganzer Raum"], ["weg", "Entfernen"]]) { const b = el("button", "", name); b.dataset.k = k; b.onclick = () => { B.mode = k; sync(); }; modes.append(b); }
       const undo = el("button", "", "Rückgängig"); undo.onclick = () => { if (this._editor.pos > (B.from ?? 0)) { this._editor.step(-1); this._repaint(); } }; B.from = this._editor.pos; modes.append(undo);
       box.append(hint, colors, arts, modes); this._card.append(box); sync(); this._fly(this._floor.outside ? { pitch: 0.36 } : {});
     }
@@ -2821,7 +2876,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       else if (f.giebel !== undefined) { const F = (doc.fassade ??= {}), G = (F.giebel ??= {}); if (gone) delete G[f.giebel]; else G[f.giebel] = paint; if (!Object.keys(G).length) delete F.giebel; if (!Object.keys(F).length) delete doc.fassade; }
       else if (room) {
         const set = (i, job) => { const all = (room.anstrich ??= {}), W = (all[i] ??= {}), L = job(W[f.side] ?? []); if (L.length) W[f.side] = L; else delete W[f.side]; if (!Object.keys(W).length) delete all[i]; if (!Object.keys(all).length) delete room.anstrich; };
-        if (rect) set(f.edge, (L) => [...L.slice(-14), { ...paint, ...rect }]);
+        if (B.mode === "stueck" && !rect && !gone) { const x = [cm(f.s0), cm(f.s1)]; set(f.edge, (L) => [...L.filter((q) => !q.x || q.x[0] < x[0] - 0.03 || q.x[1] > x[1] + 0.03).slice(-14), { ...paint, x, y: [0, 9] }]); }
+        else if (rect) set(f.edge, (L) => [...L.slice(-14), { ...paint, ...rect }]);
         else if (gone) set(f.edge, (L) => { const i = L.findLastIndex((q) => q.x && hit.s >= q.x[0] && hit.s <= q.x[1] && hit.y >= q.y[0] && hit.y <= q.y[1]), j = i >= 0 ? i : L.findIndex((q) => !q.x); return L.filter((_, k) => k !== j); });
         else if (B.mode === "alles") room.points.forEach((_, i) => set(i, (L) => [paint, ...L.filter((q) => q.x)]));
         else set(f.edge, () => [paint]);
@@ -2830,12 +2886,15 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
     /** Beginnt, zieht und beendet ein Rechteck auf einer Wand. */
     _strokeTo(p, phase) {
-      if (phase === 0) { const h = this._face(p); if (!h || h.f.poly) return false; this._stroke = { f: h.f, a: [h.s, h.y], b: [h.s, h.y] }; return true; }
+      if (phase === 0) { const h = this._face(p); if (!h || h.f.poly) return false; 
+        // Über Querwände hinweg: alle Stücke derselben Wand gehören zusammen
+        const all = this._scene.faces.filter((f) => !f.poly && f.room === h.f.room && f.edge === h.f.edge && f.side === h.f.side && f.lift === h.f.lift && Math.abs(f.y0 - h.f.y0) < 0.01 && Math.abs(f.o[0] - h.f.o[0]) + Math.abs(f.o[1] - h.f.o[1]) < 0.15), f = { ...h.f, s0: Math.min(...all.map((q) => q.s0)), s1: Math.max(...all.map((q) => q.s1)), snap: all.flatMap((q) => [q.s0, q.s1]) };
+        this._stroke = { f, a: [h.s, h.y], b: [h.s, h.y], tall: this._brush.mode === "breite" }; return true; }
       const S = this._stroke; if (!S) return false;
-      const h = this._face(p, S.f); if (h) { const near = (v, lo, hi) => (v - lo < 0.12 ? lo : hi - v < 0.12 ? hi : Math.round(v * 20) / 20); S.b = [near(h.s, S.f.s0, S.f.s1), near(h.y, 0, S.f.H)]; S.c = [near(S.a[0], S.f.s0, S.f.s1), near(S.a[1], 0, S.f.H)]; }
+      const h = this._face(p, S.f); if (h) { const near = (v, lo, hi) => (v - lo < 0.12 ? lo : hi - v < 0.12 ? hi : Math.round(v * 20) / 20); const wide = (v) => S.f.snap.find((q) => Math.abs(q - v) < 0.12) ?? near(v, S.f.s0, S.f.s1); S.b = [wide(h.s), S.tall ? S.f.H : near(h.y, 0, S.f.H)]; S.c = [wide(S.a[0]), S.tall ? 0 : near(S.a[1], 0, S.f.H)]; }
       if (phase === 2) {
         this._stroke = null; const c = S.c ?? S.a, x = [c[0], S.b[0]].sort((q, r) => q - r), y = [c[1], S.b[1]].sort((q, r) => q - r);
-        if (x[1] - x[0] > 0.1 && y[1] - y[0] > 0.1) this._coat({ f: S.f }, { x: x.map(cm), y: y.map(cm) });
+        if (x[1] - x[0] > 0.1 && y[1] - y[0] > 0.1) this._coat({ f: S.f }, { x: x.map(cm), y: S.tall ? [0, 9] : y.map(cm) });
       }
       this._fx();
       return true;
@@ -3828,7 +3887,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       cv.addEventListener("pointerdown", (e) => {
         this._pointers.set(e.pointerId, at(e));
         try { cv.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
-        if (this._pointers.size === 1 && this._brush?.mode === "bereich" && this._strokeTo(at(e), 0)) { this._down = { stroke: true, moved: true }; return; }
+        if (this._pointers.size === 1 && ["bereich", "breite"].includes(this._brush?.mode) && this._strokeTo(at(e), 0)) { this._down = { stroke: true, moved: true }; return; }
         if (this._stroke) { this._stroke = null; this._fx(); }
         if (this._pointers.size === 1) this._down = { p: at(e), pan: e.pointerType === "mouse" && (e.button === 2 || e.shiftKey) ? this._ground(...at(e)) : null, moved: false, yaw: this._cam.yaw, pitch: this._cam.pitch };
         else if (this._pointers.size === 2) { this._down = { moved: true }; this._trip = null; this._pinch = { d: spread(), s: this._cam.dist, g: this._ground(...middle()) }; }
@@ -3901,7 +3960,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     }
     _tap(p) {
       if (!this._floor) return;
-      if (this._brush) { const h = this._brush.mode === "bereich" ? null : this._face(p); return void (h && this._coat(h)); }
+      if (this._brush) { const h = ["bereich", "breite"].includes(this._brush.mode) ? null : this._face(p); return void (h && this._coat(h)); }
       // Symbole wie Auto oder Lautsprecher: Tippen öffnet sie, Wischen und Zoomen geht auch über ihnen
       const near2 = (x, y) => Math.hypot(x - p[0], y - p[1]), signs = this._room ? [] : (this._marks ?? []).filter((q) => q.at && Math.abs(q.at.x - p[0]) < Math.max(18, q.b.offsetWidth / 2 + 5) && Math.abs(q.at.y - p[1]) < Math.max(18, q.b.offsetHeight / 2 + 5)).sort((a, b) => near2(a.at.x, a.at.y) - near2(b.at.x, b.at.y));
       if (!this._room && !this._floor.outside) {

@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.4.0";
+  const VERSION = "6.5.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -1677,6 +1677,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           const buf = await f.arrayBuffer(), text = new Uint8Array(buf, 0, 1)[0] === 123, { json, bin: b2 } = text ? { json: JSON.parse(new TextDecoder().decode(buf)) } : openGlb(buf), { size, data } = shrinkModel(await readModel(json, b2), 9000), long = Math.max(size[0], size[2]), k = 4.85 / long, key = uid();
           (this.doc.modelle ??= {})[key] = data; c.automodell = { modell: key, name: f.name, w: cm(size[0] * k), h: cm(size[1] * k), d: cm(size[2] * k) }; again(); this.tell("Modell geladen und auf 4,85 m Länge gebracht. Steht es quer, ändere die Drehung.", 7000);
         }), "", "mdi:file-import"), c.automodell && this.btn("Eingebautes Auto nehmen", () => { delete c.automodell; again(); }, "bad", "mdi:delete")),
+        this.el("h4", {}, "Wärmepumpe"), found.pumpe ? this.el("p", {}, `Gefunden: ${[nm(found.pumpe.modus ?? found.pumpe.leistung), found.pumpe.strom && nm(found.pumpe.strom)].filter(Boolean).join(", ")}.`) : this.el("p", {}, "Keine Wärmepumpe gefunden."), ck("pumpe_an", "Wärmepumpe anzeigen"),
+        found.pumpe && this.select("Eigener Stromzähler", [["", "keiner, Leistung schätzen"], ...watts.filter(([id]) => id !== found.pumpe.leistung)], () => c.pumpe_zaehler, (v) => { v ? (c.pumpe_zaehler = v) : delete c.pumpe_zaehler; }, true),
+        found.pumpe && (() => { const p = () => c.pumpenplatz ?? { x: this.card._live?.pumpe?.platz?.[0] ?? 0, z: this.card._live?.pumpe?.platz?.[1] ?? 0 }, set = (k, v) => { c.pumpenplatz = { x: cm(p().x), z: cm(p().z), [k]: v }; }; return grid(this.num("Symbol nach rechts", () => p().x, (v) => set("x", v), { min: -5000, max: 9000 }), this.num("Symbol nach unten", () => p().z, (v) => set("z", v), { min: -5000, max: 9000 })); })(),
         this.el("h4", {}, "Haushalt"), ck("haushalt_an", [found.tonnen.length && `${found.tonnen.length} Tonnen`, found.geraete.length && found.geraete.map((g) => g.name).join(", "), found.post && "Briefkasten"].filter(Boolean).join(", ") || "Nichts Passendes gefunden"), found.tonnen.length > 0 && place("tonnenplatz", tonne, "Tonnen"),
         this.el("h4", {}, "Musik und Kameras"), ck("musik_an", `${this.card._players().length} Lautsprecher`), ck("kamera_an", found.kamera.map((k) => k.name).join(", ") || "Keine Kamera gefunden"));
     }
@@ -2063,7 +2066,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
   /* ================= Live-Daten: Wetter, Energie, Auto, Haushalt, Musik, Kameras ================= */
 
-  const LIVE = { wetter: ["Wetter", "mdi:weather-partly-cloudy"], energie: ["Energie", "mdi:solar-power"], auto: ["Auto", "mdi:car-electric"], haushalt: ["Haushalt", "mdi:broom"], musik: ["Musik", "mdi:speaker"], kamera: ["Kameras", "mdi:cctv"] };
+  const LIVE = { wetter: ["Wetter", "mdi:weather-partly-cloudy"], energie: ["Energie", "mdi:solar-power"], auto: ["Auto", "mdi:car-electric"], haushalt: ["Haushalt", "mdi:broom"], musik: ["Musik", "mdi:speaker"], kamera: ["Kameras", "mdi:cctv"], pumpe: ["Wärmepumpe", "mdi:heat-pump"] };
   const SKY = {
     "clear-night": ["Klare Nacht", "mdi:weather-night", 0.05], cloudy: ["Bewölkt", "mdi:weather-cloudy", 0.9], fog: ["Nebel", "mdi:weather-fog", 0.8], hail: ["Hagel", "mdi:weather-hail", 0.95], lightning: ["Gewitter", "mdi:weather-lightning", 0.95],
     "lightning-rainy": ["Gewitter mit Regen", "mdi:weather-lightning-rainy", 1], partlycloudy: ["Teils bewölkt", "mdi:weather-partly-cloudy", 0.45], pouring: ["Starkregen", "mdi:weather-pouring", 1], rainy: ["Regen", "mdi:weather-rainy", 0.9], snowy: ["Schnee", "mdi:weather-snowy", 0.9],
@@ -2134,8 +2137,34 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       for (const s of all) if (is(s, "camera")) { const k = entities[s.entity_id]?.device_id ?? s.entity_id; by.has(k) ? by.get(k).push(s.entity_id) : by.set(k, [s.entity_id]); }
       out.kamera = [...by].map(([k, l]) => { const low = l.find((id) => /standard|sub|niedrig|low|fluent/i.test(`${id} ${titleOf(states[id])}`)) ?? l[0], area = hass.areas?.[devices[k]?.area_id]?.name; return { id: low, name: l.length > 1 && area ? area : titleOf(states[low]).replace(/ (Standardauflösung|Hochauflösung|Fluent|Clear)$/i, "") }; });
     }
+    if (!off("pumpe")) out.pumpe = findPump(hass, all, own);
     if (!off("musik")) out.musik = all.filter((s) => is(s, "media_player")).map((s) => s.entity_id);
     return out;
+  }
+
+  /** Wärmepumpe: Betriebsart, Strom, Wärme und Temperaturen aus derselben Integration. */
+  function findPump(hass, all, own) {
+    const { entities = {} } = hass, sensors = all.filter((s) => domainOf(s.entity_id) === "sensor"), text = (s) => `${s.entity_id} ${titleOf(s)}`, HP = /w[aä]e?rmepumpe|heat.?pump/i, cls = (s) => s.attributes.device_class;
+    const hits = sensors.filter((s) => HP.test(text(s))), lead = hits.find((s) => !cls(s) && !s.attributes.unit_of_measurement && /betrieb(?!s?stund)|operation|modus|status/i.test(text(s)) && !/ruhemodus/i.test(text(s))) ?? hits.find((s) => cls(s) === "power" && /w[aä]e?rmeleistung|heat.?output|thermal/i.test(text(s)));
+    if (!lead) return null;
+    // Heizung und Statistik sind oft eigene Geräte derselben Integration; sonst zählt nur, was nach Wärmepumpe heißt
+    const from = entities[lead.entity_id]?.platform, kit = from && !["template", "mqtt", "modbus", "group", "demo"].includes(from) ? sensors.filter((s) => entities[s.entity_id]?.platform === from) : hits;
+    const find = (c, ...res) => kit.find((s) => (!c || cls(s) === c) && res.every((re) => (re.not ? !re.not.test(text(s)) : re.test(text(s)))))?.entity_id ?? null, no = (re) => ({ not: re });
+    const EL = /elektr|electric|stromverbrauch|power.?consum/i, DAY = /heute|today|daily/i, YES = /gestern|yesterday/i, MON = /monat|month/i, HEAT = /gesamt.?energie|w[aä]e?rmemenge|heat.?(energy|produced)/i, COP = /arbeitszahl|cop|scop/i;
+    const p = {
+      modus: lead.attributes.unit_of_measurement ? null : lead.entity_id, leistung: find("power", /w[aä]e?rmeleistung|heat.?output|thermal/i), zaehler: hass.states[own.pumpe_zaehler] ? own.pumpe_zaehler : null,
+      strom: find("energy", EL, DAY), stromGestern: find("energy", EL, YES), stromMonat: find("energy", EL, MON),
+      waerme: find("energy", HEAT, DAY, no(EL), no(/ii|_ii_/i)), waermeGestern: find("energy", HEAT, YES, no(EL), no(/ii|_ii_/i)), zahl: find(null, COP, DAY), zahlGestern: find(null, COP, YES), zahlMonat: find(null, COP, MON),
+      vorlauf: find("temperature", /vorlauf|flow/i, HP, no(/soll|anforderung|target/i)), wasser: find("temperature", /warmwasser.*temp|hot.?water|dhw/i, no(/soll|target/i)), stoerung: find(null, /st[oö]e?r|fault|error/i, HP, no(/frei/i)), area: entities[lead.entity_id]?.area_id ?? hass.devices?.[entities[lead.entity_id]?.device_id]?.area_id ?? null,
+    };
+    return p.modus || p.leistung ? p : null;
+  }
+  const PUMP = [[/defrost|abtau/i, "Taut ab", 1], [/oil|öl/i, "Ölrückführung", 1], [/hot.?water|warmwasser|dhw|_ww/i, "Warmwasser", 1], [/cool|kühl/i, "Kühlt", 1], [/standby|bereit|idle|_off|^off$|^aus$|stop/i, "Bereit", 0], [/heat(ing)?$|heiz/i, "Heizt", 1]];
+  /** Laufzeit in Sekunden und Zahl der Starts zwischen a und b aus [[Zeit, läuft], …]. */
+  function pumpDay(list, a, b) {
+    let sec = 0, starts = 0, was = null;
+    list.forEach(([t, on], i) => { const to = Math.min(list[i + 1]?.[0] ?? b, b), at = Math.max(t, a); if (on && to > at) sec += to - at; if (on && was === false && t >= a && t < b) starts++; was = on; });
+    return { sec, starts };
   }
 
   /** Laufzeiten eines Geräts aus dem Leistungsverlauf: läuft es noch, und wann war es fertig? */
@@ -3489,11 +3518,18 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (L.platz) house.autos.push({ kind: "auto", x: L.platz.x, y: L.platz.y + 2.9, z: L.platz.z });
         if (L.stelle) house.autos.push({ kind: "haushalt", rolle: "tonne", x: L.stelle.x, y: 1.5, z: L.stelle.z });
       }
+      // Wärmepumpe: eigener Platz aus dem Editor, sonst ihr Raum
+      if (L.pumpe) {
+        const at = conf.pumpenplatz, spot = rooms.find(({ r }) => (at ? r.walls && inside([at.x, at.z], r.pts) : L.pumpe.area && r.area === L.pumpe.area)) ?? (at ? { f: technik?.f ?? plans[0], r: null } : technik);
+        L.pumpe.lauf = old?.pumpe?.lauf ?? null;
+        L.pumpe.platz = at ? [at.x, at.z] : spot?.r ? [spot.r.mid[0], spot.r.mid[1]] : null;
+        if (spot?.f) spot.f.autos.push({ kind: "pumpe", room: spot.r, x: L.pumpe.platz[0], y: 1.3, z: L.pumpe.platz[1] });
+      }
       if (L.platz?.floor) L.platz.floor.autos.push({ kind: "auto", room: L.platz.r, x: L.platz.x, y: L.platz.y - L.platz.floor.elevation + 2.1, z: L.platz.z });
       // Spielende Lautsprecher ohne eigenes Symbol erscheinen in der Raummitte
       for (const f of plans) for (const r of f.rooms) { const id = r.items?.find((i) => domainOf(i) === "media_player"); if (id && !(f.marks ?? []).some((m) => domainOf(m.id) === "media_player" && m.room === r)) f.autos.push({ kind: "musik", id, room: r, x: r.mid[0], y: 1.9, z: r.mid[1] - 0.5, spielt: true }); }
       void areas;
-      this._watch.push(...[L.wetter, L.pv, L.netz, L.akku, L.soc, L.mode, L.post, ...Object.values(L.auto ?? {}), ...(L.auto?.open ?? []), ...Object.values(L.box ?? {}), ...L.tonnen.map((t) => t.id), ...L.geraete.map((g) => g.id), ...L.warn, ...L.musik, ...L.kamera.map((k) => k.id)].filter((v) => typeof v === "string" && v.includes(".")));
+      this._watch.push(...[L.wetter, L.pv, L.netz, L.akku, L.soc, L.mode, L.post, ...Object.values(L.auto ?? {}), ...(L.auto?.open ?? []), ...Object.values(L.box ?? {}), ...L.tonnen.map((t) => t.id), ...L.geraete.map((g) => g.id), ...L.warn, ...L.musik, ...L.kamera.map((k) => k.id), ...Object.values(L.pumpe ?? {})].filter((v) => typeof v === "string" && v.includes(".")));
       this._marksOf = null;
       if (!old) this._runs();
     },
@@ -3533,6 +3569,13 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const L = this._live, now = Date.now(), ids = [...(L?.geraete ?? []).map((g) => g.id), ...(L?.post ? [L.post] : [])];
       if (document.hidden) return;
       try { await this._whereCar(now); this._refresh(); } catch { /* ohne Verlauf gilt „zu Hause“ */ }
+      const W = L?.pumpe, wid = W?.modus ?? W?.leistung;
+      if (wid) try {
+        const day = new Date().setHours(0, 0, 0, 0), eve = new Date(day - 432e5).setHours(0, 0, 0, 0);
+        const got = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(eve).toISOString(), end_time: new Date(now).toISOString(), entity_ids: [wid], minimal_response: true, no_attributes: true, significant_changes_only: false });
+        const list = (got[wid] ?? []).filter((q) => !OFF.includes(q.s)).map((q) => [q.lc ?? q.lu, this._pumpMode(q.s, wid).an]), n = now / 1000;
+        if (list.length && this._live?.pumpe) { let since = null; for (const [t, on] of list) since = on ? since ?? t : null; this._live.pumpe.lauf = { heute: pumpDay(list, day / 1000, n), gestern: pumpDay(list, eve / 1000, day / 1000), seit: since, ganz: list[0][0] <= eve / 1000 + 60 }; this._refresh(); }
+      } catch { /* ohne Verlauf fehlen nur Laufzeit und Starts */ }
       if (!ids.length) return;
       try {
         const got = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(now - 14 * 36e5).toISOString(), end_time: new Date(now).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false });
@@ -3584,6 +3627,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           const p = this._power();
           if (p.pv !== null || p.netz !== null) add("energie", (p.pv ?? 0) > 20 ? "mdi:solar-power" : "mdi:transmission-tower", (p.pv ?? 0) > 20 ? wattText(p.pv) : p.haus !== null ? wattText(p.haus) : wattText(p.pv));
           if (L.auto) { const soc = parseFloat(st[L.auto.soc]?.state), lädt = st[L.auto.charging]?.state === "on" || st[L.box?.charging]?.state === "on"; add("auto", lädt ? "mdi:ev-station" : "mdi:car-electric", Number.isFinite(soc) ? `${Math.round(soc)} %` : L.auto.name); }
+          const wp = this._pump(); if (wp) add("pumpe", wp.fault ? "mdi:alert" : "mdi:heat-pump", wp.fault ? "Störung" : [wp.text, this._say(L.pumpe.strom)].filter(Boolean).join(" · "), wp.fault ? "rot" : "");
           if (L.kamera.length) add("kamera", "mdi:cctv", L.kamera.length > 1 ? `${L.kamera.length} Kameras` : "Kamera");
         }
         const sings = this._players().find((id) => st[id].state === "playing");
@@ -3707,6 +3751,41 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (a.tracker) this._fact(el, "Standort", () => this._say(a.tracker), a.tracker, "mdi:map-marker");
     },
 
+    /** Betriebsart als Wort und ob der Verdichter arbeitet; ohne Betriebsart entscheidet die Wärmeleistung. */
+    _pumpMode(state, id) {
+      if (id !== this._live.pumpe?.modus) { const an = parseFloat(state) > 0; return { an, text: an ? "Läuft" : "Bereit" }; }
+      const hit = PUMP.find(([re]) => re.test(state)), s = this._hass.states[id];
+      return hit ? { an: !!hit[2], text: hit[1] } : { an: true, text: s?.state === state ? this._say(id) ?? "Läuft" : "Läuft" };
+    },
+    _pump() {
+      const P = this._live?.pumpe, st = this._hass.states;
+      if (!P) return null;
+      const id = ok(st[P.modus]) ? P.modus : P.leistung, s = st[id], m = ok(s) ? this._pumpMode(s.state, id) : { an: false, text: "nicht erreichbar" };
+      const f = st[P.stoerung], fault = ok(f) && !/frei|65535|^(0|off|ok|none|keine)|no.?(error|fault)/i.test(f.state);
+      // Strom gerade: gemessen, sonst aus Wärmeleistung und Arbeitszahl geschätzt
+      const heat = P.leistung ? wattOf(this._hass, P.leistung) : null, cop = [P.zahl, P.zahlGestern, P.zahlMonat].map((q) => parseFloat(st[q]?.state)).find((v) => v >= 1.5 && v < 9), real = P.zaehler ? wattOf(this._hass, P.zaehler) : null;
+      return { ...m, fault, heat, real, guess: real === null && m.an && heat > 0 && cop && !/taut|warmwasser/i.test(m.text) ? Math.round(heat / cop / 100) * 100 : null };
+    },
+    _topic_pumpe(el) {
+      const P = this._live.pumpe, big = el("button", "big"), i = this._icon("mdi:heat-pump"), t = el("span", "txt"), b = el("b"), sm = el("small"), id = P.modus ?? P.leistung;
+      t.append(b, sm); big.append(i, t); big.onclick = () => this._info(id); this._list.append(big);
+      this._rows.push(() => { const p = this._pump(), r = this._live.pumpe.lauf; if (!p) return; b.textContent = p.text; sm.textContent = p.fault ? "meldet eine Störung" : p.an && r?.seit ? `läuft seit ${clock(r.seit * 1000)}` : p.an ? "läuft" : "Verdichter aus"; });
+      const num = (q) => { const v = parseFloat(this._hass.states[q]?.state); return Number.isFinite(v) && v > 0 ? v.toLocaleString("de-DE", { maximumFractionDigits: 1 }) : null; }, dur = (d) => { const m = Math.round(d.sec / 60), h = Math.floor(m / 60); return `${h ? `${h} Std. ` : ""}${m % 60} Min., ${d.starts} ${d.starts === 1 ? "Start" : "Starts"}`; };
+      const row = (label, q, icon, read = () => this._say(q)) => q && this._fact(el, label, read, q, icon), note = (text) => this._list.append(el("p", "note", text));
+      row("Störung", P.stoerung, "mdi:alert", () => (this._pump()?.fault ? this._say(P.stoerung) : null));
+      note("Stromverbrauch");
+      this._fact(el, P.zaehler ? "Gerade" : "Gerade, geschätzt", () => { const p = this._pump(); return p?.real != null ? wattText(p.real) : p?.guess ? `ca. ${wattText(p.guess)}` : null; }, P.zaehler ?? P.leistung, "mdi:flash");
+      row("Heute", P.strom, "mdi:lightning-bolt"); row("Gestern", P.stromGestern, "mdi:lightning-bolt-outline"); row("Dieser Monat", P.stromMonat, "mdi:calendar-month");
+      if (P.waerme || P.leistung || P.zahl) note("Wärme und Arbeitszahl");
+      row("Wärmeleistung gerade", P.leistung, "mdi:fire", () => { const h = this._pump()?.heat; return h > 0 ? wattText(h) : null; });
+      row("Erzeugte Wärme heute", P.waerme, "mdi:radiator"); row("Erzeugte Wärme gestern", P.waermeGestern, "mdi:radiator");
+      row("Arbeitszahl heute", P.zahl, "mdi:chart-line", () => num(P.zahl)); row("Arbeitszahl im Monat", P.zahlMonat, "mdi:chart-line", () => num(P.zahlMonat));
+      note("Betrieb");
+      this._fact(el, "Laufzeit heute", () => { const r = this._live.pumpe?.lauf; return r ? dur(r.heute) : null; }, id, "mdi:timer-outline");
+      this._fact(el, "Laufzeit gestern", () => { const r = this._live.pumpe?.lauf; return r?.ganz ? dur(r.gestern) : null; }, id, "mdi:history");
+      row("Vorlauf", P.vorlauf, "mdi:thermometer"); row("Warmwasser", P.wasser, "mdi:water-thermometer");
+    },
+
     _topic_haushalt(el) {
       const box = el("div", "todo"), L = this._live, st = () => this._hass.states;
       this._list.append(box);
@@ -3782,6 +3861,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (m.rolle === "pv") { const w = this._power().pv; hide = !(w >= 1); icon = "mdi:solar-power"; text = wattText(w); cls += w > 20 ? " sun" : ""; }
       if (m.rolle === "netz") { const w = this._power().netz; hide = w === null; icon = "mdi:transmission-tower"; text = w === null ? "" : `${w < -5 ? "Einspeisung" : "Bezug"} ${wattText(Math.abs(w))}`; }
       if (m.rolle === "tonne") { const l = this._todo().filter((q) => q.art === "tonne"); hide = !l.length; icon = "mdi:trash-can"; text = l.length ? `${/morgen/.test(l[0].sub) ? "Morgen" : "Heute"}: ${l.map((q) => q.text).join(", ")}` : ""; cls += " on"; }
+      if (m.kind === "pumpe") { const p = this._pump(); hide = !p; icon = p?.fault ? "mdi:alert" : "mdi:heat-pump"; text = [p?.fault ? "Störung" : p?.text, this._say(L.pumpe?.strom)].filter(Boolean).join(" · "); cls += p?.fault || p?.an ? " on" : ""; }
       if (m.kind === "musik") { const s = st[this._twins(m.id)]; hide = s?.state !== "playing"; this._cover(b, s); text = ""; cls += " play"; }
       b.className = cls + (b.cover ? " bild" : ""); i.setAttribute("icon", icon); t.textContent = text; t.hidden = !text; m.weg = hide; m.wand = this._floor.outside && m.rolle !== "pv"; b.setAttribute("aria-label", `${LIVE[m.kind][0]}: ${text || "öffnen"}`);
     },

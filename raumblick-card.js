@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.21.1";
+  const VERSION = "6.22.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   /** Kurzform einer Etage für schmale Bildschirme. */
@@ -1395,7 +1395,7 @@
     const used = new Set((b?.floors ?? []).flatMap((f) => (f.furniture ?? []).map((m) => m.modell))).add(b?.live?.automodell?.modell), modelle = Object.fromEntries(Object.entries(b?.modelle ?? {}).filter(([k]) => used.has(k)));
     return { ...(b?.stil ? { stil: b.stil } : {}), ...houseOf(b), ...(b?.live && Object.keys(b.live).length ? { live: copy(b.live) } : {}), ...(b?.strom !== undefined ? { strom: !!b.strom } : {}), ...(b?.darunter === false ? { darunter: false } : {}), ...(Object.keys(modelle).length ? { modelle } : {}), floors: (b?.floors ?? []).map((f) => ({
       ...pick(f, ["id", "name", "height", "elevation"]), id: f.id ?? uid(),
-      rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand", "ohne", "anstrich", "boden"]) })),
+      rooms: (f.rooms ?? []).map((r) => ({ id: uid(), ...pick(r, ["id", "name", "area_id", "points", "floor_material", "wall_heights", "panel", "hidden", "wand", "ohne", "anstrich", "boden", "schild"]) })),
       openings: (f.openings ?? []).filter((o) => !o.wall).map((o) => ({ id: uid(), ...pick(o, ["id", "room_id", "edge", "offset", "width", "type", "sill", "height", "style", "blatt", "contact", "contact_invert", "cover", "position_inverted", "hinge", "swing", "stand"]) })),
       furniture: (f.furniture ?? []).filter((m) => !m.show_if).map((m) => { const light = (/^light\./.test(m.entity ?? "") ? m.entity : Object.entries(m).find(([k, v]) => k !== "schalter" && typeof v === "string" && /^light\./.test(v))?.[1]); return { id: uid(), ...pick(m, ["id", "type", "x", "z", "w", "d", "h", "rotation", "neigung", "flaechen", "geraet", "mount_y", "name", "farbe", "foto", "modell", "strom", "schalter", "aus"]), ...(light ? { entity: light } : {}) }; }),
       placements: (f.placements ?? []).map((p) => ({ id: uid(), ...pick(p, ["id", "entity_id", "x", "z", "y", "mount", "name", "strom"]) })),
@@ -1871,6 +1871,9 @@
 
     /** Eine Änderung ist fertig: für „Rückgängig“ merken. */
     done() {
+      // Von Hand verlegte Leitungen folgen, wenn sich der Raum ändert, zu dem sie führen
+      const own = this.doc.live?.leitungen, was = this.hist[this.pos];
+      if (own && was) { const now = this.doc.floors.flatMap((f) => f.rooms); for (const r of was.floors.flatMap((f) => f.rooms)) { const l = own[`r/${r.id}`]; if (!l) continue; const n = now.find((q) => q.id === r.id); if (!n) { delete own[`r/${r.id}`]; continue; } const a = centroid(r.points), b = centroid(n.points), e = l.at(-1); if (e && Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.01 && Math.hypot(e[0] - a[0], e[2] - a[1]) < 0.15) { e[0] = mm(b[0]); e[2] = mm(b[1]); } } }
       this.hist.splice(this.pos + 1); this.hist.push(copy(this.doc));
       if (this.hist.length > 60) this.hist.shift();
       this.pos = this.hist.length - 1;
@@ -1966,6 +1969,7 @@
           this.color("Wandfarbe", () => it.wand, (v) => (it.wand = v), "#e6dfd3")),
           wrap(this.btn("Wände in 3D streichen", () => { this.outside = false; this.paint = true; this.act("look"); }, "", "mdi:format-paint"), this.btn("Möbel in 3D bewegen", () => { this.outside = false; this.tool = "stuff"; this.act("look"); }, "", "mdi:cube-scan")),
           this.el("p", {}, "Ziehe Ecken und Wandmitten, um die Form zu ändern. Nachbarräume gehen mit. Am Namen verschiebst du den ganzen Raum."),
+          wrap(this.btn("Teilen", () => { this.mode = "split"; this.tell("Ziehe eine Linie quer durch den Raum. Dort entsteht die neue Grenze."); }, "", "mdi:content-cut"), this.btn("Mit Nachbar verbinden", () => { this.mode = "merge"; this.tell(`Tippe auf den Raum, der zu „${it.name || "diesem Raum"}“ gehören soll.`); }, "", "mdi:vector-union"), it.schild && this.btn("Name wieder automatisch setzen", () => { delete it.schild; this.done(); this.form(); }, "", "mdi:format-text")),
           wrap(this.btn("Ecke einfügen", () => { this.mode = "corner"; this.tell("Tippe auf die Wand, die einen Knick bekommen soll."); }, "", "mdi:vector-point-plus"), this.btn("Wand öffnen oder schließen", () => { this.mode = "gap"; this.tell("Tippe auf die Wand dieses Raums."); }, "", "mdi:wall"), del()),
           ...[["ohne", "Ohne Symbol"], ["hidden", "Ganz ausgeblendet"]].filter(([key]) => it[key]?.length).flatMap(([key, text]) => [this.el("h4", {}, text), wrap(...it[key].map((id) => this.btn(`${this.card._hass.states[id]?.attributes.friendly_name ?? id} wieder zeigen`, () => { it[key] = it[key].filter((q) => q !== id); this.done(); this.form(); }, "", "mdi:eye")))]));
       }
@@ -2357,6 +2361,80 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       change();
       for (const [o, p] of was) { const r = this.floor.rooms.find((x) => x.id === o.room_id); if (!r || !p) continue; const n = this.nearWall(p, [r]); o.edge = n.e.i; o.offset = mm(n.t); }
     }
+    /** Neue Umrisse eines Raums: Farben, offene Wände und Höhen kommen von der alten Wand an derselben Stelle. */
+    carry(room, points, old, open = () => false) {
+      const src = old.flatMap((r) => this.edges(r).map((e) => ({ ...e, h: r.wall_heights?.[e.i] ?? null, paint: r.anstrich?.[e.i] }))), heights = [], coat = {};
+      room.points = points;
+      for (const e of this.edges(room)) {
+        const mid = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], s = e.len > 0.01 && src.filter((q) => q.len > 0.01 && Math.abs(q.u[0] * e.u[1] - q.u[1] * e.u[0]) < 0.02 && this.off(q, mid).d < 0.03).sort((a, b) => a.len - b.len)[0];
+        heights.push(open(e) ? 0 : s ? s.h : null);
+        if (!s?.paint || open(e)) continue;
+        const dir = s.u[0] * e.u[0] + s.u[1] * e.u[1] > 0, o = (e.a[0] - s.a[0]) * s.u[0] + (e.a[1] - s.a[1]) * s.u[1], out = {};
+        for (const [side, list] of Object.entries(s.paint)) { const l = copy(list).map((q) => { if (!q.x) return q; const x = (dir ? [q.x[0] - o, q.x[1] - o] : [o - q.x[1], o - q.x[0]]).map((v) => cm(clamp(v, 0, e.len))); return x[1] - x[0] < 0.03 ? null : { ...q, x }; }).filter(Boolean); if (l.length) out[side] = l; }
+        if (Object.keys(out).length) coat[e.i] = out;
+      }
+      if (heights.some((h) => h !== null)) room.wall_heights = heights; else delete room.wall_heights;
+      if (Object.keys(coat).length) room.anstrich = coat; else delete room.anstrich;
+    }
+    /** Teilt einen Raum an der gezogenen Linie; die Grenze bleibt offen, es entsteht keine Wand. */
+    split(it, a, b) {
+      const ax = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) ? 1 : 0, al = 1 - ax, c = this.snapFree((a[ax] + b[ax]) / 2, ax, []), s0 = (a[al] + b[al]) / 2, P = it.points; let best = null;
+      for (const low of [(v) => v < c, (v) => v <= c]) {
+        const cut = P.map((p, i) => [p, P[(i + 1) % P.length], i]).filter(([p, q]) => low(p[ax]) !== low(q[ax])).map(([p, q, i]) => { const t = clamp((c - p[ax]) / (q[ax] - p[ax]), 0, 1), o = []; o[ax] = mm(c); o[al] = mm(p[al] + (q[al] - p[al]) * t); return { i, o }; }).sort((p, q) => p.o[al] - q.o[al]);
+        for (let i = 0; i + 1 < cut.length; i += 2) { const len = cut[i + 1].o[al] - cut[i].o[al]; if (s0 > cut[i].o[al] - 0.02 && s0 < cut[i + 1].o[al] + 0.02 && len > 0.2 && (!best || len < best.len)) best = { len, l: [cut[i], cut[i + 1]].sort((p, q) => p.i - q.i) }; }
+      }
+      if (!best) return null;
+      const [A, B] = best.l, tidy = (l) => l.filter((p, i) => { const q = l[(i + 1) % l.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.02; }).map((p) => [...p]), one = tidy([A.o, ...P.slice(A.i + 1, B.i + 1), B.o]), two = tidy([B.o, ...P.slice(B.i + 1), ...P.slice(0, A.i + 1), A.o]);
+      const size = (l) => Math.abs(l.reduce((q, [x, z], i) => { const [u, w] = l[(i + 1) % l.length]; return q + x * w - u * z; }, 0)) / 2;
+      if (one.length < 3 || two.length < 3 || Math.min(size(one), size(two)) < 0.3) return null;
+      const [big, small] = size(one) >= size(two) ? [one, two] : [two, one], old = copy(it), line = (e) => Math.abs(e.a[ax] - c) < 0.02 && Math.abs(e.b[ax] - c) < 0.02 && Math.min(e.a[al], e.b[al]) > Math.min(A.o[al], B.o[al]) - 0.02 && Math.max(e.a[al], e.b[al]) < Math.max(A.o[al], B.o[al]) + 0.02;
+      const neu = { ...copy(pick(it, ["floor_material", "boden", "wand", "ohne", "hidden"])), id: uid(), name: "Neuer Bereich" }, holes = this.floor.openings.filter((o) => o.room_id === it.id).map((o) => [o, this.holeAt(o)]);
+      this.carry(it, big, [old], line); this.carry(neu, small, [old], line);
+      if (it.schild && !inside(it.schild, big)) delete it.schild;
+      this.floor.rooms.push(neu); this.rehang(holes, [it, neu]); return neu;
+    }
+    /** Verbindet zwei Räume, die sich eine Grenze teilen. */
+    merge(it, other) {
+      const area = (r) => r.points.reduce((q, [x, z], i) => { const [u, w] = r.points[(i + 1) % r.points.length]; return q + x * w - u * z; }, 0), near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.035, turned = area(it) > 0 !== area(other) > 0, flip = turned ? { ...other, points: [...other.points].reverse() } : other;
+      const sides = (r, q) => this.edges(r).flatMap((e) => { const on = q.points.map((p) => ({ p, ...this.off(e, p) })).filter((v) => v.d < 0.035 && v.t > 0.035 && v.t < e.len - 0.035).sort((a, b) => a.t - b.t).map((v) => v.p), l = [e.a, ...on, e.b]; return l.slice(1).map((p, i) => [l[i], p]).filter(([a, b]) => !near(a, b)); });
+      let one = sides(it, flip), two = sides(flip, it); const all = one.length, gone = [];
+      one = one.filter((e) => { const i = two.findIndex((q) => near(q[0], e[1]) && near(q[1], e[0])); if (i < 0) return true; two.splice(i, 1); gone.push(e); return false; });
+      if (one.length === all) return false;
+      const rest = [...one, ...two], pts = [rest[0][0]]; let now = rest.shift();
+      while (rest.length) { const i = rest.findIndex((e) => near(e[0], now[1])); if (i < 0) return false; pts.push(now[1]); [now] = rest.splice(i, 1); }
+      if (!near(now[1], pts[0])) return false;
+      const old = [copy(it), copy(other)], holes = this.floor.openings.filter((o) => o.room_id === it.id || o.room_id === other.id).map((o) => [o, this.holeAt(o)]), look = (e) => JSON.stringify([old.flatMap((r) => this.edges(r).filter((q) => Math.abs(q.u[0] * e.u[1] - q.u[1] * e.u[0]) < 0.02 && this.off(q, [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2]).d < 0.03).slice(0, 1).map((q) => [r.wall_heights?.[q.i] ?? null, r.anstrich?.[q.i] ?? null]))]);
+      // Punkte mitten in einer geraden, gleich aussehenden Wand fallen weg
+      const E = this.edges({ points: pts }), keep = pts.filter((_, i) => { const a = E[(i + E.length - 1) % E.length], b = E[i]; return Math.abs(a.u[0] * b.u[1] - a.u[1] * b.u[0]) > 0.01 || look(a) !== look(b); }).map((p) => [...p]);
+      const lost = holes.filter(([, p]) => p && gone.some(([a, b]) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]); return this.off({ a, len, u: [(b[0] - a[0]) / len, (b[1] - a[1]) / len] }, p).d < 0.05; })).map(([o]) => o);
+      this.carry(it, keep, old);
+      for (const k of ["ohne", "hidden", "panel"]) if (other[k]?.length) it[k] = [...new Set([...(it[k] ?? []), ...other[k]])];
+      if (turned) for (const [o] of holes) if (o.room_id === other.id) o.hinge = o.hinge === "right" ? "left" : "right";
+      this.floor.rooms = this.floor.rooms.filter((r) => r !== other); this.floor.openings = this.floor.openings.filter((o) => !lost.includes(o));
+      this.rehang(holes.filter(([o]) => !lost.includes(o)), [it]); return true;
+    }
+    /** Entfernt Punkte, die nach dem Ziehen aufeinander liegen. */
+    neat() { for (const r of this.floor.rooms) { const l = r.points.filter((p, i) => { const q = r.points[(i + 1) % r.points.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.02; }); if (l.length === r.points.length || l.length < 3) continue; const holes = this.floor.openings.filter((o) => o.room_id === r.id).map((o) => [o, this.holeAt(o)]); this.carry(r, l, [copy(r)]); this.rehang(holes, [r]); } }
+    /** Hängt Türen und Fenster an die nächste Wand der genannten Räume. */
+    rehang(holes, rooms) { for (const [o, p] of holes) { if (!p) continue; const n = this.nearWall(p, rooms); o.room_id = n.e.r.id; o.edge = n.e.i; o.offset = mm(n.t); } }
+    /** Nachbarn, die nur zum Teil an dieser Wand liegen, bekommen beim Verschieben eine Stufe, statt sich zu überlappen. */
+    steps(it, edge, skip) {
+      const jobs = [];
+      for (const r of this.floor.rooms) if (r !== it) for (const e of this.edges(r)) {
+        if (skip.has(r.points[e.i]) || Math.abs(e.u[0] * edge.u[1] - e.u[1] * edge.u[0]) > 0.02 || Math.abs((edge.a[0] - e.a[0]) * e.u[1] - (edge.a[1] - e.a[1]) * e.u[0]) > 0.03) continue;
+        const [t0, t1] = [edge.a, edge.b].map((p) => (p[0] - e.a[0]) * e.u[0] + (p[1] - e.a[1]) * e.u[1]).sort((a, b) => a - b), lo = Math.max(0, t0), hi = Math.min(e.len, t1);
+        if (hi - lo > 0.05) jobs.push({ r, offen: r.wall_heights?.[e.i] === 0, i: e.i, lo, hi, len: e.len, at: (t) => [mm(e.a[0] + e.u[0] * t), mm(e.a[1] + e.u[1] * t)] });
+      }
+      const out = [];
+      for (const j of jobs.sort((a, b) => b.i - a.i)) {
+        const { r, i } = j, old = copy(r), holes = this.floor.openings.filter((o) => o.room_id === r.id).map((o) => [o, this.holeAt(o)]), n = r.points.length, a = r.points[i], b = r.points[(i + 1) % n], move = [], side = [], add = [];
+        if (j.lo < 0.05) move.push(a); else { const f = j.at(j.lo), m = [...f]; add.push(f, m); move.push(m); side.push(f); }
+        if (j.hi > j.len - 0.05) move.push(b); else { const m = j.at(j.hi), f = [...m]; add.push(m, f); move.push(m); side.push(m); }
+        const pts = [...r.points]; pts.splice(i + 1, 0, ...add);
+        this.carry(r, pts, [old]); this.rehang(holes, [r]); out.push({ r, move, side, offen: j.offen });
+      }
+      return out;
+    }
     snap(v, axis, skip) {
       let best = Math.round(v * 20) / 20, d = 10 / this.view.s;
       for (const r of this.floor.rooms) if (r !== skip) for (const p of r.points) if (Math.abs(p[axis] - v) < d) { d = Math.abs(p[axis] - v); best = p[axis]; }
@@ -2441,6 +2519,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         for (const p of it.points) { const q = this.px(p); g.beginPath(); g.arc(...q, 9, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#2a7fb8"; g.stroke(); }
       }
       if (this.sel?.kind === "wall" && it) for (const p of [it.a, it.b]) { g.beginPath(); g.arc(...this.px(p), 9, 0, 7); g.fillStyle = "#fff"; g.fill(); }
+      if (this.cut) { const [a, b] = this.cut.map((q) => this.px(q)); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineWidth = 4; g.strokeStyle = "#ffc871"; g.stroke(); }
       if (this.rect) { const [a, b] = this.rect; path([a, [b[0], a[1]], b, [a[0], b[1]]]); g.closePath(); g.fillStyle = "#8fd3ff33"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#8fd3ff"; g.stroke(); const q = this.px([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); g.fillStyle = "#fff"; g.fillText(`${Math.round(Math.abs(b[0] - a[0]) * 100)} × ${Math.round(Math.abs(b[1] - a[1]) * 100)} cm`, ...q); }
       if (this.scan?.walls) {
         const p = this.scanPlace();
@@ -2485,6 +2564,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (this.photo) { const b = this.photoBox(), c = this.photo.c.map((q) => [b.x + q[0] * b.k, b.y + q[1] * b.k]), i = c.map((q, i) => [Math.hypot(q[0] - x, q[1] - y), i]).sort((a, b) => a[0] - b[0])[0]; return i[0] < 44 ? { soft: true, move: (mx, my) => { this.photo.c[i[1]] = [clamp((mx - b.x) / b.k, 0, this.photo.src.width), clamp((my - b.y) / b.k, 0, this.photo.src.height)]; } } : { soft: true, move: () => {} }; }
       if (this.scan?.walls) { const s = this.scan, d0 = [s.dx, s.dz]; return { soft: true, move: (mx, my) => { const q = this.world(mx, my); s.dx = d0[0] + q[0] - p[0]; s.dz = d0[1] + q[1] - p[1]; } }; }
       if (this.mode === "room") { const a = [this.snap(p[0], 0), this.snap(p[1], 1)]; return { soft: true, move: (mx, my) => { const q = this.world(mx, my); this.rect = [a, [this.snap(q[0], 0), this.snap(q[1], 1)]]; }, end: () => { const r = this.rect; this.rect = null; if (r && Math.abs(r[1][0] - r[0][0]) > 0.3 && Math.abs(r[1][1] - r[0][1]) > 0.3) this.newRoom(r); } }; }
+      if (this.mode === "split" && it?.points) return { soft: true, move: (mx, my) => { const q = this.world(mx, my), ax = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]) ? 1 : 0, c = this.snapFree((q[ax] + p[ax]) / 2, ax, []); this.cut = [[...p], [...q]]; this.cut[0][ax] = this.cut[1][ax] = c; }, end: () => { const l = this.cut; this.cut = null; if (!l) return; const neu = this.split(it, ...l); if (!neu) return this.tell("Hier lässt sich der Raum nicht teilen. Ziehe die Linie ganz durch den Raum.", 4000); this.done(); this.choose({ kind: "room", id: neu.id }); this.tell("Geteilt. Gib dem neuen Bereich einen Namen oder verbinde ihn mit einem Nachbarn.", 6000); } };
       if (this.car) {
         const c = this.carSpot(), put = (v) => { (this.doc.live ??= {}).autoplatz = { x: cm(c.x), z: cm(c.z), rot: Math.round(c.rot), ...v }; }, end = () => { this.done(); this.carForm(); };
         // Drehen: rastet bei geraden Winkeln ein, sonst in 1-Grad-Schritten
@@ -2524,8 +2604,13 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           const t = [e.a, e.b].map((q) => (q[0] - edge.a[0]) * edge.u[0] + (q[1] - edge.a[1]) * edge.u[1]), d = [e.a, e.b].map((q) => Math.abs((q[0] - edge.a[0]) * n[0] + (q[1] - edge.a[1]) * n[1]));
           if (Math.max(...d) < 0.03 && Math.min(edge.len, Math.max(...t)) - Math.max(0, Math.min(...t)) > e.len * 0.5) { on.add(r.points[e.i]); on.add(r.points[(e.i + 1) % r.points.length]); }
         }
+        let stage = null; const innen = inside([(edge.a[0] + edge.b[0]) / 2 + n[0] * 0.05, (edge.a[1] + edge.b[1]) / 2 + n[1] * 0.05], it.points);
         const pts = [...on].map((q) => [q, [...q]]), ax = Math.abs(n[0]) > 0.99 ? 0 : Math.abs(n[1]) > 0.99 ? 1 : -1;
-        return { move: (mx, my) => { const q = this.world(mx, my); let d = (q[0] - p[0]) * n[0] + (q[1] - p[1]) * n[1]; if (ax >= 0) { const v = pts[0][1][ax] + n[ax] * d; d = (this.snapFree(v, ax, pts.map((t) => t[0])) - pts[0][1][ax]) * n[ax]; } this.reshape(() => pts.forEach(([t, o]) => { t[0] = mm(o[0] + n[0] * d); t[1] = mm(o[1] + n[1] * d); })); } };
+        return { move: (mx, my) => { const q = this.world(mx, my); let d = (q[0] - p[0]) * n[0] + (q[1] - p[1]) * n[1]; if (ax >= 0) { const v = pts[0][1][ax] + n[ax] * d; d = (this.snapFree(v, ax, pts.map((t) => t[0])) - pts[0][1][ax]) * n[ax]; } if (!stage) { stage = this.steps(it, edge, on); for (const j of stage) for (const q of j.move) if (!pts.some(([t]) => t === q)) pts.push([q, [...q]]); }
+          this.reshape(() => pts.forEach(([t, o]) => { t[0] = mm(o[0] + n[0] * d); t[1] = mm(o[1] + n[1] * d); }));
+          // Wächst ein offener Bereich in den Nachbarn hinein, bleibt auch die neue Seite offen
+          const free = it.wall_heights?.[edge.i] === 0, away = innen ? d < 0 : d > 0;
+          for (const j of stage) if (j.side.length) { const hs = (j.r.wall_heights ??= []); while (hs.length < j.r.points.length) hs.push(null); for (const q of j.side) { const i = j.r.points.indexOf(q), e = this.edges(j.r)[(i) % j.r.points.length]; if (i >= 0 && e) hs[i] = away && (free || j.offen) ? 0 : null; } } } };
       }
       if (!close(centroid(it.points), 34)) return null;
       const start = it.points.map((q) => [...q]), stuff = [...this.floor.furniture, ...this.floor.placements].filter((m) => inside([m.x, m.z], start)).map((m) => [m, m.x, m.z]);
@@ -2547,6 +2632,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (!n || n.d > Math.max(0.5, 26 / this.view.s)) return this.tell("Tippe genau auf eine Wand.", 3000);
         const door = this.mode === "door", width = Math.min(door ? 0.9 : 1.2, n.e.len), o = { id: uid(), room_id: n.e.r.id, edge: n.e.i, offset: cm(clamp(n.t, width / 2, Math.max(width / 2, n.e.len - width / 2))), width, type: this.mode, sill: door ? 0 : 0.9, height: door ? 2.01 : 1.2 };
         this.floor.openings.push(o); this.done(); return this.choose({ kind: "hole", id: o.id });
+      }
+      if (this.mode === "split") return this.tell("Ziehe mit dem Finger eine Linie quer durch den Raum.", 4000);
+      if (this.mode === "merge" && it?.points) {
+        const o = this.floor.rooms.find((r) => r !== it && inside(p, r.points)); if (!o) return this.tell("Tippe in den Raum daneben.", 3000);
+        if (!this.merge(it, o)) return this.tell(`„${o.name || "Dieser Raum"}“ grenzt nicht passend an „${it.name || "diesen Raum"}“.`, 4000);
+        this.done(); this.choose({ kind: "room", id: it.id }); return this.tell("Verbunden.", 3000);
       }
       if ((this.mode === "corner" || this.mode === "gap") && it?.points) {
         const n = this.nearWall(p, [it]), gap = this.mode === "gap";
@@ -2589,7 +2680,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         this.fingers.delete(e.pointerId);
         if (this.fingers.size || !d) return;
         this.drag = null;
-        if (d.what?.end && d.moved) d.what.end(); else if (d.what && d.moved && !d.what.soft) { this.done(); this.form(); } else if (!d.moved && e.type === "pointerup") this.tap(...p);
+        if (d.what?.end && d.moved) d.what.end(); else if (d.what && d.moved && !d.what.soft) { this.neat(); this.done(); this.form(); } else if (!d.moved && e.type === "pointerup") this.tap(...p);
         this.draw();
       };
       cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
@@ -3223,7 +3314,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const lights = (m) => [...new Set(Object.entries(m).filter(([k, v]) => k !== "schalter" && typeof v === "string" && /^light\./.test(v)).map(([, v]) => v))];
       return (b?.floors ?? []).map((f) => {
         const rooms = (f.rooms ?? []).filter((r) => r.points?.length > 2).map((r) => ({
-          id: r.id, name: r.name, area: r.area_id, pts: r.points, walls: true, floor: r.floor_material, boden: r.boden, wand: r.wand, anstrich: r.anstrich, heights: r.wall_heights ?? [],
+          id: r.id, name: r.name, area: r.area_id, pts: r.points, walls: true, floor: r.floor_material, boden: r.boden, wand: r.wand, schild: r.schild, anstrich: r.anstrich, heights: r.wall_heights ?? [],
           hidden: r.hidden ?? [], ohne: r.ohne ?? [], extra: r.panel ?? [], openings: (f.openings ?? []).filter((o) => o.room_id === r.id && !o.wall).map((o) => ({ ...o })),
         }));
         this._shareWalls(rooms);
@@ -3321,6 +3412,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       // Ein platziertes Messgerät zählt in dem Raum, in dem es steht
       const metered = new Map();
       for (const f of this._floors) for (const m of f.marks ?? []) { if (m.sun) continue; m.power = m.strom ?? powerOf(m.id); if (m.power && m.room) metered.set(m.power, m.room); }
+      for (const f of this._floors) for (const p of f.spots) { const w = (p.power = powerOf(p.id)), r = w && !metered.has(w) && f.rooms.find((q) => inside([p.x, p.z], q.pts)); if (r) metered.set(w, r); }
       // Einstellungen aus dem Editor: Wandschalter einer Lampe und womit sie ausgeht
       const wired = new Map();
       for (const f of (this._editor?.showing ? this._editor.doc : this._raw)?.floors ?? []) for (const m of f.furniture ?? []) if (m.entity && (m.schalter || m.aus)) wired.set(m.entity, { ...wired.get(m.entity), ...pick(m, ["schalter", "aus"]) });
@@ -4206,8 +4298,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const ix = x - w / 2 + 11; g.strokeStyle = "#8fd3ff"; g.lineWidth = 1.7; g.strokeRect(ix, y - 5.5, 13, 9); g.beginPath(); g.moveTo(ix + 3, y + 6.5); g.lineTo(ix + 10, y + 6.5); g.stroke(); g.textAlign = "left"; g.fillStyle = "#e8eff5"; g.fillText(t, ix + 19, y + 0.5); g.textAlign = "center";
       }
       // Kleine Räume zuerst: Sie haben am wenigsten Ausweichplätze
-      for (const r of this._room || (this._topic && this._topic !== "geraet") ? [] : [...this._floor.rooms].sort((a, b) => area(a) - area(b))) {
-        const spots = (r.spots2 ??= roomSpots(r)).map(([x, z]) => this._pt(x, 0.05, z));
+      for (const r of this._room || (this._topic && this._topic !== "geraet") ? [] : [...this._floor.rooms].sort((a, b) => !!b.schild - !!a.schild || area(a) - area(b))) {
+        r.box = null; const spots = (r.schild ? [r.schild] : (r.spots2 ??= roomSpots(r))).map(([x, z]) => this._pt(x, 0.05, z));
         const use = this._strom ? this._watts([r], placed) : null, luft = this._luft(r), warm = this._show("temp") ? this._temp(r) : null, co = luft ? `● ${luft.text}` : null, full = [warm, co, use !== null && use >= 0.05 ? wattText(use) : null].filter(Boolean).join(" · "), subs = [full, ...(co ? [[warm, co].filter(Boolean).join(" · "), co, "●"] : []), ""].filter((t, i, all) => all.indexOf(t) === i), words = r.label.split(/ |(?<=\/)/);
         const forms = !this._show("namen") ? [[]] : [[r.label], ...(words.length > 1 ? [[words.slice(0, -1).join(" "), words.at(-1)]] : [])];
         const px = r.pts.map(([x, z]) => this._pt(x, 0.05, z)[0]), room = Math.max(...px) - Math.min(...px);
@@ -4216,17 +4308,19 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           g.font = `600 ${size}px Roboto,system-ui,sans-serif`;
           if (!lines.length && !sub) break search;
           const wide = Math.max(0, ...lines.map((t) => g.measureText(t).width)), w = Math.max(wide, sub ? g.measureText(sub).width * 0.9 : 0) + 4, h = lines.length * (size + 2) + (sub ? size + 1 : 0);
-          if (wide > room * 1.05 && !(lines === forms.at(-1) && size === sizes[2] && wide < room * 1.45)) continue;
+          if (!r.schild && wide > room * 1.05 && !(lines === forms.at(-1) && size === sizes[2] && wide < room * 1.45)) continue;
           const last = r.spotNow ?? 0;
           for (const k of [last, ...spots.keys()]) {
             const p = spots[k]; if (!p) continue;
             const x = p[0] - w / 2, y = p[1] - h / 2;
             if (x < 3 || x + w > this._w - 3 || y < 3 || y + h > this._h - 3) continue;
-            if (used.some((u) => x < u.x + u.w + 1 && u.x < x + w + 1 && y < u.y + u.h && u.y < y + h)) continue;
+            if (!r.schild && used.some((u) => x < u.x + u.w + 1 && u.x < x + w + 1 && y < u.y + u.h && u.y < y + h)) continue;
             r.spotNow = k; hit = { x: p[0], y, w, h, size, sub, lines }; used.push({ x, y, w, h }); break search;
           }
         }
         if (!hit) continue; // kein Platz: Der Name erscheint beim Heranzoomen
+        r.box = hit;
+        if (this._werk?.kind === "stuff" && !this._werk.look) { const w = hit.w + 14, h = hit.h + 8; g.globalAlpha = 1; g.beginPath(); g.roundRect(hit.x - w / 2, hit.y - 4, w, h, 9); g.fillStyle = this._werk.drag?.r === r ? "rgba(255,200,113,.55)" : day ? "rgba(255,255,255,.45)" : "rgba(16,26,36,.5)"; g.fill(); g.lineWidth = 1.5; g.setLineDash([4, 4]); g.strokeStyle = "#ffc871"; g.stroke(); g.setLineDash([]); }
         g.globalAlpha = r.vis ?? 1;
         const write = (t, y, font, col) => { g.font = font; g.lineWidth = 3.5; g.strokeStyle = day ? "rgba(255,255,255,.8)" : "rgba(8,10,16,.78)"; g.strokeText(t, hit.x, y); g.fillStyle = col; g.fillText(t, hit.x, y); };
         let y = hit.y + (hit.size + 2) / 2;
@@ -5168,7 +5262,10 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
             for (const [id, name] of r.power ?? []) {
               if (skip.has(id) || seen.has(id)) continue; seen.add(id);
               const w = wattOf(this._hass, id) ?? 0, m = (f.marks ?? []).find((q) => q.power === id);
-              if (m) line(`v/${id}`, name, w, f, [m.x, f.elevation + Math.min(m.y ?? markHeight(this._hass, m.id), 1.4), m.z]); else { rest += w; some = true; }
+              if (m) line(`v/${id}`, name, w, f, [m.x, f.elevation + Math.min(m.y ?? markHeight(this._hass, m.id), 1.4), m.z]); else {
+                const s = f.spots.find((q) => q.power === id && inside([q.x, q.z], r.pts));
+                if (s) line(`v/${id}`, name, w, f, [s.x, f.elevation + clamp(s.y ?? 0.3, 0.1, 2.2), s.z]); else { rest += w; some = true; }
+              }
             }
             // Was nicht im Plan steht, wird je Raum zusammengefasst
             if (some && r.mid) line(`r/${r.id ?? r.label}`, `${r.label}, übrige Geräte`, rest, f, [r.mid[0], f.elevation + 0.3, r.mid[1]]);
@@ -5311,7 +5408,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (g.kind === "neu") own.splice(i, 0, g.m.map(mm));
         E.pt = i; E.drag = { kind: "pt", i, y: g.y, neu: g.kind === "neu" }; this._editPanel(); this._fx(); return true;
       }
-      const m = this._docItem(); if (!m || (E.look && !m.entity_id)) return false;
+      const m = this._docItem(), name = E.kind === "stuff" && !E.look && !g && this._floor.rooms.find((r) => r.box && Math.abs(p[0] - r.box.x) < r.box.w / 2 + 8 && p[1] > r.box.y - 7 && p[1] < r.box.y + r.box.h + 7);
+      if (name && !(m && this._under(p).some((h) => h.id === m.id))) { const q = this._ground(...p, 0.05), c = this._ground(name.box.x, name.box.y + name.box.h / 2, 0.05); E.drag = { kind: "name", r: name, dx: c[0] - q[0], dz: c[1] - q[1], from: p, tap: true }; return true; }
+      if (!m || (E.look && !m.entity_id)) return false;
       if (g) { E.drag = { kind: g.kind, p, y0: this._baseOf(m), n0: m.neigung ?? 0, per: Math.max(18, Math.abs(this._pt(m.x, this._baseOf(m) + 1, m.z)[1] - this._pt(m.x, this._baseOf(m), m.z)[1])), y: g.y }; return true; }
       const hit = this._under(p).find((h) => h.id === m.id); if (!hit) return false;
       const y = this._baseOf(m) + (isLamp(m) || m.entity_id ? 0 : Math.min(m.h, 1) / 2), q = this._ground(...p, y); E.drag = { kind: "zieh", y, dx: m.x - q[0], dz: m.z - q[1], from: p, tap: true }; return true;
@@ -5323,6 +5422,10 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const v = D.kind === "hub" ? live.zaehlerplatz : live.leitungen[E.key][D.i], q = this._wires().find((w) => w.key === E.key), all = q ? [q.from, ...q.mid, q.to] : [], near = D.kind === "hub" ? [] : [all[D.i], all[D.i + 2]].filter(Boolean);
         v[0] = mm(near.find((n) => Math.abs(n[0] - x) < 0.14)?.[0] ?? Math.round(x * 20) / 20); v[2] = mm(near.find((n) => Math.abs(n[2] - z) < 0.14)?.[2] ?? Math.round(z * 20) / 20);
         if (D.kind === "hub") this._live.hub = [...v]; D.moved = true; return this._fx();
+      }
+      if (D.kind === "name") {
+        if (D.tap && Math.hypot(p[0] - D.from[0], p[1] - D.from[1]) < 6) return; D.tap = false; const [x, z] = this._ground(...p, 0.05), r = this._docFloor().rooms.find((q) => q.id === D.r.id); if (!r || Math.abs(x) > 500 || Math.abs(z) > 500) return;
+        r.schild = D.r.schild = [cm(x + D.dx), cm(z + D.dz)]; D.r.spotNow = 0; D.moved = true; return this._frame();
       }
       const m = this._docItem(); if (!m) return;
       if (D.kind === "zieh") { if (D.tap && Math.hypot(p[0] - D.from[0], p[1] - D.from[1]) < 6) return; D.tap = false; const [x, z] = this._ground(...p, D.y); if (Math.abs(x) > 500) return; m.x = cm(Math.round((x + D.dx) * 50) / 50); m.z = cm(Math.round((z + D.dz) * 50) / 50); }
@@ -5391,7 +5494,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this._editSync = () => syncs.forEach((f) => f());
       if (E.kind === "stuff") {
         const m = this._docItem(), r = row();
-        if (!m) { hint.textContent = "Tippe auf ein Möbel, eine Lampe oder ein Gerät. Liegt etwas darunter, tippe auf „Nächstes dahinter“."; r.append(undo); out.push(r); }
+        if (!m) { hint.textContent = "Tippe auf ein Möbel, eine Lampe oder ein Gerät. Liegt etwas darunter, tippe auf „Nächstes dahinter“. Raumnamen mit gestricheltem Rand kannst du verschieben."; r.append(undo); out.push(r); }
         else {
           const dev = m.entity_id; hint.textContent = dev ? `${titleOf(this._hass.states[dev])}: ziehen zum Verschieben.` : `${m.type === "model" || !isLamp(m) ? nameOf(m) : `${this._hass.states[m.entity]?.attributes.friendly_name ?? ""} ${nameOf(m)}`.trim()}: ziehen zum Verschieben.`;
           if (!dev) rule("Drehen", 0, 359, 1, () => m.rotation ?? 0, (v) => (m.rotation = v), "°"); rule("Höhe", 0, 2.6, 0.01, () => this._baseOf(m), (v) => this._lift(m, v), "cm");

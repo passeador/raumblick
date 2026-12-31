@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.11.0";
+  const VERSION = "6.12.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -195,7 +195,7 @@
       else if(vc.a<5.5){ float i=floor(vp.y/.15), r=fract(sin(i*12.9898)*43758.5), z=clamp(1.3-fwidth(vp.y)/.07,0.,1.); b*=1.+z*(.16*(r-.5)+.05*sin(h*2.3+r*40.)*sin(vp.y*80.+r*9.)); b*=1.-(.12+.43*z)*seam(vp.y,.15); }
       else { float i=floor(vp.y/.083), x=h+mod(i,2.)*.125, r=fract(sin(i*12.9898+floor(x/.25)*78.233)*43758.5), z=clamp(1.3-fwidth(h)/.05,0.,1.); b=mix(b*(1.+z*.34*(r-.5)),mix(b,vec3(dot(b,vec3(.333))),.6)*1.25,z*.7*max(seam(vp.y,.083),seam(x,.25))); }
     }
-    else if(vc.a>2.5&&vc.a<3.5) b=texture(tex,vc.rg).rgb; else if(vc.a>1.5&&vc.a<2.5){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
+    else if(vc.a>8.5){ b=texture(tex,vc.rg).rgb; if(vc.a>9.25) b=b*.5+vec3(.3,.34,.42); } else if(vc.a>2.5&&vc.a<3.5) b=texture(tex,vc.rg).rgb; else if(vc.a>1.5&&vc.a<2.5){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
     float far=1./gl_FragCoord.w, mist=fog.a>0.?1.-exp(-pow(far*fog.a,2.)):0.;
     if(glow>0.){ o=vec4(b,alpha*(1.-mist)); return; }
     vec3 N=normalize(vn); if(snow>0.&&vg>-1.5) b=mix(b,vec3(.95,.97,1.),snow*smoothstep(.55,.9,N.y));
@@ -205,7 +205,7 @@
       if(abs(lg[i]-vg)>.002){ if(vg<0.||q>90.) continue; v=texture(mask,vec3((vp.xz+N.xz*.14-mb.xy)*mb.zw,ll[i])).r; if(abs(floor(lg[i])-floor(vg))<.5) v=mix(.22,1.,v); if(v<.01) continue; }
       float w=.3+.7*max(dot(N,normalize(d)),0.); L+=lc[i]*v*w/(1.+.42*q); }
     vec3 e=b*L;
-    if(vc.a>6.5){ float g=clamp((vc.a-7.)/.9,0.,1.); vec3 V=normalize(eye-vp); if(dot(N,V)<0.) N=-N; float f=.045+.955*pow(1.-max(dot(N,V),0.),5.); vec3 r=reflect(-V,N); float up2=smoothstep(-.15,.55,r.y); vec3 env=mix(vec3(.16,.15,.14),mix(vec3(.62,.68,.75),vec3(1.05,1.1,1.18),smoothstep(.2,.9,r.y)),up2)*(ambient*.55+sun.w*.9);
+    if(vc.a>6.5){ float g=vc.a>8.5?vc.b:clamp((vc.a-7.)/.9,0.,1.); vec3 V=normalize(eye-vp); if(dot(N,V)<0.) N=-N; float f=.045+.955*pow(1.-max(dot(N,V),0.),5.); vec3 r=reflect(-V,N); float up2=smoothstep(-.15,.55,r.y); vec3 env=mix(vec3(.16,.15,.14),mix(vec3(.62,.68,.75),vec3(1.05,1.1,1.18),smoothstep(.2,.9,r.y)),up2)*(ambient*.55+sun.w*.9);
       e+=env*f*g*g*1.5+vec3(1.,.96,.88)*sun.w*g*g*2.2*pow(max(dot(r,sun.xyz),0.),90.); for(int i=0;i<count;i++){ if(abs(floor(lg[i])-floor(vg))>.5) continue; e+=lc[i]*g*g*.35*pow(max(dot(r,normalize(lp[i]-vp)),0.),60.); } }
     if(paper.r<0.) e*=dim; vec3 q=1.-exp(-e*1.35); if(paper.r>=0.) q=mix(paper,q,dim); q=mix(q,fog.rgb,mist); o=vec4(q,alpha);
   }`;
@@ -298,6 +298,7 @@
       if (data instanceof Uint8Array) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
       else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data); gl.generateMipmap(gl.TEXTURE_2D); }
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, data instanceof Uint8Array ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
+      { const ani = gl.getExtension("EXT_texture_filter_anisotropic"); if (ani) gl.texParameteri(gl.TEXTURE_2D, ani.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return t;
     }
@@ -435,10 +436,12 @@
     /** Eingelesenes 3D-Modell, auf die Maße des Möbels gebracht. */
     /** Zeichnet ein eigenes Modell; false, wenn diese Fassung der Karte es nicht lesen kann. */
     model(m) {
-      try { if ((m.modell.v ?? 1) > 2) throw new Error("neueres Format"); unpackModel(m.modell); } catch (err) { console.warn("Raumblick: Modell übersprungen.", err); this.broken = true; return false; }
-      const { p, c, idx, vn, fn, lines, fine, tint, pal } = unpackModel(m.modell), { o } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), lc = hex(this.st.line), neon = this.st === STYLES.neon, body = hex(this.st.tone.pale);
+      try { if ((m.modell.v ?? 1) > 3) throw new Error("neueres Format"); unpackModel(m.modell); } catch (err) { console.warn("Raumblick: Modell übersprungen.", err); this.broken = true; return false; }
+      const { p, c, idx, vn, fn, lines, fine, tint, pal, uv, sheen } = unpackModel(m.modell), { o } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), lc = hex(this.st.line), neon = this.st === STYLES.neon, body = hex(this.st.tone.pale);
       const at = (i) => { const x = (p[i * 3] / 32767) * (m.w / 2), y = ((p[i * 3 + 1] / 32767 + 1) * m.h) / 2, z = (p[i * 3 + 2] / 32767) * (m.d / 2); return [o.x + x * co - z * si, o.y + y, o.z + x * si + z * co]; };
       const real = (v) => { const x = v[0] / m.w, y = (v[1] / m.h) * 0.5 * 2, z = v[2] / m.d, k = Math.hypot(x, y, z) || 1; return [(x * co - z * si) / k, y / k, (x * si + z * co) / k]; };
+      // Ein Modell mit Bild braucht ein eigenes Stück, weil je Stück nur ein Bild gezeichnet werden kann
+      if (uv && !this.own) { const { t, l, ...info } = this.now; void t; void l; this.part({ ...info, url: m.modell.x }); }
       if (fine) {
         // Viele Dreiecke: einmal ausrechnen und behalten, solange Platz und Stil gleich bleiben
         const key = [o.x, o.y, o.z, o.rot, m.w, m.h, m.d, neon, this.group, this.own ?? ""].join(), cache = (this.fine ??= new Map()), kept = cache.get(m.modell);
@@ -446,8 +449,8 @@
         if (!data) {
           const out = new Float32Array(idx.length * 11), P = new Float32Array(p.length); for (let i = 0; i < p.length / 3; i++) P.set(at(i), i * 3);
           for (let t = 0, w = 0; t < idx.length; t += 3) {
-            const f = fn[t / 3], fr = real(f), q = tint[t / 3] * 4, rgb = this.own ?? [0, 1, 2].map((n) => { const v = pal[q + n] / 255; return neon ? v * 0.5 + body[n] * 0.4 : v; }), mat = 7 + (pal[q + 3] / 255) * 0.9;
-            for (let j = 0; j < 3; j++) { const i = idx[t + j] * 3, l = Math.hypot(vn[i], vn[i + 1], vn[i + 2]) || 1, soft = (vn[i] * f[0] + vn[i + 1] * f[1] + vn[i + 2] * f[2]) / l > 0.72, N = soft ? real([vn[i], vn[i + 1], vn[i + 2]]) : fr; out[w++] = P[i]; out[w++] = P[i + 1]; out[w++] = P[i + 2]; out[w++] = N[0]; out[w++] = N[1]; out[w++] = N[2]; out[w++] = rgb[0]; out[w++] = rgb[1]; out[w++] = rgb[2]; out[w++] = mat; out[w++] = this.group; }
+            const f = fn[t / 3], fr = real(f), q = uv ? 0 : tint[t / 3] * 4, rgb = uv ? this.own : this.own ?? [0, 1, 2].map((n) => { const v = pal[q + n] / 255; return neon ? v * 0.5 + body[n] * 0.4 : v; }), mat = uv ? (this.own ? 7.35 : neon ? 9.5 : 9) : 7 + (pal[q + 3] / 255) * 0.9;
+            for (let j = 0; j < 3; j++) { const i = idx[t + j] * 3, l = Math.hypot(vn[i], vn[i + 1], vn[i + 2]) || 1, soft = (vn[i] * f[0] + vn[i + 1] * f[1] + vn[i + 2] * f[2]) / l > 0.72, N = soft ? real([vn[i], vn[i + 1], vn[i + 2]]) : fr; out[w++] = P[i]; out[w++] = P[i + 1]; out[w++] = P[i + 2]; out[w++] = N[0]; out[w++] = N[1]; out[w++] = N[2]; if (rgb) { out[w++] = rgb[0]; out[w++] = rgb[1]; out[w++] = rgb[2]; } else { const e = idx[t + j]; out[w++] = uv[e * 2] / 65535; out[w++] = uv[e * 2 + 1] / 65535; out[w++] = sheen[e] / 255; } out[w++] = mat; out[w++] = this.group; }
           }
           data = out; cache.set(m.modell, { key, data }); if (cache.size > 24) cache.delete(cache.keys().next().value);
         }
@@ -852,7 +855,7 @@
   }
 
   /** Liest ein glTF-Modell: Dreiecke in Metern mit einer Farbe je Ecke. `load` holt Dateien, auf die es verweist. */
-  async function readModel(json, bin, load, tinted = false) {
+  async function readModel(json, bin, load, tinted = false, most = 1024) {
     if (json.extensionsRequired?.some((x) => /draco|meshopt/i.test(x))) throw new Error("Dieses Modell ist komprimiert gespeichert (Draco oder Meshopt). Lade es ohne Komprimierung herunter.");
     const uri = async (u) => (/^data:/.test(u) ? (await fetch(u)).arrayBuffer() : load ? load(decodeURIComponent(u)) : Promise.reject(new Error("Das Modell besteht aus mehreren Dateien. Lade es als GLB herunter.")));
     const buffers = await Promise.all((json.buffers ?? []).map((b, i) => (b.uri ? uri(b.uri) : i === 0 && bin ? bin : Promise.reject(new Error("Im Modell fehlen Daten.")))));
@@ -864,21 +867,22 @@
       for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) out[k * n + c] = dv[get](from + k * step + c * T.BYTES_PER_ELEMENT, true) / (a.normalized ? max : 1);
       return { n, v: out };
     };
-    const pictures = new Map(), picture = async (ti) => {
+    const pictures = new Map(), picture = async (ti, max = 512) => {
       const src = json.textures?.[ti]?.source ?? json.textures?.[ti]?.extensions?.EXT_texture_webp?.source, im = json.images?.[src];
       if (!im) return null;
-      if (!pictures.has(src)) pictures.set(src, (async () => {
+      const id = `${src}/${max}`;
+      if (!pictures.has(id)) pictures.set(id, (async () => {
         try {
           const bv = im.bufferView !== undefined && json.bufferViews[im.bufferView], data = bv ? buffers[bv.buffer].slice(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength) : await uri(im.uri);
-          const bmp = await createImageBitmap(new Blob([data], { type: im.mimeType ?? (/\.png$/i.test(im.uri ?? "") ? "image/png" : "image/jpeg") })), c = document.createElement("canvas"), k = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+          const bmp = await createImageBitmap(new Blob([data], { type: im.mimeType ?? (/\.png$/i.test(im.uri ?? "") ? "image/png" : "image/jpeg") })), c = document.createElement("canvas"), k = Math.min(1, max / Math.max(bmp.width, bmp.height));
           c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
           const g = c.getContext("2d"); g.drawImage(bmp, 0, 0, c.width, c.height);
-          return g.getImageData(0, 0, c.width, c.height);
+          return Object.assign(g.getImageData(0, 0, c.width, c.height), { cv: c });
         } catch { return null; }
       })());
-      return pictures.get(src);
+      return pictures.get(id);
     };
-    const lin = (v) => clamp(v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055, 0, 1), pos = [], col = [], gloss = [];
+    const lin = (v) => clamp(v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055, 0, 1), pos = [], col = [], gloss = [], maps = [], uvs = [], which = [], sheen = [];
     const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
     const local = (n) => { if (n.matrix) return n.matrix; const [x, y, z, w] = n.rotation ?? [0, 0, 0, 1], [a, b, c] = n.scale ?? [1, 1, 1], t = n.translation ?? [0, 0, 0]; return [(1 - 2 * (y * y + z * z)) * a, 2 * (x * y + z * w) * a, 2 * (x * z - y * w) * a, 0, 2 * (x * y - z * w) * b, (1 - 2 * (x * x + z * z)) * b, 2 * (y * z + x * w) * b, 0, 2 * (x * z + y * w) * c, 2 * (y * z - x * w) * c, (1 - 2 * (x * x + y * y)) * c, 0, ...t, 1]; };
     const visit = async (i, parent) => {
@@ -887,11 +891,15 @@
         if ((prim.mode ?? 4) !== 4 || prim.attributes.POSITION === undefined) continue;
         const p = read(prim.attributes.POSITION), idx = prim.indices !== undefined ? read(prim.indices).v : null, mat = json.materials?.[prim.material] ?? {}, pbr = mat.pbrMetallicRoughness ?? {}, alt = mat.extensions?.KHR_materials_pbrSpecularGlossiness;
         const f = pbr.baseColorFactor ?? alt?.diffuseFactor ?? [0.8, 0.8, 0.8, 1], base = json.materials?.[prim.material] && !pbr.baseColorFactor && !alt?.diffuseFactor ? [1, 1, 1] : f, ref = pbr.baseColorTexture ?? alt?.diffuseTexture;
-        const img = ref ? await picture(ref.index) : null, uv = ref && prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`] !== undefined ? read(prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`]).v : null, vc = prim.attributes.COLOR_0 !== undefined ? read(prim.attributes.COLOR_0) : null, count = idx ? idx.length : p.v.length / 3;
+        const img = ref ? await picture(ref.index, most) : null, rt = pbr.metallicRoughnessTexture, rimg = rt ? await picture(rt.index) : null, uv = ref && prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`] !== undefined ? read(prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`]).v : null, vc = prim.attributes.COLOR_0 !== undefined ? read(prim.attributes.COLOR_0) : null, count = idx ? idx.length : p.v.length / 3;
         const clear = mat.extensions?.KHR_materials_transmission?.transmissionFactor > 0.3 || (mat.alphaMode === "BLEND" && (f[3] ?? 1) < 0.8), rough = pbr.roughnessFactor ?? 1, coat = mat.extensions?.KHR_materials_clearcoat?.clearcoatFactor ?? 0, shine = clear ? 1 : clamp(Math.max(1.05 - rough * 1.25, coat), 0, 1);
+        // Das aufgeklebte Bild behalten: Nummer des Bildes und Lage jeder Ecke darin
+        let map = -1; if (img && uv && !clear) { const tone = base.slice(0, 3).map(lin), key = `${ref.index}|${tone}`; map = maps.findIndex((m) => m.key === key); if (map < 0) map = maps.push({ key, tone, cv: img.cv }) - 1; }
         for (let k = 0; k + 2 < count; k += 3) {
           gloss.push(shine);
           const t = [0, 1, 2].map((j) => (idx ? idx[k + j] : k + j)), cu = uv && [0, 1].map((c) => (uv[t[0] * 2 + c] + uv[t[1] * 2 + c] + uv[t[2] * 2 + c]) / 3);
+          { const off = cu && cu.map(Math.floor), flat = map >= 0 ? t.flatMap((j) => [uv[j * 2] - off[0], uv[j * 2 + 1] - off[1]]) : null, ok = flat?.every((v) => v > -0.004 && v < 1.004); which.push(ok ? map : -1); for (let q = 0; q < 6; q++) uvs.push(ok ? clamp(flat[q], 0, 1) : 0);
+            for (const j of t) sheen.push(rimg && uv ? clamp(1.05 - 1.25 * rough * (rimg.data[(Math.min(rimg.height - 1, ((uv[j * 2 + 1] - Math.floor(uv[j * 2 + 1])) * rimg.height) | 0) * rimg.width + Math.min(rimg.width - 1, ((uv[j * 2] - Math.floor(uv[j * 2])) * rimg.width) | 0)) * 4 + 1] / 255), 0, 1) : shine); }
           for (const j of t) {
             const [x, y, z] = [p.v[j * 3], p.v[j * 3 + 1], p.v[j * 3 + 2]];
             pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
@@ -914,7 +922,7 @@
     const roots = json.scenes?.[json.scene ?? 0]?.nodes ?? json.nodes?.map((_, i) => i) ?? [];
     for (const r of roots) await visit(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     if (!pos.length) throw new Error("In der Datei steckt kein sichtbares Modell.");
-    return { pos, col, gloss };
+    return { pos, col, gloss, maps, uvs, which, sheen };
   }
 
   /**
@@ -1037,6 +1045,69 @@
     return { size, tris: out.C.length, data: { v: 2, p: b64(new Uint8Array(p.buffer)), i: b64(new Uint8Array(Uint16Array.from(out.T, (v) => use.get(v)).buffer)), t: b64(Uint8Array.from(out.C)), k: b64(k4) } };
   }
 
+  /** Lohnt es sich, das aufgeklebte Bild zu behalten? Ja, sobald es einen spürbaren Teil des Modells bedeckt. */
+  const pictured = (raw) => { let n = 0; for (const w of raw.which ?? []) if (w >= 0) n++; return n > (raw.which?.length ?? 0) * 0.25; };
+
+  /** Modell mit aufgeklebtem Bild (Meshy, Scans, Spiele): Form vereinfachen, Bild behalten. */
+  function skinModel({ pos, col, maps, uvs, which, sheen }, most = 32000, S = 2048, heavy = 9e5) {
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { const k = i % 3; if (pos[i] < lo[k]) lo[k] = pos[i]; if (pos[i] > hi[k]) hi[k] = pos[i]; }
+    const size = hi.map((v, k) => Math.max(1e-6, v - lo[k])), big = Math.max(...size), n = pos.length / 9, seen = seenFrom(pos, lo, big, size);
+    const cell = (i, res) => { const f = res / big; return Math.round((pos[i * 3] - lo[0]) * f) * 1073741824 + Math.round((pos[i * 3 + 1] - lo[1]) * f) * 32768 + Math.round((pos[i * 3 + 2] - lo[2]) * f); };
+    let keep = null; if (seen) { const near = new Set(); for (let t = 0; t < n; t++) if (seen[t]) for (let j = 0; j < 3; j++) near.add(cell(t * 3 + j, 1200)); keep = new Uint8Array(n); for (let t = 0; t < n; t++) keep[t] = seen[t] || [0, 1, 2].every((j) => near.has(cell(t * 3 + j, 1200))) ? 1 : 0; }
+    // Einfarbige Teile bekommen ein Feld in einer kleinen Farbtafel neben den Bildern
+    const cn = new Uint32Array(n), count = new Map(); for (let t = 0; t < n; t++) if (which[t] < 0 && !(keep && !keep[t])) { let q = 0; for (let k = 0; k < 3; k++) q = q * 32 + Math.min(31, Math.round(((col[t * 9 + k] + col[t * 9 + 3 + k] + col[t * 9 + 6 + k]) / 3) * 31)); cn[t] = q; count.set(q, (count.get(q) ?? 0) + 1); }
+    const rgb = (q) => [(q >> 10) & 31, (q >> 5) & 31, q & 31], pal = [...count].sort((a, b) => b[1] - a[1]).slice(0, 256).map(([q]) => q), slot = new Map(pal.map((q, i) => [q, i])); for (const q of count.keys()) if (!slot.has(q)) { const v = rgb(q); let b = 0, d = 1e9; pal.forEach((w, i) => { const c = rgb(w), e = (v[0] - c[0]) ** 2 + (v[1] - c[1]) ** 2 + (v[2] - c[2]) ** 2; if (e < d) { d = e; b = i; } }); slot.set(q, b); }
+    const used = [...new Set(which.filter((w, t) => w >= 0 && !(keep && !keep[t])))], fields = used.length + (pal.length ? 1 : 0), g = Math.ceil(Math.sqrt(fields)), place = new Map(used.map((w, i) => [w, [(i % g) / g, Math.floor(i / g) / g]])), pc = [((fields - 1) % g) / g, Math.floor((fields - 1) / g) / g];
+    const U = new Float32Array(n * 6); for (let t = 0; t < n; t++) for (let j = 0; j < 3; j++) { if (which[t] >= 0) { const o = place.get(which[t]) ?? [0, 0]; U[t * 6 + j * 2] = o[0] + uvs[t * 6 + j * 2] / g; U[t * 6 + j * 2 + 1] = o[1] + uvs[t * 6 + j * 2 + 1] / g; } else { const i = slot.get(cn[t]) ?? 0; U[t * 6 + j * 2] = pc[0] + ((i % 16) + 0.5) / 16 / g; U[t * 6 + j * 2 + 1] = pc[1] + (Math.floor(i / 16) + 0.5) / 16 / g; } }
+    // Punkte verschweißen und zusammenhängende Bildstücke finden
+    const ids = new Map(), P = [], T = [], src = [], cu = new Map(), up = [], root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, first = [];
+    for (let t = 0; t < n; t++) {
+      if (keep && !keep[t]) continue;
+      const v = [0, 1, 2].map((j) => { const i = t * 3 + j, key = cell(i, 9000); let id = ids.get(key); if (id === undefined) { ids.set(key, (id = P.length / 3)); for (let k = 0; k < 3; k++) P.push((pos[i * 3 + k] - lo[k]) / big); } return id; });
+      if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) continue;
+      const c = v.map((id, j) => { const key = `${id}/${which[t] < 0 ? "p" + slot.get(cn[t]) : Math.round(U[t * 6 + j * 2] * 8192) + "/" + Math.round(U[t * 6 + j * 2 + 1] * 8192)}`; let q = cu.get(key); if (q === undefined) { cu.set(key, (q = up.length)); up.push(q); } return q; });
+      const a = root(c[0]); up[root(c[1])] = a; up[root(c[2])] = a; T.push(...v); src.push(t); first.push(c[0]);
+    }
+    const C = first.map(root), pp = Float64Array.from(P), org = Float64Array.from(P), T0 = Int32Array.from(T);
+    let goal = most, out = { T, C }, use = null;
+    for (let i = 0; i < 6; i++) {
+      if (out.T.length / 3 > goal) out = decimate(pp, Int32Array.from(out.T), Int32Array.from(out.C), goal);
+      use = new Map(); out.T.forEach((v, k) => { const key = v * 4194304 + out.C[(k / 3) | 0]; if (!use.has(key)) use.set(key, use.size); });
+      if (use.size < 65000) break;
+      goal = Math.min(goal, out.T.length / 3) * 0.75;
+    }
+    if (use.size >= 65536) throw new Error("Das Modell ist zu zerklüftet. Exportiere es mit weniger Dreiecken (bei Meshy: „Remesh“).");
+    // Lage im Bild neu bestimmen: nächster Punkt auf der ursprünglichen Oberfläche desselben Bildstücks
+    const G = 96, grid = new Map(), gk = (x, y, z, c) => ((x + 2) * 128 + y + 2) * 128 + z + 2 + c * 2097152;
+    for (let t = 0; t < C.length; t++) { const q = [0, 1, 2].map((k) => { const v = [0, 1, 2].map((j) => org[T0[t * 3 + j] * 3 + k] * G); return [Math.floor(Math.min(...v)), Math.floor(Math.max(...v))]; }); for (let x = q[0][0]; x <= q[0][1]; x++) for (let y = q[1][0]; y <= q[1][1]; y++) for (let z = q[2][0]; z <= q[2][1]; z++) { const k = gk(x, y, z, C[t]), l = grid.get(k); l ? l.push(t) : grid.set(k, [t]); } }
+    const by = new Map(); C.forEach((c, t) => { const l = by.get(c); l ? l.push(t) : by.set(c, [t]); });
+    const closest = (p, t) => {
+      const [a, b, c] = [0, 1, 2].map((j) => { const o = T0[t * 3 + j] * 3; return [org[o], org[o + 1], org[o + 2]]; }), sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+      const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap), bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp), cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp), vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4; let v, w;
+      if (d1 <= 0 && d2 <= 0) v = w = 0; else if (d3 >= 0 && d4 <= d3) { v = 1; w = 0; } else if (vc <= 0 && d1 >= 0 && d3 <= 0) { v = d1 / (d1 - d3); w = 0; } else if (d6 >= 0 && d5 <= d6) { v = 0; w = 1; } else if (vb <= 0 && d2 >= 0 && d6 <= 0) { v = 0; w = d2 / (d2 - d6); } else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / (d4 - d3 + d5 - d6); v = 1 - w; } else { const k = va + vb + vc || 1; v = vb / k; w = vc / k; }
+      const e = Math.hypot(a[0] + ab[0] * v + ac[0] * w - p[0], a[1] + ab[1] * v + ac[1] * w - p[1], a[2] + ab[2] * v + ac[2] * w - p[2]); return [e, 1 - v - w, v, w];
+    };
+    const p = new Int16Array(use.size * 3), u = new Uint16Array(use.size * 2), sh = new Uint8Array(use.size), clip = (v) => Math.round(clamp(v, -1, 1) * 32767);
+    for (const [key, i] of use) {
+      const c = key % 4194304, v = Math.floor(key / 4194304), q = [pp[v * 3], pp[v * 3 + 1], pp[v * 3 + 2]]; for (let k = 0; k < 3; k++) p[i * 3 + k] = clip(((q[k] * big) / size[k]) * 2 - 1);
+      let best = null, bt = 0; const test = (t) => { const r = closest(q, t); if (!best || r[0] < best[0]) { best = r; bt = t; } }, all = by.get(c);
+      if (all.length < 40) all.forEach(test); else { const [x, y, z] = q.map((n) => Math.floor(n * G)); for (let r = 0; r < 5 && !(best && best[0] * G < r - 0.0); r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) for (let dz = -r; dz <= r; dz++) if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) === r) grid.get(gk(x + dx, y + dy, z + dz, c))?.forEach(test); if (!best) all.forEach(test); }
+      const s = src[bt]; for (let k = 0; k < 2; k++) u[i * 2 + k] = Math.round(clamp(U[s * 6 + k] * best[1] + U[s * 6 + 2 + k] * best[2] + U[s * 6 + 4 + k] * best[3], 0, 1) * 65535);
+      sh[i] = Math.round((sheen[s * 3] * best[1] + sheen[s * 3 + 1] * best[2] + sheen[s * 3 + 2] * best[3]) * 255);
+    }
+    // Bilder zusammensetzen; Lücken dazwischen mit den Nachbarfarben füllen, sonst laufen helle Säume hinein
+    const paint = (S) => {
+      const mk = (w) => { const c = document.createElement("canvas"); c.width = c.height = w; return c; }, sheet = mk(S), sg = sheet.getContext("2d"), f = S / g;
+      used.forEach((w) => { const m = maps[w], [x, y] = place.get(w); sg.drawImage(m.cv, x * S, y * S, f, f); if (m.tone.some((v) => v < 0.995)) { sg.globalCompositeOperation = "multiply"; sg.fillStyle = `rgb(${m.tone.map((v) => Math.round(v * 255))})`; sg.fillRect(x * S, y * S, f, f); sg.globalCompositeOperation = "source-over"; } });
+      const cut = mk(S), cg = cut.getContext("2d"); cg.lineWidth = 1; cg.beginPath(); let batch = 0; const flush = () => { cg.fill("nonzero"); cg.stroke(); cg.beginPath(); batch = 0; }; for (const t of src) if (which[t] >= 0) { if (++batch > 200) flush(); cg.moveTo(U[t * 6] * S, U[t * 6 + 1] * S); cg.lineTo(U[t * 6 + 2] * S, U[t * 6 + 3] * S); cg.lineTo(U[t * 6 + 4] * S, U[t * 6 + 5] * S); cg.closePath(); } flush(); cg.globalCompositeOperation = "source-in"; cg.drawImage(sheet, 0, 0);
+      const all = mk(S), ag = all.getContext("2d"); ag.drawImage(cut, 0, 0); ag.globalCompositeOperation = "destination-over"; let low = cut; for (let w = S / 2; w >= 1; w /= 2) { const c = mk(w); c.getContext("2d").drawImage(low, 0, 0, w, w); low = c; ag.drawImage(c, 0, 0, S, S); if (w <= S / 8) ag.drawImage(c, 0, 0, S, S); }
+      ag.globalCompositeOperation = "source-over"; if (pal.length) pal.forEach((q, i) => { ag.fillStyle = `rgb(${rgb(q).map((v) => Math.round((v / 31) * 255))})`; ag.fillRect(pc[0] * S + ((i % 16) * f) / 16, pc[1] * S + (Math.floor(i / 16) * f) / 16, f / 16 + 1, f / 16 + 1); });
+      let url = all.toDataURL("image/webp", 0.82); if (!/^data:image\/webp/.test(url)) url = all.toDataURL("image/jpeg", 0.8); return url;
+    };
+    let x = paint(S); for (let w = S; x.length > heavy && w > 512; ) x = paint((w /= 2));
+    return { size, tris: out.C.length, data: { v: 3, p: b64(new Uint8Array(p.buffer)), u: b64(new Uint8Array(u.buffer)), g: b64(sh), i: b64(new Uint8Array(Uint16Array.from(out.T, (v, k) => use.get(v * 4194304 + out.C[(k / 3) | 0])).buffer)), x } };
+  }
+
   /** Fasst nahe Punkte zusammen, bis höchstens `most` Dreiecke übrig sind, und packt das Ergebnis kompakt. */
   function shrinkModel({ pos, col }, most = 5000) {
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], N = pos.length / 3;
@@ -1066,15 +1137,18 @@
   /** Entpackt ein gespeichertes Modell: Dreiecke mit weichen oder harten Kanten und die sichtbaren Kantenlinien. */
   function unpackModel(d) {
     if (unpacked.has(d)) return unpacked.get(d);
-    const fine = d.v === 2, p = new Int16Array(unb64(d.p).buffer), c = fine ? null : unb64(d.c), idx = new Uint16Array(unb64(d.i).buffer), n = p.length / 3, vn = new Float32Array(n * 3), fn = [], edges = new Map(), lines = [];
+    const skin = d.v === 3, fine = d.v === 2 || skin, p = new Int16Array(unb64(d.p).buffer), c = fine ? null : unb64(d.c), idx = new Uint16Array(unb64(d.i).buffer), n = p.length / 3, vn = new Float32Array(n * 3), fn = [], edges = new Map(), lines = [], one = new Uint32Array(n);
+    // An den Nähten des Bildes liegen Punkte doppelt: für weiche Kanten zählen sie als einer
+    if (skin) { const at = new Map(); for (let i = 0; i < n; i++) { const k = (p[i * 3] + 32768) * 4294967296 + (p[i * 3 + 1] + 32768) * 65536 + p[i * 3 + 2] + 32768; if (!at.has(k)) at.set(k, i); one[i] = at.get(k); } } else for (let i = 0; i < n; i++) one[i] = i;
     for (let t = 0; t < idx.length; t += 3) {
       const [a, b, q] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3], u = [0, 1, 2].map((k) => p[b + k] - p[a + k]), v = [0, 1, 2].map((k) => p[q + k] - p[a + k]), f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], len = Math.hypot(...f) || 1;
-      for (const o of [a, b, q]) for (let k = 0; k < 3; k++) vn[o + k] += f[k] / 1e6;
+      for (const o of [a, b, q]) for (let k = 0; k < 3; k++) vn[one[o / 3] * 3 + k] += f[k] / 1e6;
       fn.push(f.map((x) => x / len));
-      for (const [i, j] of [[idx[t], idx[t + 1]], [idx[t + 1], idx[t + 2]], [idx[t + 2], idx[t]]]) { const key = i < j ? i * 65536 + j : j * 65536 + i, e = edges.get(key); e ? e.push(t / 3) : edges.set(key, [t / 3]); }
+      for (const [i, j] of [[one[idx[t]], one[idx[t + 1]]], [one[idx[t + 1]], one[idx[t + 2]]], [one[idx[t + 2]], one[idx[t]]]]) { const key = i < j ? i * 65536 + j : j * 65536 + i, e = edges.get(key); e ? e.push(t / 3) : edges.set(key, [t / 3]); }
     }
     for (const [key, f] of edges) if (f.length === 1 || (f.length === 2 && fn[f[0]].reduce((s, x, k) => s + x * fn[f[1]][k], 0) < (fine ? 0.4 : 0.72))) lines.push(Math.floor(key / 65536), key % 65536);
-    const out = { p, c, idx, vn, fn, lines, fine, tint: fine ? unb64(d.t) : null, pal: fine ? unb64(d.k) : null };
+    if (skin) for (let i = 0; i < n; i++) if (one[i] !== i) for (let k = 0; k < 3; k++) vn[i * 3 + k] = vn[one[i] * 3 + k];
+    const out = { p, c, idx, vn, fn, lines, fine, uv: skin ? new Uint16Array(unb64(d.u).buffer) : null, sheen: skin ? unb64(d.g) : null, tint: fine && !skin ? unb64(d.t) : null, pal: fine && !skin ? unb64(d.k) : null };
     unpacked.set(d, out);
     return out;
   }
@@ -1777,7 +1851,7 @@
     /** Setzt ein eingelesenes Modell in seiner echten Größe in den Plan. */
     addModel(raw, name) {
       const few = new Set(); for (let i = 0; i < raw.col.length && few.size <= 60; i += 9) few.add(raw.col.slice(i, i + 3).map((v) => Math.round(v * 24)).join());
-      const { size, tris, data } = few.size <= 60 ? fineModel(raw, 14000) : shrinkModel(raw, 8000), big = Math.max(...size);
+      const { size, tris, data } = pictured(raw) ? skinModel(raw, 9000, 1024, 3e5) : few.size <= 60 ? fineModel(raw, 14000) : shrinkModel(raw, 8000), big = Math.max(...size);
       // glTF rechnet in Metern; manche Dateien stehen trotzdem in Zentimetern, Millimetern oder Zoll
       const k = big >= 0.04 && big <= 6 ? 1 : [0.01, 0.001, 0.0254].find((f) => big * f >= 0.15 && big * f <= 4) ?? 1 / big, key = uid();
       (this.doc.modelle ??= {})[key] = data;
@@ -1893,7 +1967,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         found.auto && this.select("Farbe", [["", "Weiß"], ["#2b2f33", "Schwarz"], ["#8d949a", "Grau"], ["#8f2430", "Rot"], ["#2d4a78", "Blau"]], () => c.autofarbe, (v) => { v ? (c.autofarbe = v) : delete c.autofarbe; }), found.auto && place("autoplatz", plan, "Auto"),
         found.auto && wrap(this.btn(c.automodell ? "Anderes 3D-Modell laden" : "Eigenes 3D-Modell laden", () => this.file(".glb,.gltf,model/gltf-binary", async (f) => {
           this.tell("Modell wird aufbereitet. Das kann bis zu einer halben Minute dauern …"); await new Promise((r) => setTimeout(r, 60));
-          const buf = await f.arrayBuffer(), text = new Uint8Array(buf, 0, 1)[0] === 123, { json, bin: b2 } = text ? { json: JSON.parse(new TextDecoder().decode(buf)) } : openGlb(buf), { size, data } = fineModel(await readModel(json, b2, undefined, true)), long = Math.max(size[0], size[2]), k = 4.85 / long, key = uid();
+          const buf = await f.arrayBuffer(), text = new Uint8Array(buf, 0, 1)[0] === 123, { json, bin: b2 } = text ? { json: JSON.parse(new TextDecoder().decode(buf)) } : openGlb(buf), raw = await readModel(json, b2, undefined, true, 2048), { size, data } = pictured(raw) ? skinModel(raw) : fineModel(raw), long = Math.max(size[0], size[2]), k = 4.85 / long, key = uid();
           (this.doc.modelle ??= {})[key] = data; c.automodell = { modell: key, name: f.name, w: cm(size[0] * k), h: cm(size[1] * k), d: cm(size[2] * k) }; again(); this.tell("Modell geladen und auf 4,85 m Länge gebracht. Zeigt es in die falsche Richtung, tippe auf „Modell drehen“.", 7000);
         }), "", "mdi:file-import"), c.automodell && this.btn("Modell drehen", () => { const m = c.automodell; m.dreh = ((m.dreh ?? (m.w > m.d ? 90 : 0)) + 90) % 360; again(); this.tell("Um 90 Grad gedreht. Der Stellplatz bleibt, wie er ist.", 3500); }, "", "mdi:rotate-right"), c.automodell && this.btn("Eingebautes Auto nehmen", () => { delete c.automodell; again(); }, "bad", "mdi:delete")),
         this.el("h4", {}, "Wärmepumpe"), found.pumpe ? this.el("p", {}, `Gefunden: ${[nm(found.pumpe.modus ?? found.pumpe.leistung), found.pumpe.strom && nm(found.pumpe.strom)].filter(Boolean).join(", ")}.`) : this.el("p", {}, "Keine Wärmepumpe gefunden."), ck("pumpe_an", "Wärmepumpe anzeigen"),

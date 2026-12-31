@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.8.1";
+  const VERSION = "6.10.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -182,18 +182,18 @@
   // c.a kodiert das Material: 0 = glatt, 1 = Holzdielen, 2 = Fliesen, 3 = Foto, 4 = Latten senkrecht, 5 = Bretter waagrecht, 6 = Klinker
   const FRAG = `#version 300 es
   precision highp float; in vec3 vp; in vec3 vn; in vec4 vc; flat in float vg; out vec4 o;
-  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 paper; uniform vec4 sun; uniform vec4 fog; uniform float snow; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24]; uniform float ll[24]; uniform highp sampler2DArray mask; uniform vec4 mb;
+  uniform float alpha, dim, ambient, planks, glow; uniform int count; uniform vec3 paper; uniform vec4 sun; uniform vec4 fog; uniform float snow; uniform vec3 eye; uniform sampler2D tex; uniform vec3 lp[24]; uniform vec3 lc[24]; uniform float lg[24]; uniform float ll[24]; uniform highp sampler2DArray mask; uniform vec4 mb;
   float seam(float x,float w){ float d=abs(fract(x/w)-.5)*w*2.; float f=fwidth(x)*1.5; return smoothstep(w-.012-f,w-.004,d); }
   void main(){
     vec3 b=vc.rgb;
     if(vc.a>.5&&vc.a<1.5){ float row=floor(vp.z/.16); float s=max(seam(vp.z,.16),seam(vp.x+mod(row*.77,1.9),1.9)*.8); b*=1.-planks*s; b*=1.+planks*.35*(fract(sin(row*12.9898+floor((vp.x+mod(row*.77,1.9))/1.9)*78.23)*43758.5)-.5); }
-    if(vc.a>3.5){
+    if(vc.a>3.5&&vc.a<6.5){
       float h=dot(vp.xz,normalize(vec2(-vn.z,vn.x)+vec2(1e-5,0.)));
       if(vc.a<4.5){ float i=floor(h/.11), r=fract(sin(i*12.9898)*43758.5), z=clamp(1.3-fwidth(h)/.05,0.,1.); b*=1.+z*(.2*(r-.5)+.05*sin(vp.y*2.3+r*40.)*sin(h*95.+r*9.)); b*=1.-(.14+.46*z)*seam(h,.11); }
       else if(vc.a<5.5){ float i=floor(vp.y/.15), r=fract(sin(i*12.9898)*43758.5), z=clamp(1.3-fwidth(vp.y)/.07,0.,1.); b*=1.+z*(.16*(r-.5)+.05*sin(h*2.3+r*40.)*sin(vp.y*80.+r*9.)); b*=1.-(.12+.43*z)*seam(vp.y,.15); }
       else { float i=floor(vp.y/.083), x=h+mod(i,2.)*.125, r=fract(sin(i*12.9898+floor(x/.25)*78.233)*43758.5), z=clamp(1.3-fwidth(h)/.05,0.,1.); b=mix(b*(1.+z*.34*(r-.5)),mix(b,vec3(dot(b,vec3(.333))),.6)*1.25,z*.7*max(seam(vp.y,.083),seam(x,.25))); }
     }
-    else if(vc.a>2.5) b=texture(tex,vc.rg).rgb; else if(vc.a>1.5){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
+    else if(vc.a>2.5&&vc.a<3.5) b=texture(tex,vc.rg).rgb; else if(vc.a>1.5&&vc.a<2.5){ b*=1.-planks*max(seam(vp.x,.4),seam(vp.z,.4)); }
     float far=1./gl_FragCoord.w, mist=fog.a>0.?1.-exp(-pow(far*fog.a,2.)):0.;
     if(glow>0.){ o=vec4(b,alpha*(1.-mist)); return; }
     vec3 N=normalize(vn); if(snow>0.&&vg>-1.5) b=mix(b,vec3(.95,.97,1.),snow*smoothstep(.55,.9,N.y));
@@ -202,7 +202,10 @@
     for(int i=0;i<count;i++){ vec3 d=lp[i]-vp; float q=dot(d,d), v=1.;
       if(abs(lg[i]-vg)>.002){ if(vg<0.||q>90.) continue; v=texture(mask,vec3((vp.xz+N.xz*.14-mb.xy)*mb.zw,ll[i])).r; if(abs(floor(lg[i])-floor(vg))<.5) v=mix(.22,1.,v); if(v<.01) continue; }
       float w=.3+.7*max(dot(N,normalize(d)),0.); L+=lc[i]*v*w/(1.+.42*q); }
-    vec3 e=b*L; if(paper.r<0.) e*=dim; vec3 q=1.-exp(-e*1.35); if(paper.r>=0.) q=mix(paper,q,dim); q=mix(q,fog.rgb,mist); o=vec4(q,alpha);
+    vec3 e=b*L;
+    if(vc.a>6.5){ float g=clamp((vc.a-7.)/.9,0.,1.); vec3 V=normalize(eye-vp); if(dot(N,V)<0.) N=-N; float f=.045+.955*pow(1.-max(dot(N,V),0.),5.); vec3 r=reflect(-V,N); float up2=smoothstep(-.15,.55,r.y); vec3 env=mix(vec3(.16,.15,.14),mix(vec3(.62,.68,.75),vec3(1.05,1.1,1.18),smoothstep(.2,.9,r.y)),up2)*(ambient*.55+sun.w*.9);
+      e+=env*f*g*g*1.5+vec3(1.,.96,.88)*sun.w*g*g*2.2*pow(max(dot(r,sun.xyz),0.),90.); for(int i=0;i<count;i++){ if(abs(floor(lg[i])-floor(vg))>.5) continue; e+=lc[i]*g*g*.35*pow(max(dot(r,normalize(lp[i]-vp)),0.),60.); } }
+    if(paper.r<0.) e*=dim; vec3 q=1.-exp(-e*1.35); if(paper.r>=0.) q=mix(paper,q,dim); q=mix(q,fog.rgb,mist); o=vec4(q,alpha);
   }`;
 
   /** Oberflächen zum Streichen: Name und Kennzahl für den Shader. */
@@ -230,7 +233,7 @@
       const prog = (this.prog = gl.createProgram());
       gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      this.u = Object.fromEntries(["m", "alpha", "dim", "ambient", "planks", "glow", "paper", "sun", "fog", "snow", "count", "lp", "lc", "lg", "ll", "tex", "mask", "mb", "mp", "ms", "my", "up"].map((n) => [n, gl.getUniformLocation(prog, n)]));
+      this.u = Object.fromEntries(["m", "alpha", "dim", "ambient", "planks", "glow", "paper", "sun", "fog", "snow", "count", "lp", "lc", "lg", "ll", "tex", "mask", "mb", "mp", "ms", "my", "up", "eye"].map((n) => [n, gl.getUniformLocation(prog, n)]));
       this.a = ["p", "n", "c", "g"].map((n) => gl.getAttribLocation(prog, n));
       this.buf = gl.createBuffer();
       this.vao = gl.createVertexArray();
@@ -429,9 +432,25 @@
 
     /** Eingelesenes 3D-Modell, auf die Maße des Möbels gebracht. */
     model(m) {
-      const { p, c, idx, vn, fn, lines } = unpackModel(m.modell), { o } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), lc = hex(this.st.line), neon = this.st === STYLES.neon, body = hex(this.st.tone.pale);
+      const { p, c, idx, vn, fn, lines, fine, tint, pal } = unpackModel(m.modell), { o } = this, co = Math.cos(o.rot), si = Math.sin(o.rot), lc = hex(this.st.line), neon = this.st === STYLES.neon, body = hex(this.st.tone.pale);
       const at = (i) => { const x = (p[i * 3] / 32767) * (m.w / 2), y = ((p[i * 3 + 1] / 32767 + 1) * m.h) / 2, z = (p[i * 3 + 2] / 32767) * (m.d / 2); return [o.x + x * co - z * si, o.y + y, o.z + x * si + z * co]; };
       const real = (v) => { const x = v[0] / m.w, y = (v[1] / m.h) * 0.5 * 2, z = v[2] / m.d, k = Math.hypot(x, y, z) || 1; return [(x * co - z * si) / k, y / k, (x * si + z * co) / k]; };
+      if (fine) {
+        // Viele Dreiecke: einmal ausrechnen und behalten, solange Platz und Stil gleich bleiben
+        const key = [o.x, o.y, o.z, o.rot, m.w, m.h, m.d, neon, this.group, this.own ?? ""].join(), cache = (this.fine ??= new Map()), kept = cache.get(m.modell);
+        let data = kept?.key === key ? kept.data : null;
+        if (!data) {
+          const out = new Float32Array(idx.length * 11), P = new Float32Array(p.length); for (let i = 0; i < p.length / 3; i++) P.set(at(i), i * 3);
+          for (let t = 0, w = 0; t < idx.length; t += 3) {
+            const f = fn[t / 3], fr = real(f), q = tint[t / 3] * 4, rgb = this.own ?? [0, 1, 2].map((n) => { const v = pal[q + n] / 255; return neon ? v * 0.5 + body[n] * 0.4 : v; }), mat = 7 + (pal[q + 3] / 255) * 0.9;
+            for (let j = 0; j < 3; j++) { const i = idx[t + j] * 3, l = Math.hypot(vn[i], vn[i + 1], vn[i + 2]) || 1, soft = (vn[i] * f[0] + vn[i + 1] * f[1] + vn[i + 2] * f[2]) / l > 0.72, N = soft ? real([vn[i], vn[i + 1], vn[i + 2]]) : fr; out[w++] = P[i]; out[w++] = P[i + 1]; out[w++] = P[i + 2]; out[w++] = N[0]; out[w++] = N[1]; out[w++] = N[2]; out[w++] = rgb[0]; out[w++] = rgb[1]; out[w++] = rgb[2]; out[w++] = mat; out[w++] = this.group; }
+          }
+          data = out; cache.set(m.modell, { key, data }); if (cache.size > 24) cache.delete(cache.keys().next().value);
+        }
+        // ein Möbel kann schon andere Teile im selben Paket haben
+        if (this.now.t.length) { const old = this.now.t, all = new Float32Array(old.length + data.length); all.set(old); all.set(data, old.length); this.now.t = all; } else this.now.t = data;
+        return;
+      }
       for (let t = 0; t < idx.length; t += 3) {
         const f = fn[t / 3], fr = real(f);
         for (let j = 0; j < 3; j++) {
@@ -691,7 +710,7 @@
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
       gl.useProgram(this.prog); gl.bindVertexArray(this.vao);
       gl.uniformMatrix4fv(u.m, false, matrix);
-      gl.uniform1f(u.ambient, st.ambient * (sun ? (st.day ? 1.02 + 0.75 * (1 - sun[3] / 0.8) : 1.05) : 1)); gl.uniform4fv(u.sun, sun ?? [0, 1, 0, 0]); gl.uniform4fv(u.fog, fog ?? [0, 0, 0, 0]); gl.uniform1f(u.snow, snow ?? 0); gl.uniform1f(u.planks, st.planks); gl.uniform3fv(u.paper, st.day ? st.bg : [-1, 0, 0]);
+      gl.uniform1f(u.ambient, st.ambient * (sun ? (st.day ? 1.02 + 0.75 * (1 - sun[3] / 0.8) : 1.05) : 1)); gl.uniform4fv(u.sun, sun ?? [0, 1, 0, 0]); gl.uniform3fv(u.eye, eye ?? [0, 50, 0]); gl.uniform4fv(u.fog, fog ?? [0, 0, 0, 0]); gl.uniform1f(u.snow, snow ?? 0); gl.uniform1f(u.planks, st.planks); gl.uniform3fv(u.paper, st.day ? st.bg : [-1, 0, 0]);
       const on = lights.slice(0, 24);
       gl.uniform1i(u.count, on.length);
       if (on.length) { gl.uniform3fv(u.lp, on.flatMap((l) => l.p)); gl.uniform3fv(u.lc, on.flatMap((l) => l.c)); gl.uniform1fv(u.lg, on.map((l) => l.g)); gl.uniform1fv(u.ll, on.map((l) => l.layer)); }
@@ -744,13 +763,13 @@
       };
       gl.uniform1f(u.glow, 0);
       const seen = this.parts.filter((p) => !p.ghost && !(p.inner && spread < 0.03)), solid = seen.filter((p) => p.a > 0.97 && p.kind !== "glass" && p.kind !== "lamp"), clear = seen.filter((p) => p.a <= 0.97 && p.a > 0.02 && (p.kind === "wall" || p.kind === "stuff") && p.tn);
-      const ghosts = this.parts.filter((p) => p.ghost && p.kind !== "glass" && !p.front && !p.wall?.front);
+      const ghosts = this.parts.filter((p) => p.ghost && !p.blass && p.kind !== "glass" && !p.front && !p.wall?.front);
       if (ghosts.length) {
         // Untere Etage: erst nur die Tiefe, dann die vorderste Fläche zart darüber, damit sich nichts aufschaukelt
         gl.colorMask(false, false, false, false); ghosts.forEach((p) => paintAll(p, false, 1));
         gl.colorMask(true, true, true, true); ghosts.forEach((p) => paintAll(p, false, st.day ? 0.26 : 0.3));
         gl.uniform1f(u.glow, 1);
-        for (const p of this.parts) if (p.ghost && p.ln && p.kind !== "glass") paintAll(p, true, st.lineA * (p.front ? 0.2 : 0.26));
+        for (const p of this.parts) if (p.ghost && !p.blass && p.ln && p.kind !== "glass") paintAll(p, true, st.lineA * (p.front ? 0.2 : 0.26));
         for (const p of this.parts) if (p.ghost && p.kind === "glass") { const on = lit?.(p.wall.A) || lit?.(p.wall.B); if (on) this.tint([1, 0.8, 0.46]); paintAll(p, false, on ? 0.5 : 0.1); if (on) this.tint(null); }
         gl.uniform1f(u.glow, 0);
       }
@@ -758,6 +777,12 @@
       gl.uniform1f(u.glow, 1);
       for (const p of seen) if (p.kind === "lamp") { const c = p.lamp.show ?? [0.3, 0.36, 0.45]; gl.uniform1f(u.alpha, 1); gl.uniform1f(u.up, (p.lift ?? 0) * spread * LIFT); gl.vertexAttrib1f(this.a[3], 0); this.tint(c); gl.drawArrays(gl.TRIANGLES, p.t0, p.tn); this.tint(null); }
       solid.forEach((p) => p.ln && show(p, true, st.lineA * (p.room ? 0.25 + 0.75 * vis(p.room) : focus && p.kind === "wall" && p.A !== focus && p.B !== focus ? 0.3 : 1)));
+      // Das abwesende Auto: ein zarter Schleier über allem, was schon da ist
+      const pale = this.parts.filter((p) => p.blass && p.tn);
+      if (pale.length) {
+        gl.uniform1f(u.glow, 0); gl.colorMask(false, false, false, false); pale.forEach((p) => paintAll(p, false, 1));
+        gl.colorMask(true, true, true, true); pale.forEach((p) => paintAll(p, false, p.blass)); gl.uniform1f(u.glow, 1); pale.forEach((p) => p.ln && paintAll(p, true, st.lineA * p.blass * 1.4));
+      }
       gl.depthMask(false);
       gl.uniform1f(u.glow, 0);
       clear.forEach((p) => show(p, false, p.a));
@@ -823,7 +848,7 @@
   }
 
   /** Liest ein glTF-Modell: Dreiecke in Metern mit einer Farbe je Ecke. `load` holt Dateien, auf die es verweist. */
-  async function readModel(json, bin, load) {
+  async function readModel(json, bin, load, tinted = false) {
     if (json.extensionsRequired?.some((x) => /draco|meshopt/i.test(x))) throw new Error("Dieses Modell ist komprimiert gespeichert (Draco oder Meshopt). Lade es ohne Komprimierung herunter.");
     const uri = async (u) => (/^data:/.test(u) ? (await fetch(u)).arrayBuffer() : load ? load(decodeURIComponent(u)) : Promise.reject(new Error("Das Modell besteht aus mehreren Dateien. Lade es als GLB herunter.")));
     const buffers = await Promise.all((json.buffers ?? []).map((b, i) => (b.uri ? uri(b.uri) : i === 0 && bin ? bin : Promise.reject(new Error("Im Modell fehlen Daten.")))));
@@ -849,7 +874,7 @@
       })());
       return pictures.get(src);
     };
-    const lin = (v) => clamp(v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055, 0, 1), pos = [], col = [];
+    const lin = (v) => clamp(v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055, 0, 1), pos = [], col = [], gloss = [];
     const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
     const local = (n) => { if (n.matrix) return n.matrix; const [x, y, z, w] = n.rotation ?? [0, 0, 0, 1], [a, b, c] = n.scale ?? [1, 1, 1], t = n.translation ?? [0, 0, 0]; return [(1 - 2 * (y * y + z * z)) * a, 2 * (x * y + z * w) * a, 2 * (x * z - y * w) * a, 0, 2 * (x * y - z * w) * b, (1 - 2 * (x * x + z * z)) * b, 2 * (y * z + x * w) * b, 0, 2 * (x * z + y * w) * c, 2 * (y * z - x * w) * c, (1 - 2 * (x * x + y * y)) * c, 0, ...t, 1]; };
     const visit = async (i, parent) => {
@@ -859,7 +884,9 @@
         const p = read(prim.attributes.POSITION), idx = prim.indices !== undefined ? read(prim.indices).v : null, mat = json.materials?.[prim.material] ?? {}, pbr = mat.pbrMetallicRoughness ?? {}, alt = mat.extensions?.KHR_materials_pbrSpecularGlossiness;
         const f = pbr.baseColorFactor ?? alt?.diffuseFactor ?? [0.8, 0.8, 0.8, 1], base = json.materials?.[prim.material] && !pbr.baseColorFactor && !alt?.diffuseFactor ? [1, 1, 1] : f, ref = pbr.baseColorTexture ?? alt?.diffuseTexture;
         const img = ref ? await picture(ref.index) : null, uv = ref && prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`] !== undefined ? read(prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`]).v : null, vc = prim.attributes.COLOR_0 !== undefined ? read(prim.attributes.COLOR_0) : null, count = idx ? idx.length : p.v.length / 3;
+        const clear = mat.extensions?.KHR_materials_transmission?.transmissionFactor > 0.3 || (mat.alphaMode === "BLEND" && (f[3] ?? 1) < 0.8), rough = pbr.roughnessFactor ?? 1, coat = mat.extensions?.KHR_materials_clearcoat?.clearcoatFactor ?? 0, shine = clear ? 1 : clamp(Math.max(1.05 - rough * 1.25, coat), 0, 1);
         for (let k = 0; k + 2 < count; k += 3) {
+          gloss.push(shine);
           const t = [0, 1, 2].map((j) => (idx ? idx[k + j] : k + j)), cu = uv && [0, 1].map((c) => (uv[t[0] * 2 + c] + uv[t[1] * 2 + c] + uv[t[2] * 2 + c]) / 3);
           for (const j of t) {
             const [x, y, z] = [p.v[j * 3], p.v[j * 3 + 1], p.v[j * 3 + 2]];
@@ -871,6 +898,8 @@
               const w = [0, 1].map((n) => { const q = uv[j * 2 + n] * 0.8 + cu[n] * 0.2; return q - Math.floor(q); }), at = (Math.min(img.height - 1, (w[1] * img.height) | 0) * img.width + Math.min(img.width - 1, (w[0] * img.width) | 0)) * 4;
               c = c.map((q, n) => (q * img.data[at + n]) / 255);
             }
+            // Scheiben: dunkel getönt, sonst wären sie im Plan milchig weiß
+            if (clear && tinted) c = c.map((q, n) => q * 0.12 + [0.05, 0.065, 0.075][n]);
             col.push(...c);
           }
         }
@@ -881,7 +910,127 @@
     const roots = json.scenes?.[json.scene ?? 0]?.nodes ?? json.nodes?.map((_, i) => i) ?? [];
     for (const r of roots) await visit(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     if (!pos.length) throw new Error("In der Datei steckt kein sichtbares Modell.");
-    return { pos, col };
+    return { pos, col, gloss };
+  }
+
+  /**
+   * Welche Dreiecke sind von außen zu sehen? Zeichnet das Modell aus vielen Richtungen mit Nummern statt Farben.
+   * Sitze, Motor und Innenseiten fallen so weg und das Sichtbare bekommt alle Dreiecke. Ohne WebGL bleibt alles.
+   */
+  function seenFrom(pos, lo, big, size) {
+    const n = pos.length / 9, S = 1024, cv = document.createElement("canvas"); cv.width = cv.height = S;
+    const gl = cv.getContext("webgl2", { antialias: false, alpha: true, preserveDrawingBuffer: true }); if (!gl) return null;
+    try {
+      const make = (type, src) => { const q = gl.createShader(type); gl.shaderSource(q, src); gl.compileShader(q); return q; }, prog = gl.createProgram();
+      gl.attachShader(prog, make(gl.VERTEX_SHADER, "#version 300 es\nin vec3 p; uniform mat3 m; flat out int id; void main(){ id=gl_VertexID/3+1; vec3 q=m*p; gl_Position=vec4(q.xy*1.12,q.z*.55,1.); }"));
+      gl.attachShader(prog, make(gl.FRAGMENT_SHADER, "#version 300 es\nprecision highp float; precision highp int; flat in int id; out vec4 o; void main(){ o=vec4(float(id&255),float((id>>8)&255),float((id>>16)&255),255.)/255.; }"));
+      gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+      const data = new Float32Array(pos.length); for (let i = 0; i < pos.length; i++) { const k = i % 3; data[i] = ((pos[i] - lo[k] - size[k] / 2) / big) * 1.15; }
+      gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); const a = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 0, 0);
+      gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.viewport(0, 0, S, S); gl.clearColor(0, 0, 0, 0);
+      const seen = new Uint8Array(n), px = new Uint8Array(S * S * 4), u = gl.getUniformLocation(prog, "m");
+      for (let v = 0; v < 40; v++) {
+        // gleichmäßig verteilte Richtungen, nur wenige von unten
+        const y = 1 - (v / 39) * 1.35, r = Math.sqrt(Math.max(0, 1 - y * y)), t = v * 2.39996, f = [Math.cos(t) * r, y, Math.sin(t) * r], h = Math.hypot(f[0], f[2]) || 1, x = h > 0.01 ? [f[2] / h, 0, -f[0] / h] : [1, 0, 0], w = [f[1] * x[2] - f[2] * x[1], f[2] * x[0] - f[0] * x[2], f[0] * x[1] - f[1] * x[0]];
+        gl.uniformMatrix3fv(u, false, [x[0], w[0], -f[0], x[1], w[1], -f[1], x[2], w[2], -f[2]]);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, n * 3); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        for (let i = 0; i < px.length; i += 4) if (px[i + 3]) { const id = px[i] + px[i + 1] * 256 + px[i + 2] * 65536; if (id > 0 && id <= n) seen[id - 1] = 1; }
+      }
+      return seen;
+    } catch { return null; } finally { gl.getExtension("WEBGL_lose_context")?.loseContext(); }
+  }
+
+  /** Vereinfacht ein Dreiecksnetz nach der Quadrik-Fehlermethode: flache Stellen zuerst, Farbgrenzen und Ränder bleiben. */
+  function decimate(P, T, C, target) {
+    let nt = T.length / 3; const nv = P.length / 3, Q = new Float64Array(nv * 10), E = new Float64Array(nt * 4), N = new Float64Array(nt * 3), dead = new Uint8Array(nt), dirty = new Uint8Array(nt), rim = new Uint8Array(nv), ts = new Int32Array(nv), tc = new Int32Array(nv);
+    let refs = [], refv = [], gone = 0;
+    const add = (v, a, b, c, d, w) => { const o = v * 10; Q[o] += a * a * w; Q[o + 1] += a * b * w; Q[o + 2] += a * c * w; Q[o + 3] += a * d * w; Q[o + 4] += b * b * w; Q[o + 5] += b * c * w; Q[o + 6] += b * d * w; Q[o + 7] += c * c * w; Q[o + 8] += c * d * w; Q[o + 9] += d * d * w; };
+    const normal = (t) => { const a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1e-30; N[t * 3] = x / l; N[t * 3 + 1] = y / l; N[t * 3 + 2] = z / l; return l / 2; };
+    const link = () => { tc.fill(0); for (let i = 0; i < nt * 3; i++) tc[T[i]]++; let s = 0; for (let v = 0; v < nv; v++) { ts[v] = s; s += tc[v]; tc[v] = 0; } refs = new Array(s).fill(0); refv = new Array(s).fill(0); for (let i = 0; i < nt * 3; i++) { const v = T[i], at = ts[v] + tc[v]++; refs[at] = (i / 3) | 0; refv[at] = i % 3; } };
+    const best = [0, 0, 0], q = new Float64Array(10);
+    const cost = (x, y, z) => q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z + q[9];
+    const error = (a, b) => {
+      for (let i = 0; i < 10; i++) q[i] = Q[a * 10 + i] + Q[b * 10 + i];
+      const A = a * 3, B = b * 3, mx = (P[A] + P[B]) / 2, my = (P[A + 1] + P[B + 1]) / 2, mz = (P[A + 2] + P[B + 2]) / 2, len = Math.hypot(P[A] - P[B], P[A + 1] - P[B + 1], P[A + 2] - P[B + 2]);
+      const c0 = q[4] * q[7] - q[5] * q[5], c1 = q[2] * q[5] - q[1] * q[7], c2 = q[1] * q[5] - q[2] * q[4], det = q[0] * c0 + q[1] * c1 + q[2] * c2;
+      let e = Infinity;
+      if (Math.abs(det) > 1e-18 && !(rim[a] || rim[b])) {
+        const x = -(q[3] * c0 + q[6] * c1 + q[8] * c2) / det, y = -(q[3] * c1 + q[6] * (q[0] * q[7] - q[2] * q[2]) + q[8] * (q[1] * q[2] - q[0] * q[5])) / det, z = -(q[3] * c2 + q[6] * (q[1] * q[2] - q[0] * q[5]) + q[8] * (q[0] * q[4] - q[1] * q[1])) / det;
+        if (Math.hypot(x - mx, y - my, z - mz) < len * 1.5) { e = cost(x, y, z); best[0] = x; best[1] = y; best[2] = z; }
+      }
+      if (e === Infinity) for (const [x, y, z] of [[mx, my, mz], [P[A], P[A + 1], P[A + 2]], [P[B], P[B + 1], P[B + 2]]]) { const k = cost(x, y, z); if (k < e) { e = k; best[0] = x; best[1] = y; best[2] = z; } }
+      return Math.abs(e) + len * len * 1e-9;
+    };
+    // Kippt ein Dreieck um, wenn die Kante verschwindet?
+    const flips = (v, other, mark) => {
+      for (let k = 0; k < tc[v]; k++) {
+        const t = refs[ts[v] + k]; if (dead[t]) { mark[k] = 0; continue; }
+        const s = refv[ts[v] + k], a = T[t * 3 + ((s + 1) % 3)], b = T[t * 3 + ((s + 2) % 3)]; if (a === other || b === other) { mark[k] = 1; continue; }
+        mark[k] = 0;
+        let ux = P[a * 3] - best[0], uy = P[a * 3 + 1] - best[1], uz = P[a * 3 + 2] - best[2], vx = P[b * 3] - best[0], vy = P[b * 3 + 1] - best[1], vz = P[b * 3 + 2] - best[2]; const l1 = Math.hypot(ux, uy, uz) || 1e-30, l2 = Math.hypot(vx, vy, vz) || 1e-30;
+        ux /= l1; uy /= l1; uz /= l1; vx /= l2; vy /= l2; vz /= l2; if (Math.abs(ux * vx + uy * vy + uz * vz) > 0.999) return true;
+        const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1e-30; if ((x * N[t * 3] + y * N[t * 3 + 1] + z * N[t * 3 + 2]) / l < 0.3) return true;
+      }
+      return false;
+    };
+    const tri = (t) => { const a = T[t * 3], b = T[t * 3 + 1], c = T[t * 3 + 2]; E[t * 4] = error(a, b); E[t * 4 + 1] = error(b, c); E[t * 4 + 2] = error(c, a); E[t * 4 + 3] = Math.min(E[t * 4], E[t * 4 + 1], E[t * 4 + 2]); };
+    const move = (to, v, mark) => { for (let k = 0; k < tc[v]; k++) { const at = ts[v] + k, t = refs[at]; if (dead[t]) continue; if (mark[k]) { dead[t] = 1; gone++; continue; } T[t * 3 + refv[at]] = to; dirty[t] = 1; normal(t); refs.push(t); refv.push(refv[at]); } };
+    link();
+    for (let t = 0; t < nt; t++) { const w = Math.max(normal(t), 1e-12), a = T[t * 3] * 3, x = N[t * 3], y = N[t * 3 + 1], z = N[t * 3 + 2], d = -(x * P[a] + y * P[a + 1] + z * P[a + 2]); for (let j = 0; j < 3; j++) add(T[t * 3 + j], x, y, z, d, Math.sqrt(w)); }
+    // Ränder und Farbgrenzen festhalten: senkrechte Hilfsebene durch die Kante
+    { const side = new Map(); for (let t = 0; t < nt; t++) for (let j = 0; j < 3; j++) { const a = T[t * 3 + j], b = T[t * 3 + ((j + 1) % 3)], key = a < b ? a * nv + b : b * nv + a, o = side.get(key); if (o === undefined) side.set(key, t); else side.set(key, o >= 0 && C[o] === C[t] ? -1 : o >= 0 ? -2 - o : o); }
+      for (const [key, o] of side) { if (o === -1) continue; const t = o >= 0 ? o : -2 - o, a = Math.floor(key / nv), b = key % nv, ex = P[b * 3] - P[a * 3], ey = P[b * 3 + 1] - P[a * 3 + 1], ez = P[b * 3 + 2] - P[a * 3 + 2], len = Math.hypot(ex, ey, ez) || 1e-30, nx = N[t * 3], ny = N[t * 3 + 1], nz = N[t * 3 + 2]; let x = (ey * nz - ez * ny) / len, y = (ez * nx - ex * nz) / len, z = (ex * ny - ey * nx) / len; const d = -(x * P[a * 3] + y * P[a * 3 + 1] + z * P[a * 3 + 2]); for (const v of [a, b]) { add(v, x, y, z, d, len * 6); rim[v] = 1; } } }
+    for (let t = 0; t < nt; t++) tri(t);
+    let left = nt; const m0 = new Uint8Array(4096), m1 = new Uint8Array(4096);
+    for (let round = 0; round < 90 && left - gone > target; round++) {
+      if (round && round % 4 === 0) { let k = 0; for (let t = 0; t < nt; t++) if (!dead[t]) { if (k !== t) { for (let j = 0; j < 3; j++) { T[k * 3 + j] = T[t * 3 + j]; N[k * 3 + j] = N[t * 3 + j]; } for (let j = 0; j < 4; j++) E[k * 4 + j] = E[t * 4 + j]; C[k] = C[t]; } k++; } nt = left = k; gone = 0; dead.fill(0); link(); }
+      dirty.fill(0);
+      const most = 1e-11 * (round + 3) ** 6;
+      for (let t = 0; t < nt && left - gone > target; t++) {
+        if (dead[t] || dirty[t] || E[t * 4 + 3] > most) continue;
+        for (let j = 0; j < 3; j++) {
+          if (E[t * 4 + j] > most) continue;
+          const a = T[t * 3 + j], b = T[t * 3 + ((j + 1) % 3)]; if (rim[a] !== rim[b] || tc[a] > 4000 || tc[b] > 4000) continue;
+          error(a, b); if (flips(a, b, m0) || flips(b, a, m1)) continue;
+          for (let i = 0; i < 3; i++) P[a * 3 + i] = best[i]; for (let i = 0; i < 10; i++) Q[a * 10 + i] += Q[b * 10 + i];
+          const start = refs.length; move(a, a, m0); move(a, b, m1); ts[a] = start; tc[a] = refs.length - start; tc[b] = 0;
+          for (let k = 0; k < tc[a]; k++) tri(refs[start + k]);
+          break;
+        }
+      }
+    }
+    const outT = [], outC = []; for (let t = 0; t < nt; t++) if (!dead[t]) { outT.push(T[t * 3], T[t * 3 + 1], T[t * 3 + 2]); outC.push(C[t]); }
+    return { T: outT, C: outC };
+  }
+
+  /** Feines Modell für das Auto: nur Sichtbares, scharfe Farbgrenzen, eine Farbe mit Glanz je Dreieck. */
+  function fineModel({ pos, gloss, col }, most = 60000) {
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { const k = i % 3; if (pos[i] < lo[k]) lo[k] = pos[i]; if (pos[i] > hi[k]) hi[k] = pos[i]; }
+    const size = hi.map((v, k) => Math.max(1e-6, v - lo[k])), big = Math.max(...size), n = pos.length / 9, cell = (i, res) => { const f = res / big; return Math.round((pos[i * 3] - lo[0]) * f) * 1073741824 + Math.round((pos[i * 3 + 1] - lo[1]) * f) * 32768 + Math.round((pos[i * 3 + 2] - lo[2]) * f); };
+    const seen = seenFrom(pos, lo, big, size); let keep = null;
+    if (seen) { const near = new Set(); for (let t = 0; t < n; t++) if (seen[t]) for (let j = 0; j < 3; j++) near.add(cell(t * 3 + j, 1200)); keep = new Uint8Array(n); for (let t = 0; t < n; t++) keep[t] = seen[t] || (near.has(cell(t * 3, 1200)) && near.has(cell(t * 3 + 1, 1200)) && near.has(cell(t * 3 + 2, 1200))) ? 1 : 0; }
+    // höchstens 256 Farben, die häufigsten bleiben genau
+    const count = new Map(), name = new Uint32Array(n);
+    for (let t = 0; t < n; t++) { if (keep && !keep[t]) continue; let key = 0; for (let k = 0; k < 3; k++) key = key * 64 + Math.min(63, Math.round(((col[t * 9 + k] + col[t * 9 + 3 + k] + col[t * 9 + 6 + k]) / 3) * 63)); key = key * 8 + Math.round(gloss[t] * 7); name[t] = key; count.set(key, (count.get(key) ?? 0) + 1); }
+    const rgbg = (key) => [(key >> 15) & 63, (key >> 9) & 63, (key >> 3) & 63, (key & 7) * 4], pal = [...count].sort((a, b) => b[1] - a[1]).slice(0, 255).map(([k]) => k), slot = new Map(pal.map((k, i) => [k, i])), vals = pal.map(rgbg);
+    for (const k of count.keys()) if (!slot.has(k)) { const v = rgbg(k); let b = 0, d = 1e9; vals.forEach((w, i) => { const e = (v[0] - w[0]) ** 2 + (v[1] - w[1]) ** 2 + (v[2] - w[2]) ** 2 + (v[3] - w[3]) ** 2; if (e < d) { d = e; b = i; } }); slot.set(k, b); }
+    const ids = new Map(), P = [], T = [], C = [];
+    for (let t = 0; t < n; t++) {
+      if (keep && !keep[t]) continue;
+      const v = [0, 1, 2].map((j) => { const i = t * 3 + j, key = cell(i, 9000); let id = ids.get(key); if (id === undefined) { ids.set(key, (id = P.length / 3)); for (let k = 0; k < 3; k++) P.push((pos[i * 3 + k] - lo[k]) / big); } return id; });
+      if (v[0] !== v[1] && v[1] !== v[2] && v[0] !== v[2]) { T.push(...v); C.push(slot.get(name[t])); }
+    }
+    const pp = Float64Array.from(P); let goal = most, out = null, use = null;
+    for (let i = 0; i < 4; i++) {
+      out = T.length / 3 > goal ? decimate(pp, Int32Array.from(out?.T ?? T), Uint8Array.from(out?.C ?? C), goal) : out ?? { T, C };
+      use = new Map(); for (const v of out.T) if (!use.has(v)) use.set(v, use.size);
+      if (use.size < 65000) break;
+      goal = Math.min(goal, out.T.length / 3) * 0.8;
+    }
+    const p = new Int16Array(use.size * 3), k4 = new Uint8Array(vals.length * 4), clip = (v) => Math.round(clamp(v, -1, 1) * 32767);
+    for (const [v, i] of use) for (let k = 0; k < 3; k++) p[i * 3 + k] = clip(((pp[v * 3 + k] * big) / size[k]) * 2 - 1);
+    vals.forEach((v, i) => { for (let k = 0; k < 3; k++) k4[i * 4 + k] = Math.round((v[k] / 63) * 255); k4[i * 4 + 3] = Math.round((v[3] / 28) * 255); });
+    return { size, tris: out.C.length, data: { v: 2, p: b64(new Uint8Array(p.buffer)), i: b64(new Uint8Array(Uint16Array.from(out.T, (v) => use.get(v)).buffer)), t: b64(Uint8Array.from(out.C)), k: b64(k4) } };
   }
 
   /** Fasst nahe Punkte zusammen, bis höchstens `most` Dreiecke übrig sind, und packt das Ergebnis kompakt. */
@@ -913,15 +1062,15 @@
   /** Entpackt ein gespeichertes Modell: Dreiecke mit weichen oder harten Kanten und die sichtbaren Kantenlinien. */
   function unpackModel(d) {
     if (unpacked.has(d)) return unpacked.get(d);
-    const p = new Int16Array(unb64(d.p).buffer), c = unb64(d.c), idx = new Uint16Array(unb64(d.i).buffer), n = p.length / 3, vn = new Float32Array(n * 3), fn = [], edges = new Map(), lines = [];
+    const fine = d.v === 2, p = new Int16Array(unb64(d.p).buffer), c = fine ? null : unb64(d.c), idx = new Uint16Array(unb64(d.i).buffer), n = p.length / 3, vn = new Float32Array(n * 3), fn = [], edges = new Map(), lines = [];
     for (let t = 0; t < idx.length; t += 3) {
       const [a, b, q] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3], u = [0, 1, 2].map((k) => p[b + k] - p[a + k]), v = [0, 1, 2].map((k) => p[q + k] - p[a + k]), f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], len = Math.hypot(...f) || 1;
       for (const o of [a, b, q]) for (let k = 0; k < 3; k++) vn[o + k] += f[k] / 1e6;
       fn.push(f.map((x) => x / len));
       for (const [i, j] of [[idx[t], idx[t + 1]], [idx[t + 1], idx[t + 2]], [idx[t + 2], idx[t]]]) { const key = i < j ? i * 65536 + j : j * 65536 + i, e = edges.get(key); e ? e.push(t / 3) : edges.set(key, [t / 3]); }
     }
-    for (const [key, f] of edges) if (f.length === 1 || (f.length === 2 && fn[f[0]].reduce((s, x, k) => s + x * fn[f[1]][k], 0) < 0.72)) lines.push(Math.floor(key / 65536), key % 65536);
-    const out = { p, c, idx, vn, fn, lines };
+    for (const [key, f] of edges) if (f.length === 1 || (f.length === 2 && fn[f[0]].reduce((s, x, k) => s + x * fn[f[1]][k], 0) < (fine ? 0.4 : 0.72))) lines.push(Math.floor(key / 65536), key % 65536);
+    const out = { p, c, idx, vn, fn, lines, fine, tint: fine ? unb64(d.t) : null, pal: fine ? unb64(d.k) : null };
     unpacked.set(d, out);
     return out;
   }
@@ -1481,7 +1630,7 @@
 
     /* ---- Formulare ---- */
 
-    choose(sel) { this.sel = sel; this.mode = null; this.scan = null; this.tell(""); this.bars(); this.form(); this.draw(); }
+    choose(sel) { this.car = false; this.sel = sel; this.mode = null; this.scan = null; this.tell(""); this.bars(); this.form(); this.draw(); }
     el(tag, props = {}, ...kids) { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in n && k !== "list" ? (n[k] = v) : n.setAttribute(k, v); n.append(...kids.filter((x) => x != null && x !== false)); return n; }
     btn(label, fn, cls = "", icon) { return this.el("button", { className: "b " + cls, onclick: fn }, icon ? this.card._icon(icon) : null, label); }
     head(title) { return this.el("div", { className: "top3" }, this.el("h3", {}, title), (() => { const b = this.btn("", () => this.choose(null), "sq", "mdi:close"); b.setAttribute("aria-label", "Schließen"); return b; })()); }
@@ -1623,7 +1772,8 @@
     }), "", "mdi:file-import")), ...Object.entries(CATALOG).flatMap(([group, items]) => [this.el("h4", {}, group), this.el("div", { className: "wrap" }, ...Object.entries(items).map(([type, v]) => this.btn(v[0], () => this.add(type))))])); }
     /** Setzt ein eingelesenes Modell in seiner echten Größe in den Plan. */
     addModel(raw, name) {
-      const { size, tris, data } = shrinkModel(raw), big = Math.max(...size);
+      const few = new Set(); for (let i = 0; i < raw.col.length && few.size <= 60; i += 9) few.add(raw.col.slice(i, i + 3).map((v) => Math.round(v * 24)).join());
+      const { size, tris, data } = few.size <= 60 ? fineModel(raw, 14000) : shrinkModel(raw, 8000), big = Math.max(...size);
       // glTF rechnet in Metern; manche Dateien stehen trotzdem in Zentimetern, Millimetern oder Zoll
       const k = big >= 0.04 && big <= 6 ? 1 : [0.01, 0.001, 0.0254].find((f) => big * f >= 0.15 && big * f <= 4) ?? 1 / big, key = uid();
       (this.doc.modelle ??= {})[key] = data;
@@ -1734,11 +1884,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         this.el("h4", {}, "Wetter"), ck("wetter_an", found.wetter ? `Himmel, Regen und Schnee nach ${nm(found.wetter)}` : "Kein Wetterdienst gefunden"),
         this.el("h4", {}, "Sonne"), this.select("Sonnenbahn mit Auf- und Untergang", [["", "nur in der Außenansicht"], ["etagen", "auch in den Etagen"], ["aus", "nicht zeigen"]], () => (c.sonne === false ? "aus" : c.sonne), (v) => { if (!v) delete c.sonne; else c.sonne = v === "aus" ? false : v; }, true),
         this.el("h4", {}, "Energie"), ck("fluss", "Stromfluss als Leitungen zeigen"), pickW("Photovoltaik", "pv", findLive(h, { ...c, pv: null }).pv), pickW("Netz (Bezug und Einspeisung)", "netz", findLive(h, { ...c, netz: null }).netz), found.netz && this.select("Was stimmt gerade?", (() => { const w = wattOf(h, found.netz) ?? 0, t = wattText(Math.abs(w)); return Math.abs(w) < 1 ? [["", "positiv = Bezug aus dem Netz"], ["umgekehrt", "positiv = Einspeisung"]] : [["", w > 0 ? `Ich beziehe ${t} aus dem Netz` : `Ich speise ${t} ein`], ["umgekehrt", w > 0 ? `Ich speise ${t} ein` : `Ich beziehe ${t} aus dem Netz`]]; })(), () => c.netz_richtung, (q) => { q ? (c.netz_richtung = q) : delete c.netz_richtung; delete c.netz_umgekehrt; }, true), pickW("Hausakku", "akku", findLive(h, { ...c, akku: null }).akku),
-        this.el("h4", {}, "Auto"), found.auto ? this.el("p", {}, `${found.auto.name} mit Akkustand${found.box ? ", Wallbox gefunden" : ""}.`) : this.el("p", {}, "Kein Auto mit Akkustand und Reichweite gefunden."), ck("auto_an", "Auto anzeigen, wenn es zu Hause steht"),
+        this.el("h4", {}, "Auto"), found.auto ? this.el("p", {}, `${found.auto.name} mit Akkustand${found.box ? ", Wallbox gefunden" : ""}.`) : this.el("p", {}, "Kein Auto mit Akkustand und Reichweite gefunden."), ck("auto_an", "Auto im Plan zeigen"), found.auto && ck("autogeist", "Blass zeigen, wenn es unterwegs ist"),
+        found.auto && wrap(this.btn("Von Hand drehen und verschieben", () => this.carStart(), "go", "mdi:rotate-3d-variant")),
         found.auto && this.select("Farbe", [["", "Weiß"], ["#2b2f33", "Schwarz"], ["#8d949a", "Grau"], ["#8f2430", "Rot"], ["#2d4a78", "Blau"]], () => c.autofarbe, (v) => { v ? (c.autofarbe = v) : delete c.autofarbe; }), found.auto && place("autoplatz", plan, "Auto"),
         found.auto && wrap(this.btn(c.automodell ? "Anderes 3D-Modell laden" : "Eigenes 3D-Modell laden", () => this.file(".glb,.gltf,model/gltf-binary", async (f) => {
-          this.tell("Modell wird gelesen …");
-          const buf = await f.arrayBuffer(), text = new Uint8Array(buf, 0, 1)[0] === 123, { json, bin: b2 } = text ? { json: JSON.parse(new TextDecoder().decode(buf)) } : openGlb(buf), { size, data } = shrinkModel(await readModel(json, b2), 9000), long = Math.max(size[0], size[2]), k = 4.85 / long, key = uid();
+          this.tell("Modell wird aufbereitet. Das kann bis zu einer halben Minute dauern …"); await new Promise((r) => setTimeout(r, 60));
+          const buf = await f.arrayBuffer(), text = new Uint8Array(buf, 0, 1)[0] === 123, { json, bin: b2 } = text ? { json: JSON.parse(new TextDecoder().decode(buf)) } : openGlb(buf), { size, data } = fineModel(await readModel(json, b2, undefined, true)), long = Math.max(size[0], size[2]), k = 4.85 / long, key = uid();
           (this.doc.modelle ??= {})[key] = data; c.automodell = { modell: key, name: f.name, w: cm(size[0] * k), h: cm(size[1] * k), d: cm(size[2] * k) }; again(); this.tell("Modell geladen und auf 4,85 m Länge gebracht. Zeigt es in die falsche Richtung, tippe auf „Modell drehen“.", 7000);
         }), "", "mdi:file-import"), c.automodell && this.btn("Modell drehen", () => { const m = c.automodell; m.dreh = ((m.dreh ?? (m.w > m.d ? 90 : 0)) + 90) % 360; again(); this.tell("Um 90 Grad gedreht. Der Stellplatz bleibt, wie er ist.", 3500); }, "", "mdi:rotate-right"), c.automodell && this.btn("Eingebautes Auto nehmen", () => { delete c.automodell; again(); }, "bad", "mdi:delete")),
         this.el("h4", {}, "Wärmepumpe"), found.pumpe ? this.el("p", {}, `Gefunden: ${[nm(found.pumpe.modus ?? found.pumpe.leistung), found.pumpe.strom && nm(found.pumpe.strom)].filter(Boolean).join(", ")}.`) : this.el("p", {}, "Keine Wärmepumpe gefunden."), ck("pumpe_an", "Wärmepumpe anzeigen"),
@@ -1746,6 +1897,29 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         found.pumpe && (() => { const p = () => c.pumpenplatz ?? { x: this.card._live?.pumpe?.platz?.[0] ?? 0, z: this.card._live?.pumpe?.platz?.[1] ?? 0 }, set = (k, v) => { c.pumpenplatz = { x: cm(p().x), z: cm(p().z), [k]: v }; }; return grid(this.num("Symbol nach rechts", () => p().x, (v) => set("x", v), { min: -5000, max: 9000 }), this.num("Symbol nach unten", () => p().z, (v) => set("z", v), { min: -5000, max: 9000 })); })(),
         this.el("h4", {}, "Haushalt"), ck("haushalt_an", [found.tonnen.length && `${found.tonnen.length} Tonnen`, found.geraete.length && found.geraete.map((g) => g.name).join(", "), found.post && "Briefkasten"].filter(Boolean).join(", ") || "Nichts Passendes gefunden"), found.tonnen.length > 0 && place("tonnenplatz", tonne, "Tonnen"),
         this.el("h4", {}, "Musik und Kameras"), ck("musik_an", `${this.card._players().length} Lautsprecher`), (() => { const a = this.el("textarea", { rows: 4, value: (c.durchsagen ?? SAY).join("\n") }); a.onchange = () => { const l = a.value.split("\n").map((q) => q.trim()).filter(Boolean).slice(0, 12); if (l.length && l.join() !== SAY.join()) c.durchsagen = l; else delete c.durchsagen; this.done(); }; return this.el("label", { className: "f wide" }, "Fertige Durchsagen, eine je Zeile", a); })(), ck("kamera_an", found.kamera.map((k) => k.name).join(", ") || "Keine Kamera gefunden"));
+    }
+    /** Stellplatz des Autos im Entwurf: Mitte und Drehung in Grad. */
+    carSpot() { const c = this.doc.live?.autoplatz, p = this.card._live?.platz; return c ? { x: c.x, z: c.z, rot: c.rot ?? 0 } : p ? { x: p.x, z: p.z, rot: (p.rot * 180) / Math.PI } : { ...(([x, z]) => ({ x, z }))(this.centre()), rot: 0 }; }
+    /** Griff vor dem Auto, an dem es sich drehen lässt. */
+    carGrip() { const c = this.carSpot(), a = (c.rot * Math.PI) / 180, l = 2.45 + 34 / this.view.s; return [c.x - Math.sin(a) * l, c.z + Math.cos(a) * l]; }
+    carStart() {
+      const floor = this.card._live?.platz?.floor, at = this.doc.floors.findIndex((f) => f.id === floor?.id); if (at >= 0) this.at = at;
+      this.choose(null); this.car = true; this.carForm();
+      const c = this.carSpot(), s = clamp(Math.min(this.W, this.H) / 9, 24, 90); this.view = { s, x: this.W / 2 - c.x * s, y: this.H / 2 - c.z * s }; this.bars(); this.draw();
+    }
+    carForm() {
+      const c = this.carSpot(), set = (rot) => { (this.doc.live ??= {}).autoplatz = { x: cm(c.x), z: cm(c.z), rot: Math.round(((rot % 360) + 360) % 360) }; this.done(); this.carForm(); }, own = this.doc.live?.automodell;
+      this.fill(this.el("div", { className: "top3" }, this.el("h3", {}, "Auto ausrichten"), (() => { const b = this.btn("", () => { this.car = false; this.showLive(); this.draw(); }, "sq", "mdi:close"); b.setAttribute("aria-label", "Schließen"); return b; })()),
+        this.el("p", {}, `Ziehe das Auto an seinen Platz. Am runden Griff drehst du es. Drehung: ${Math.round(((c.rot % 360) + 360) % 360)} Grad.`),
+        this.el("div", { className: "wrap" }, this.btn("90°", () => set(c.rot + 90), "", "mdi:rotate-right"), this.btn("Front und Heck tauschen", () => { if (own) { own.dreh = ((own.dreh ?? (own.w > own.d ? 90 : 0)) + 180) % 360; this.done(); this.tell("Getauscht. Der Pfeil zeigt die Fahrtrichtung des Stellplatzes.", 3500); } else set(c.rot + 180); }, "", "mdi:swap-vertical"), this.btn("In 3D ansehen", () => { this.car = false; this.outside = false; this.act("look"); }, "", "mdi:rotate-3d"), this.btn("Fertig", () => { this.car = false; this.showLive(); this.draw(); }, "go")));
+    }
+    drawCar() {
+      const { g } = this, c = this.carSpot(), a = (c.rot * Math.PI) / 180, P = (u, v) => this.px([c.x + u * Math.cos(a) - v * Math.sin(a), c.z + u * Math.sin(a) + v * Math.cos(a)]), poly = (l, fill, line) => { g.beginPath(); l.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.lineWidth = 2; g.strokeStyle = line; g.stroke(); } };
+      const body = [[-0.7, -2.42], [0.7, -2.42], [0.95, -2.1], [0.95, 1.7], [0.7, 2.35], [-0.7, 2.35], [-0.95, 1.7], [-0.95, -2.1]].map(([u, v]) => P(u, v));
+      poly(body, "#e8eff5", "#4fd08a"); poly([[-0.72, 0.95], [0.72, 0.95], [0.6, 0.35], [-0.6, 0.35]].map(([u, v]) => P(u, v)), "#33485a"); poly([[-0.6, -1.5], [0.6, -1.5], [0.68, -1.95], [-0.68, -1.95]].map(([u, v]) => P(u, v)), "#33485a");
+      const grip = this.px(this.carGrip()), nose = P(0, 2.35); g.beginPath(); g.moveTo(...nose); g.lineTo(...grip); g.lineWidth = 3; g.strokeStyle = "#4fd08a"; g.stroke();
+      g.beginPath(); g.arc(...grip, 15, 0, 7); g.fillStyle = "#4fd08a"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke();
+      g.beginPath(); g.arc(...grip, 6, 0.6, 5.4); g.lineWidth = 2; g.strokeStyle = "#04210f"; g.stroke();
     }
     async fetchSite(map) {
       if (this.busy) return;
@@ -1978,6 +2152,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         g.lineWidth = 3; g.strokeStyle = "#ffc871"; for (const w of p.walls) { path([w.a, w.b]); g.stroke(); }
         for (const t of p.things) if (t.use) this.drawThing({ ...t, rotation: (t.rot * 180) / Math.PI }, true);
       }
+      if (this.car) this.drawCar();
     }
     corners(m) { const a = ((m.rotation ?? 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const u = (i * m.w) / 2, v = (j * m.d) / 2; return [m.x + u * c - v * s, m.z + u * s + v * c]; }); }
     drawThing(m, on) {
@@ -2015,6 +2190,13 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (this.photo) { const b = this.photoBox(), c = this.photo.c.map((q) => [b.x + q[0] * b.k, b.y + q[1] * b.k]), i = c.map((q, i) => [Math.hypot(q[0] - x, q[1] - y), i]).sort((a, b) => a[0] - b[0])[0]; return i[0] < 44 ? { soft: true, move: (mx, my) => { this.photo.c[i[1]] = [clamp((mx - b.x) / b.k, 0, this.photo.src.width), clamp((my - b.y) / b.k, 0, this.photo.src.height)]; } } : { soft: true, move: () => {} }; }
       if (this.scan?.walls) { const s = this.scan, d0 = [s.dx, s.dz]; return { soft: true, move: (mx, my) => { const q = this.world(mx, my); s.dx = d0[0] + q[0] - p[0]; s.dz = d0[1] + q[1] - p[1]; } }; }
       if (this.mode === "room") { const a = [this.snap(p[0], 0), this.snap(p[1], 1)]; return { soft: true, move: (mx, my) => { const q = this.world(mx, my); this.rect = [a, [this.snap(q[0], 0), this.snap(q[1], 1)]]; }, end: () => { const r = this.rect; this.rect = null; if (r && Math.abs(r[1][0] - r[0][0]) > 0.3 && Math.abs(r[1][1] - r[0][1]) > 0.3) this.newRoom(r); } }; }
+      if (this.car) {
+        const c = this.carSpot(), put = (v) => { (this.doc.live ??= {}).autoplatz = { x: cm(c.x), z: cm(c.z), rot: Math.round(c.rot), ...v }; }, end = () => { this.done(); this.carForm(); };
+        // Drehen: rastet bei geraden Winkeln ein, sonst in 1-Grad-Schritten
+        if (close(this.carGrip(), 34)) return { move: (mx, my) => { const q = this.world(mx, my); let r = (Math.atan2(-(q[0] - c.x), q[1] - c.z) * 180) / Math.PI; const near = Math.round(r / 45) * 45; if (Math.abs(r - near) < 4) r = near; put({ rot: Math.round((r + 360) % 360) }); }, end };
+        const a = (c.rot * Math.PI) / 180, dx = p[0] - c.x, dz = p[1] - c.z; if (Math.abs(dx * Math.cos(a) + dz * Math.sin(a)) > 1.1 || Math.abs(-dx * Math.sin(a) + dz * Math.cos(a)) > 2.5) return null;
+        return { move: (mx, my) => { const q = this.world(mx, my); put({ x: cm(c.x + q[0] - p[0]), z: cm(c.z + q[1] - p[1]) }); }, end };
+      }
       if (this.sel?.kind === "auto" && !this.mode) {
         const q = this.ghosts().find((g) => g.id === this.sel.id);
         if (!q || !close([q.x, q.z])) return null;
@@ -2063,7 +2245,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     tap(x, y) {
       const p = this.world(x, y), it = this.item();
-      if (this.photo || this.scan?.walls) return;
+      if (this.photo || this.scan?.walls || this.car) return;
       if (this.mode === "room") return this.newRoom([[this.snap(p[0] - 1.5, 0), this.snap(p[1] - 1.5, 1)], [this.snap(p[0] + 1.5, 0), this.snap(p[1] + 1.5, 1)]]);
       if (this.mode === "door" || this.mode === "window") {
         const n = this.nearWall(p);
@@ -2269,7 +2451,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     /** Schlichter Geländewagen, Schnauze in Richtung +z, 4,85 m lang. */
     car(c, st) {
       const co = Math.cos(c.rot), si = Math.sin(c.rot), at = (x, y, z) => [c.x + x * co - z * si, (c.y ?? 0) + y, c.z + x * si + z * co], dir = (x, y, z) => [x * co - z * si, y, x * si + z * co], paint = hex(c.farbe ?? (st === STYLES.neon ? "#cfdcff" : "#ffffff")), glass = st === STYLES.neon ? hex("#0d1a3a") : hex("#262c33"), lc = hex(st.line), dark = hex("#17191d");
-      this.part({ kind: "stuff", high: false, outside: c.outside, room: c.room });
+      this.part({ kind: "stuff", high: false, outside: c.outside, room: c.fern ? null : c.room, ...(c.fern ? { ghost: true, blass: st === STYLES.neon ? 0.4 : 0.22 } : {}) });
       if (c.modell) { this.o = { x: c.x, y: c.y ?? 0, z: c.z, rot: c.rot + ((c.modell.dreh ?? 0) * Math.PI) / 180 }; const own = this.own; this.own = null; this.model(c.modell); this.own = own; this.o = { x: 0, y: 0, z: 0, rot: 0 }; return; }
       const face = (pts, n, col) => this.poly(pts.map((p) => at(...p)), dir(...n), col), side = [[-2.38, 0.34], [-2.43, 0.78], [-2.33, 1.08], [1.0, 1.1], [2.18, 0.98], [2.42, 0.68], [2.38, 0.32]], W = 0.95;
       for (const s of [-1, 1]) for (const t of triangles(side)) face(t.map(([z, y]) => [s * W, y, z]), [s, 0, 0], paint);
@@ -3265,7 +3447,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         box.replaceChildren(...this._marks.map((x) => x.b));
       }
       for (const { m, b, i, t } of this._marks) {
-        if (m.kind) { this._liveMark({ m, b, i, t }); continue; }
+        // Selbst platzierte Lautsprecher sehen aus wie die automatischen, mit Cover und Wellen
+        if (!m.kind && domainOf(m.id) === "media_player") { m.kind = "musik"; m.fest = true; }
+        if (m.kind) { this._liveMark({ m, b, i, t }); if (m.fest) { b.classList.toggle("off", !!m.weg); m.weg = false; } continue; }
         const s = this._hass.states[m.id], d = domainOf(m.id), gone = !s || ["unavailable", "unknown"].includes(s.state), on = !gone && ["on", "open", "unlocked", "playing", "opening", "heat", "cleaning", "triggered"].includes(s.state);
         const word = gone ? "nicht erreichbar" : this._hass.formatEntityState?.(s) ?? s.state, n = parseFloat(s?.state);
         i.setAttribute("icon", markIcon(s));
@@ -3450,9 +3634,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (!this._noGl) { this._noGl = true; console.warn("Raumblick:", err); const h = this.shadowRoot.querySelector(".hint"); h.textContent = "Dieses Gerät kann die 3D-Ansicht nicht zeigen."; }
         return false;
       }
-      const L = this._live, home = this._carHome() && L?.platz, parked = home && L.platz.floor === this._floor ? L.platz : null;
-      if (this._floor.outside) this._floor.data.car = home || null; else this._floor.car = parked;
-      const key = this._floor.id + this._style() + !!home + (this._floor.outside ? `${this._loads}.${this._linked}` : this._linked);
+      const L = this._live, home = this._carHome() && L?.platz, spot = L?.platz && (home || this._liveConf().autogeist !== false) ? (home ? L.platz : { ...L.platz, fern: true }) : null, parked = spot && L.platz.floor === this._floor ? spot : null;
+      if (this._floor.outside) this._floor.data.car = spot; else this._floor.car = parked;
+      const key = this._floor.id + this._style() + (spot ? (spot.fern ? "fern" : "da") : "") + (this._floor.outside ? `${this._loads}.${this._linked}` : this._linked);
       if (this._built !== key) { this._built = key; this._floor.outside ? this._scene.buildHouse(this._floor.data, this._style()) : this._scene.build(this._floor, this._style()); this._card.classList.toggle("day", !!STYLES[this._style()].day); }
       this._stamp = (this._stamp ?? 0) + 1;
       const swinging = this._moveHoles(), hole = (o) => this._holeNow.get(o.id) ?? { auf: 0.6, zu: 0 };
@@ -3616,6 +3800,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (best && !(signs[0] && near2(signs[0].at.x, signs[0].at.y) < best.d)) return this._choose(best.id, best.r);
       }
       if (signs[0]) return signs[0].b.onclick();
+      const car = !this._room && this._live?.auto ? this._live.platz : null;
+      if (car && (this._carHome() || this._liveConf().autogeist !== false) && (this._floor.outside ? !this._apart && !this._behind([car.x, 0.8, car.z]) : car.floor === this._floor)) {
+        // Das Auto antippen, auch wenn es gerade nur blass zu sehen ist
+        const y0 = this._floor.outside ? car.y : car.y - car.floor.elevation;
+        for (const y of [1.3, 0.8, 0.3]) { const q = this._ground(...p, y0 + y), dx = q[0] - car.x, dz = q[1] - car.z, u = dx * Math.cos(car.rot) + dz * Math.sin(car.rot), v = -dx * Math.sin(car.rot) + dz * Math.cos(car.rot); if (Math.abs(u) < (y > 1 ? 0.8 : 1) && Math.abs(v) < (y > 1 ? 1.5 : 2.4)) return this._openTopic("auto"); }
+      }
       if (this._floor.outside) {
         // Tipp aufs Haus öffnet die getroffene Etage; das Dach gehört zur obersten
         const { floors } = this._floor.data, { base, top } = this._floor;

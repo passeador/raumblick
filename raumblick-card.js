@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.19.0";
+  const VERSION = "6.20.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   const HOME = { yaw: -0.52, pitch: 0.86 };
@@ -236,7 +236,7 @@
     float sky=.72+.2*N.y+.1*N.x+.06*N.z; sky*=mix(.8,1.,clamp(vp.y/.5+max(N.y,0.),0.,1.));
     vec3 L=vec3(ambient*sky)+max(dot(N,sun.xyz),0.)*sun.w*vec3(1.,.95,.86);
     for(int i=0;i<count;i++){ vec3 d=lp[i]-vp; float q=dot(d,d), v=1.; if(q<lr[i]){ float m=max(lc[i].r,max(lc[i].g,lc[i].b)); L+=mix(lc[i],vec3(m),.35)*1.5; continue; }
-      if(abs(lg[i]-vg)>.002){ if(vg<0.||q>90.) continue; v=texture(mask,vec3((vp.xz+N.xz*.14-mb.xy)*mb.zw,ll[i])).r; if(abs(floor(lg[i])-floor(vg))<.5) v=mix(.22,1.,v); if(v<.01) continue; }
+      if(abs(lg[i]-vg)>.002){ if(vg<0.||q>90.||lr[i]<0.) continue; v=texture(mask,vec3((vp.xz+N.xz*.14-mb.xy)*mb.zw,ll[i])).r; if(abs(floor(lg[i])-floor(vg))<.5) v=mix(.22,1.,v); if(v<.01) continue; }
       float w=.3+.7*max(dot(N,normalize(d)),0.); L+=lc[i]*v*w/(1.+.42*q); }
     vec3 e=b*L;
     if(vc.a>6.5){ float g=glz>=0.?glz:vc.a>8.5?vc.b:clamp((vc.a-7.)/.9,0.,1.); vec3 V=normalize(eye-vp); if(dot(N,V)<0.) N=-N; float f=.045+.955*pow(1.-max(dot(N,V),0.),5.); vec3 r=reflect(-V,N); float up2=smoothstep(-.15,.55,r.y); vec3 env=mix(vec3(.16,.15,.14),mix(vec3(.62,.68,.75),vec3(1.05,1.1,1.18),smoothstep(.2,.9,r.y)),up2)*(ambient*.55+sun.w*.9);
@@ -2584,6 +2584,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
   /* ================= Live-Daten: Wetter, Energie, Auto, Haushalt, Musik, Kameras ================= */
 
+  /** Takt der Schallwellen in Sekunden: Runde, Abstand der drei Wellen, Dauer einer Welle. */
+  const WELLE = [3, 0.28, 1.26];
   /** Ampel für die Raumluft: grün, gelb, rot. */
   const LUFT = ["#4fd08a", "#ffc53d", "#ff5c4d"];
   const LIVE = { wetter: ["Wetter", "mdi:weather-partly-cloudy"], energie: ["Energie", "mdi:solar-power"], auto: ["Auto", "mdi:car-electric"], haushalt: ["Haushalt", "mdi:broom"], musik: ["Musik", "mdi:speaker"], kamera: ["Kameras", "mdi:cctv"], pumpe: ["Wärmepumpe", "mdi:heat-pump"], licht: ["Licht", "mdi:lightbulb-group"] };
@@ -4087,6 +4089,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         lights.push({ p: [l.x, l.y ?? 1.8, l.z], c: col.map((q) => ((q / 255) * (this._style() === "neon" ? 3.6 : 2.2) * v) / Math.sqrt(share)), g: r.group ?? 0, layer: l.layer ?? 0, own: r === this._room, r2: l.umriss ? l.leib : 0 });
         halos.push({ x, y, v: v * (0.25 + 0.75 * (r.vis ?? 1)), c: col });
       }
+      // Fernseher werfen einen schwachen Schein in den Raum, in der Farbe ihres Bildes; Wände lässt er nicht durch
+      for (const b of this._floor.schirme ?? []) {
+        const q = this._tv?.get(b.schirm), r = this._floor.rooms.find((k) => k.walls && inside([b.x, b.z], k.pts)); if (!q?.schein || !r) continue;
+        const v = (this._style() === "neon" ? 1.5 : this._style() === "wohnlich" ? 1.15 : 0.8) * (q.laeuft ? 1 : 0.55);
+        lights.push({ p: [b.x - Math.sin(b.rot) * 0.55, b.y + b.h * 0.45, b.z + Math.cos(b.rot) * 0.55], c: q.schein.map((k) => k * v), g: r.group ?? 0, layer: 0, own: true, r2: -1 });
+      }
       lights.sort((a, b) => b.own - a.own);
       const more = this._scene.draw({ luft: () => this._luftTint(), eye: this._axes().at, look: [c.x, c.z], matrix, lights, toCam: [Math.sin(c.yaw), Math.cos(c.yaw)], focus: this._room, vis: (r) => (this._floor.outside ? 1 : clamp(((r.vis ?? 1) - 0.25) / 0.75, 0, 1)), spread: this._floor.outside ? this._spread : 0, hole, lit: (r) => !!r?.lights && this._lampsOn(r).length > 0, sun: this._floor.outside ? this._sun() : null, ...(this._floor.outside ? this._air() : {}) });
       if (this._floor.outside) this._paintSky();
@@ -4854,6 +4862,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           if (pos !== null) { g.fillStyle = "rgba(255,255,255,.28)"; g.fillRect(36, H - 34, W - 72, 10); g.fillStyle = "#ffc871"; g.fillRect(36, H - 34, (W - 72) * pos, 10); }
           if (s.state === "paused") { g.fillStyle = "rgba(0,0,0,.55)"; g.beginPath(); g.arc(W - 62, 62, 40, 0, 7); g.fill(); g.fillStyle = "#fff"; g.fillRect(W - 78, 43, 11, 38); g.fillRect(W - 57, 43, 11, 38); }
         }
+        // Mittlere Farbe des Bildes, aufgehellt: das ist die Farbe des Scheins
+        box.laeuft = s.state === "playing"; box.schein = null;
+        if (wake) try { const k = (box.mini ??= Object.assign(document.createElement("canvas"), { width: 8, height: 8 })), m = k.getContext("2d", { willReadFrequently: true }); m.drawImage(c, 0, 0, 8, 8); const d = m.getImageData(0, 0, 8, 8).data, v = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) v[i % 4] += d[i] / 64 / 255; const top = Math.max(...v, 0.02); box.schein = v.map((q) => mix(q / top, 1, 0.3)); } catch { box.schein = [0.7, 0.82, 1]; }
         try { this._scene.screen(`tv:${id}`, c); } catch { box.pic = null; box.key = null; box.cover = null; } this._frame();
       }
     },
@@ -5333,6 +5344,16 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       } else {
         const quiet = this._topic && this._topic !== "geraet", flows = quiet ? [] : this._flows().filter((q) => !this._room || q.key.startsWith("v/") && this._room.power?.has(q.key.slice(2)) || q.key === `r/${this._room.id ?? this._room.label}`);
         if (flows.length) { moving = true; this._flowFx(g, at, ax, s, flows); }
+        // Schallwellen am Fernseher, im selben Takt wie bei den Lautsprechern: drei schnell, dann Pause
+        for (const b of this._floor.schirme ?? []) {
+          const a = this._hass.states[b.schirm]?.attributes; if (this._hass.states[b.schirm]?.state !== "playing" || a?.is_volume_muted || !this._show("symbole") || quiet || (this._room && !inside([b.x, b.z], this._room.pts))) continue;
+          moving = true; const co = Math.cos(b.rot), si = Math.sin(b.rot), T = WELLE[0], col = STYLES[this._style()].day ? [40, 130, 205] : [143, 211, 255], front = [-si, co];
+          for (let n = 0; n < 3; n++) {
+            const k = (((s - n * WELLE[1]) % T) + T) % T / WELLE[2]; if (k > 1) continue; const e = 1 - (1 - k) ** 2, m = 0.04 + e * 0.5, W = b.w / 2 + m, H = b.h / 2 + m, r = Math.min(m + 0.05, H), z = 0.05 + e * 0.35, pts = [];
+            for (const [cx, cy, w0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= 5; i++) { const w = (w0 + i / 5) * Math.PI / 2, x = cx * (W - r) + Math.cos(w) * r, y = cy * (H - r) + Math.sin(w) * r; pts.push(at([b.x + x * co + front[0] * z, Math.max(0.02, b.y + b.h / 2 + y), b.z + x * si + front[1] * z])); }
+            g.strokeStyle = rgba(col, (1 - k) * 0.8); g.lineWidth = 2.4; g.lineJoin = "round"; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.stroke();
+          }
+        }
         // Weg der letzten Bewegungen: verbindet die Melder der Etage in der Reihenfolge, in der sie ausgelöst haben
         const now = Date.now(), hits = (this._floor.marks ?? []).filter((m) => ["motion", "occupancy", "presence"].includes(this._hass.states[m.id]?.attributes.device_class)).map((m) => ({ m, s: this._hass.states[m.id] })).filter(({ s: q }) => ok(q) && q.last_changed).map(({ m, s: q }) => ({ m, age: q.state === "on" ? 0 : (now - new Date(q.last_changed)) / 6e4 })).filter((q) => q.age < 10).sort((a, b) => b.age - a.age);
         for (let i = 1; i < hits.length; i++) { moving = true; const a = hits[i - 1], b = hits[i], p = at([a.m.x, 0.1, a.m.z]), q = at([b.m.x, 0.1, b.m.z]); g.strokeStyle = `rgba(255,200,113,${0.75 * (1 - a.age / 10)})`; g.lineWidth = 3; g.setLineDash([2, 9]); g.lineCap = "round"; g.lineDashOffset = -s * 14; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); g.setLineDash([]); }

@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.23.1";
+  const VERSION = "6.25.1";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   /** Kurzform einer Etage für schmale Bildschirme. */
@@ -990,6 +990,73 @@
   const b64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
   const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
+  /** Zahlenfolge als Unterschiede zum Vorgänger, kleine Werte brauchen ein Byte. */
+  function squeeze(list, stride = 1) {
+    const out = [], last = new Array(stride).fill(0);
+    for (let c = 0; c < stride; c++) for (let i = c; i < list.length; i += stride) { const d = list[i] - last[c]; last[c] = list[i]; let v = d < 0 ? -d * 2 - 1 : d * 2; while (v > 127) { out.push((v & 127) | 128); v >>>= 7; } out.push(v); }
+    return out;
+  }
+  function spread(bytes, at, n, stride = 1) {
+    const out = new Int32Array(n);
+    for (let c = 0; c < stride; c++) { let last = 0; for (let i = c; i < n; i += stride) { let v = 0, s = 0, b; do { b = bytes[at.i++]; v |= (b & 127) << s; s += 7; } while (b & 128); last += v & 1 ? -((v + 1) >> 1) : v >> 1; out[i] = last; } }
+    return out;
+  }
+  const flate = async (bytes, back) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(back ? new DecompressionStream("deflate-raw") : new CompressionStream("deflate-raw"))).arrayBuffer());
+  const zipped = new WeakMap(), opened = new WeakMap(), shorts = (t, T) => new T(unb64(t).buffer);
+  /** Packt ein Modell fürs Speichern: Dreiecke nach Nachbarschaft geordnet, Punkte auf 12 Bit, dann verdichtet. `most` = Platz fürs Bild. */
+  async function packModel(d, most) {
+    if (d.v === 4 || !d.p || !d.i) return d;
+    const had = zipped.get(d); if (had && had.most <= most) return had.out;
+    const old = d.v ?? 0, P = shorts(d.p, Int16Array), I = shorts(d.i, Uint16Array), nv = P.length / 3, nt = I.length / 3, U = old === 3 ? shorts(d.u, Uint16Array) : null, G = old === 3 ? unb64(d.g) : null, C = old ? null : unb64(d.c), tone = old === 2 ? unb64(d.t) : null;
+    const first = new Int32Array(nv + 1), near = new Int32Array(nt * 3); for (const v of I) first[v + 1]++; for (let i = 0; i < nv; i++) first[i + 1] += first[i]; { const at = first.slice(); for (let i = 0; i < nt * 3; i++) near[at[I[i]]++] = (i / 3) | 0; }
+    const done = new Uint8Array(nt), map = new Int32Array(nv).fill(-1), inv = [], code = [], tint = [], stack = []; let hi = 0;
+    for (let s = 0; s < nt; s++) {
+      if (done[s]) continue; done[s] = 1; stack.push(s);
+      while (stack.length) {
+        const t = stack.pop(); if (tone) tint.push(tone[t]);
+        for (let j = 0; j < 3; j++) { const v = I[t * 3 + j]; if (map[v] < 0) { map[v] = inv.length; inv.push(v); } let c = hi - map[v]; if (!c) hi++; while (c > 127) { code.push((c & 127) | 128); c >>>= 7; } code.push(c); }
+        for (let j = 0; j < 3; j++) { const v = I[t * 3 + j]; for (let k = first[v]; k < first[v + 1]; k++) if (!done[near[k]]) { done[near[k]] = 1; stack.push(near[k]); } }
+      }
+    }
+    const get = (A, n, f) => { const l = new Int32Array(inv.length * n); inv.forEach((v, i) => { for (let k = 0; k < n; k++) l[i * n + k] = f(A[v * n + k]); }); return squeeze(l, n); };
+    const bytes = Uint8Array.from([code, get(P, 3, (v) => Math.round(v / 16)), ...(U ? [get(U, 2, (v) => Math.round(v / 16)), get(G, 1, (v) => v >> 4)] : []), ...(C ? [get(C, 3, (v) => v >> 2)] : []), ...(tone ? [squeeze(tint)] : [])].flat());
+    const out = { v: 4, a: old, n: [inv.length, nt], z: b64(await flate(bytes)), ...(d.k ? { k: d.k } : {}), ...(d.x ? { x: await fitImage(d.x, most) } : {}) };
+    zipped.set(d, { most, out }); return out;
+  }
+  async function openModel(d) {
+    if (d.v !== 4) return d; if (opened.has(d)) return opened.get(d);
+    const bytes = await flate(unb64(d.z), true), [nv, nt] = d.n, at = { i: 0 }, I = new Uint16Array(nt * 3); let hi = 0;
+    for (let i = 0; i < nt * 3; i++) { let v = 0, s = 0, b; do { b = bytes[at.i++]; v |= (b & 127) << s; s += 7; } while (b & 128); I[i] = hi - v; if (!v) hi++; }
+    const raw = (A) => b64(new Uint8Array(A.buffer)), out = { p: raw(Int16Array.from(spread(bytes, at, nv * 3, 3), (v) => clamp(v * 16, -32767, 32767))), i: raw(I) };
+    if (d.a) out.v = d.a;
+    if (d.a === 3) { out.u = raw(Uint16Array.from(spread(bytes, at, nv * 2, 2), (v) => Math.min(65535, v * 16))); out.g = b64(Uint8Array.from(spread(bytes, at, nv), (v) => v * 17)); out.x = d.x; }
+    if (!d.a) out.c = b64(Uint8Array.from(spread(bytes, at, nv * 3, 3), (v) => Math.min(255, v * 4 + 2)));
+    if (d.a === 2) { out.t = b64(Uint8Array.from(spread(bytes, at, nt))); out.k = d.k; }
+    opened.set(d, out); zipped.set(out, { most: d.x?.length ?? 0, out: d }); return out;
+  }
+  /** Rechnet ein Bild so weit herunter, dass es in den Platz passt. */
+  async function fitImage(x, most) {
+    if (x.length <= most) return x;
+    try {
+      const img = new Image(); img.src = x; await img.decode(); let w = img.naturalWidth, best = x;
+      for (let i = 0; i < 9 && best.length > most && w > 300; i++) { const c = document.createElement("canvas"); c.width = c.height = w; const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, w, w); const y = await packed(c, 0.8); if (y.length < best.length) best = y; w = Math.round(w * clamp(Math.sqrt(most / y.length), 0.6, 0.92)); }
+      return best;
+    } catch { return x; }
+  }
+  /** Bild je Modell: ein Auto sieht man näher an als Möbel. */
+  const PICTURE = 1.8e5, CARPIC = 3.6e5;
+  /** Der Plan, wie er gespeichert wird: Modelle gepackt, bei Platznot mit kleineren Bildern. */
+  async function packPlan(plan, goal = Infinity) {
+    if (!plan.modelle || typeof CompressionStream === "undefined") return plan;
+    const car = plan.live?.automodell?.modell, all = async (k) => { const modelle = {}; for (const [key, m] of Object.entries(plan.modelle)) { const most = Math.round((key === car ? CARPIC : PICTURE) * k), p = await packModel(m, most); modelle[key] = p.x?.length > most ? { ...p, x: await fitImage(p.x, most) } : p; } return { ...plan, modelle }; };
+    let k = 1, out = await all(1);
+    for (let i = 0; i < 3; i++) { const size = JSON.stringify(out).length; if (size <= goal) break; const pics = Object.values(out.modelle).reduce((n, m) => n + (m.x?.length ?? 0), 0), left = goal - (size - pics); if (left < pics * 0.12) break; out = await all((k *= (left / pics) * 0.93)); }
+    return out;
+  }
+  const openPlan = async (plan) => (Object.values(plan?.modelle ?? {}).some((m) => m.v === 4) ? { ...plan, modelle: Object.fromEntries(await Promise.all(Object.entries(plan.modelle).map(async ([k, m]) => { try { return [k, await openModel(m)]; } catch { return [k, m]; } }))) } : plan);
+
+  /** So groß darf der Plan werden: Home Assistant nimmt höchstens 4 MB auf einmal an, darin steckt auch das übrige Dashboard. */
+  const ROOM = 3.7e6;
   /** Zerlegt eine GLB-Datei in ihren JSON-Teil und ihren Datenteil. */
   function openGlb(buf) {
     const v = new DataView(buf);
@@ -997,7 +1064,7 @@
     let json = null, bin = null;
     for (let at = 12; at + 8 <= buf.byteLength; ) {
       const len = v.getUint32(at, true), type = v.getUint32(at + 4, true);
-      if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, at + 8, len))); else if (type === 0x004e4942) bin = buf.slice(at + 8, at + 8 + len);
+      if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, at + 8, len))); else if (type === 0x004e4942) bin = new Uint8Array(buf, at + 8, len);
       at += 8 + len;
     }
     if (!json) throw new Error("Die GLB-Datei ist beschädigt.");
@@ -1010,11 +1077,15 @@
     const uri = async (u) => (/^data:/.test(u) ? (await fetch(u)).arrayBuffer() : load ? load(decodeURIComponent(u)) : Promise.reject(new Error("Das Modell besteht aus mehreren Dateien. Lade es als GLB herunter.")));
     const buffers = await Promise.all((json.buffers ?? []).map((b, i) => (b.uri ? uri(b.uri) : i === 0 && bin ? bin : Promise.reject(new Error("Im Modell fehlen Daten.")))));
     const TYPES = { 5120: [Int8Array, 127], 5121: [Uint8Array, 255], 5122: [Int16Array, 32767], 5123: [Uint16Array, 65535], 5125: [Uint32Array, 1], 5126: [Float32Array, 1] }, WIDTH = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+    // Datei und Teilstück ansprechen, ohne sie zu kopieren
+    const part = (i) => { const b = buffers[i]; return b instanceof Uint8Array ? [b.buffer, b.byteOffset] : [b, 0]; };
     const read = (i) => {
-      const a = json.accessors[i], n = WIDTH[a.type], [T, max] = TYPES[a.componentType], out = new Float64Array(a.count * n);
-      if (a.bufferView === undefined) return { n, v: out };
-      const bv = json.bufferViews[a.bufferView], step = bv.byteStride || n * T.BYTES_PER_ELEMENT, from = (bv.byteOffset ?? 0) + (a.byteOffset ?? 0), dv = new DataView(buffers[bv.buffer]), get = "get" + T.name.replace("Array", "");
-      for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) out[k * n + c] = dv[get](from + k * step + c * T.BYTES_PER_ELEMENT, true) / (a.normalized ? max : 1);
+      const a = json.accessors[i], n = WIDTH[a.type], [T, max] = TYPES[a.componentType];
+      if (a.bufferView === undefined) return { n, v: new Float32Array(a.count * n) };
+      const bv = json.bufferViews[a.bufferView], size = T.BYTES_PER_ELEMENT, step = bv.byteStride || n * size, [data, off] = part(bv.buffer), from = off + (bv.byteOffset ?? 0) + (a.byteOffset ?? 0);
+      if (step === n * size && from % size === 0 && !a.normalized) return { n, v: new T(data, from, a.count * n) };
+      const out = new (a.normalized || T === Float32Array ? Float32Array : T)(a.count * n), dv = new DataView(data), get = "get" + T.name.replace("Array", "");
+      for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) out[k * n + c] = dv[get](from + k * step + c * size, true) / (a.normalized ? max : 1);
       return { n, v: out };
     };
     const pictures = new Map(), picture = async (ti, max = 512) => {
@@ -1023,7 +1094,7 @@
       const id = `${src}/${max}`;
       if (!pictures.has(id)) pictures.set(id, (async () => {
         try {
-          const bv = im.bufferView !== undefined && json.bufferViews[im.bufferView], data = bv ? buffers[bv.buffer].slice(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength) : await uri(im.uri);
+          const bv = im.bufferView !== undefined && json.bufferViews[im.bufferView], data = bv ? new Uint8Array(part(bv.buffer)[0], part(bv.buffer)[1] + (bv.byteOffset ?? 0), bv.byteLength) : await uri(im.uri);
           const bmp = await createImageBitmap(new Blob([data], { type: im.mimeType ?? (/\.png$/i.test(im.uri ?? "") ? "image/png" : "image/jpeg") })), c = document.createElement("canvas"), k = Math.min(1, max / Math.max(bmp.width, bmp.height));
           c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
           const g = c.getContext("2d"); g.drawImage(bmp, 0, 0, c.width, c.height);
@@ -1032,46 +1103,70 @@
       })());
       return pictures.get(id);
     };
-    const lin = (v) => clamp(v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055, 0, 1), pos = [], col = [], gloss = [], maps = [], uvs = [], which = [], sheen = [];
+    const lin = (v) => clamp(v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055, 0, 1), maps = [], jobs = [];
     const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
     const local = (n) => { if (n.matrix) return n.matrix; const [x, y, z, w] = n.rotation ?? [0, 0, 0, 1], [a, b, c] = n.scale ?? [1, 1, 1], t = n.translation ?? [0, 0, 0]; return [(1 - 2 * (y * y + z * z)) * a, 2 * (x * y + z * w) * a, 2 * (x * z - y * w) * a, 0, 2 * (x * y - z * w) * b, (1 - 2 * (x * x + z * z)) * b, 2 * (y * z + x * w) * b, 0, 2 * (x * z + y * w) * c, 2 * (y * z - x * w) * c, (1 - 2 * (x * x + y * y)) * c, 0, ...t, 1]; };
-    const visit = async (i, parent) => {
+    const visit = (i, parent) => {
       const node = json.nodes[i], m = mul(parent, local(node));
-      for (const prim of json.meshes?.[node.mesh]?.primitives ?? []) {
-        if ((prim.mode ?? 4) !== 4 || prim.attributes.POSITION === undefined) continue;
-        const p = read(prim.attributes.POSITION), idx = prim.indices !== undefined ? read(prim.indices).v : null, mat = json.materials?.[prim.material] ?? {}, pbr = mat.pbrMetallicRoughness ?? {}, alt = mat.extensions?.KHR_materials_pbrSpecularGlossiness;
-        const f = pbr.baseColorFactor ?? alt?.diffuseFactor ?? [0.8, 0.8, 0.8, 1], base = json.materials?.[prim.material] && !pbr.baseColorFactor && !alt?.diffuseFactor ? [1, 1, 1] : f, ref = pbr.baseColorTexture ?? alt?.diffuseTexture;
-        const img = ref ? await picture(ref.index, most) : null, rt = pbr.metallicRoughnessTexture, rimg = rt ? await picture(rt.index) : null, uv = ref && prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`] !== undefined ? read(prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`]).v : null, vc = prim.attributes.COLOR_0 !== undefined ? read(prim.attributes.COLOR_0) : null, count = idx ? idx.length : p.v.length / 3;
-        const clear = mat.extensions?.KHR_materials_transmission?.transmissionFactor > 0.3 || (mat.alphaMode === "BLEND" && (f[3] ?? 1) < 0.8), rough = pbr.roughnessFactor ?? 1, coat = mat.extensions?.KHR_materials_clearcoat?.clearcoatFactor ?? 0, shine = clear ? 1 : clamp(Math.max(1.05 - rough * 1.25, coat), 0, 1);
-        // Das aufgeklebte Bild behalten: Nummer des Bildes und Lage jeder Ecke darin
-        let map = -1; if (img && uv && !clear) { const tone = base.slice(0, 3).map(lin), key = `${ref.index}|${tone}`; map = maps.findIndex((m) => m.key === key); if (map < 0) map = maps.push({ key, tone, img }) - 1; }
-        for (let k = 0; k + 2 < count; k += 3) {
-          gloss.push(shine);
-          const t = [0, 1, 2].map((j) => (idx ? idx[k + j] : k + j)), cu = uv && [0, 1].map((c) => (uv[t[0] * 2 + c] + uv[t[1] * 2 + c] + uv[t[2] * 2 + c]) / 3);
-          { const off = cu && cu.map(Math.floor), flat = map >= 0 ? t.flatMap((j) => [uv[j * 2] - off[0], uv[j * 2 + 1] - off[1]]) : null, ok = flat?.every((v) => v > -0.004 && v < 1.004); which.push(ok ? map : -1); for (let q = 0; q < 6; q++) uvs.push(ok ? clamp(flat[q], 0, 1) : 0);
-            for (const j of t) sheen.push(rimg && uv ? clamp(1.05 - 1.25 * rough * (rimg.data[(Math.min(rimg.height - 1, ((uv[j * 2 + 1] - Math.floor(uv[j * 2 + 1])) * rimg.height) | 0) * rimg.width + Math.min(rimg.width - 1, ((uv[j * 2] - Math.floor(uv[j * 2])) * rimg.width) | 0)) * 4 + 1] / 255), 0, 1) : shine); }
-          for (const j of t) {
-            const [x, y, z] = [p.v[j * 3], p.v[j * 3 + 1], p.v[j * 3 + 2]];
-            pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
-            let c = base.slice(0, 3).map(lin);
-            if (vc) c = c.map((q, n) => q * lin(vc.v[j * vc.n + n]));
-            if (img && uv) {
-              // etwas zur Dreiecksmitte hin gemessen, damit keine Nachbarfarben hineinlaufen
-              const w = [0, 1].map((n) => { const q = uv[j * 2 + n] * 0.8 + cu[n] * 0.2; return q - Math.floor(q); }), at = (Math.min(img.height - 1, (w[1] * img.height) | 0) * img.width + Math.min(img.width - 1, (w[0] * img.width) | 0)) * 4;
-              c = c.map((q, n) => (q * img.data[at + n]) / 255);
-            }
-            // Scheiben: dunkel getönt, sonst wären sie im Plan milchig weiß
-            if (clear && tinted) c = c.map((q, n) => q * 0.12 + [0.05, 0.065, 0.075][n]);
-            col.push(...c);
-          }
-        }
-        if (pos.length > 9e6 * 3) throw new Error("Das Modell ist zu fein aufgelöst. Nimm eines mit weniger Dreiecken.");
-      }
-      for (const c of node.children ?? []) await visit(c, m);
+      for (const prim of json.meshes?.[node.mesh]?.primitives ?? []) if ((prim.mode ?? 4) === 4 && prim.attributes.POSITION !== undefined) jobs.push({ prim, m });
+      for (const c of node.children ?? []) visit(c, m);
     };
     const roots = json.scenes?.[json.scene ?? 0]?.nodes ?? json.nodes?.map((_, i) => i) ?? [];
-    for (const r of roots) await visit(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-    if (!pos.length) throw new Error("In der Datei steckt kein sichtbares Modell.");
+    for (const r of roots) visit(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const all = jobs.reduce((n, { prim }) => n + Math.floor(json.accessors[prim.indices ?? prim.attributes.POSITION].count / 3), 0);
+    if (!all) throw new Error("In der Datei steckt kein sichtbares Modell.");
+    if (all > 2e7) throw new Error("Das Modell ist zu fein aufgelöst. Nimm eines mit weniger Dreiecken (bei Meshy: „Remesh“).");
+    // Sehr feine Netze: Punkte auf ein Raster ziehen. Dreiecke, die kleiner sind als eine Masche, fallen gleich beim Lesen weg
+    const move = (m, v, o, out) => { const x = v[o], y = v[o + 1], z = v[o + 2]; out[0] = m[0] * x + m[4] * y + m[8] * z + m[12]; out[1] = m[1] * x + m[5] * y + m[9] * z + m[13]; out[2] = m[2] * x + m[6] * y + m[10] * z + m[14]; }, A = [0, 0, 0];
+    let grid = null, room = all;
+    if (all > 9e5) {
+      const lo = [1e30, 1e30, 1e30], hi = [-1e30, -1e30, -1e30];
+      for (const { prim, m } of jobs) { const { v } = read(prim.attributes.POSITION); for (let i = 0; i < v.length; i += 3) { move(m, v, i, A); for (let k = 0; k < 3; k++) { if (A[k] < lo[k]) lo[k] = A[k]; if (A[k] > hi[k]) hi[k] = A[k]; } } }
+      const big = Math.max(...hi.map((v, k) => v - lo[k])) || 1;
+      for (const res of [1600, 1100, 750, 520]) {
+        grid = { lo, cell: big / res }; room = 0;
+        for (const { prim, m } of jobs) {
+          const { v } = read(prim.attributes.POSITION), idx = prim.indices !== undefined ? read(prim.indices).v : null, key = new Float64Array(v.length / 3), n = idx ? idx.length : key.length;
+          for (let i = 0; i < key.length; i++) { move(m, v, i * 3, A); key[i] = (Math.round((A[0] - lo[0]) / grid.cell) * 2048 + Math.round((A[1] - lo[1]) / grid.cell)) * 2048 + Math.round((A[2] - lo[2]) / grid.cell); }
+          for (let k = 0; k + 2 < n; k += 3) { const a = key[idx ? idx[k] : k], b = key[idx ? idx[k + 1] : k + 1], c = key[idx ? idx[k + 2] : k + 2]; if (a !== b && b !== c && a !== c) room++; }
+        }
+        if (room <= 9e5) break;
+      }
+    }
+    const pos = new Float32Array(room * 9), col = new Float32Array(room * 9), gloss = new Float32Array(room), uvs = new Float32Array(room * 6), which = new Int16Array(room).fill(-1), sheen = new Float32Array(room * 3), P = new Float64Array(9), t = [0, 0, 0], flat = [0, 0, 0, 0, 0, 0]; let w = 0;
+    const snap = (v, k) => (grid ? Math.round((v - grid.lo[k]) / grid.cell) * grid.cell + grid.lo[k] : v), wrap = (v) => v - Math.floor(v);
+    for (const { prim, m } of jobs) {
+      const p = read(prim.attributes.POSITION), idx = prim.indices !== undefined ? read(prim.indices).v : null, mat = json.materials?.[prim.material] ?? {}, pbr = mat.pbrMetallicRoughness ?? {}, alt = mat.extensions?.KHR_materials_pbrSpecularGlossiness;
+      const f = pbr.baseColorFactor ?? alt?.diffuseFactor ?? [0.8, 0.8, 0.8, 1], base = json.materials?.[prim.material] && !pbr.baseColorFactor && !alt?.diffuseFactor ? [1, 1, 1] : f, tone = base.slice(0, 3).map(lin), ref = pbr.baseColorTexture ?? alt?.diffuseTexture;
+      const img = ref ? await picture(ref.index, most) : null, rt = pbr.metallicRoughnessTexture, rimg = rt ? await picture(rt.index) : null, uv = ref && prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`] !== undefined ? read(prim.attributes[`TEXCOORD_${ref.texCoord ?? 0}`]).v : null, vc = prim.attributes.COLOR_0 !== undefined ? read(prim.attributes.COLOR_0) : null, count = idx ? idx.length : p.v.length / 3;
+      const clear = mat.extensions?.KHR_materials_transmission?.transmissionFactor > 0.3 || (mat.alphaMode === "BLEND" && (f[3] ?? 1) < 0.8), rough = pbr.roughnessFactor ?? 1, coat = mat.extensions?.KHR_materials_clearcoat?.clearcoatFactor ?? 0, shine = clear ? 1 : clamp(Math.max(1.05 - rough * 1.25, coat), 0, 1);
+      // Das aufgeklebte Bild behalten: Nummer des Bildes und Lage jeder Ecke darin
+      let map = -1; if (img && uv && !clear) { const key = `${ref.index}|${tone}`; map = maps.findIndex((q) => q.key === key); if (map < 0) map = maps.push({ key, tone, img }) - 1; }
+      for (let k = 0; k + 2 < count; k += 3) {
+        for (let j = 0; j < 3; j++) { t[j] = idx ? idx[k + j] : k + j; move(m, p.v, t[j] * 3, A); for (let c = 0; c < 3; c++) P[j * 3 + c] = snap(A[c], c); }
+        if (grid && ((P[0] === P[3] && P[1] === P[4] && P[2] === P[5]) || (P[3] === P[6] && P[4] === P[7] && P[5] === P[8]) || (P[0] === P[6] && P[1] === P[7] && P[2] === P[8]))) continue;
+        if (w >= room) break;
+        const cu = uv ? (uv[t[0] * 2] + uv[t[1] * 2] + uv[t[2] * 2]) / 3 : 0, cv = uv ? (uv[t[0] * 2 + 1] + uv[t[1] * 2 + 1] + uv[t[2] * 2 + 1]) / 3 : 0;
+        gloss[w] = shine; pos.set(P, w * 9);
+        if (map >= 0) { const ou = Math.floor(cu), ov = Math.floor(cv); let ok = true; for (let j = 0; j < 3; j++) { flat[j * 2] = uv[t[j] * 2] - ou; flat[j * 2 + 1] = uv[t[j] * 2 + 1] - ov; } for (const v of flat) if (!(v > -0.004 && v < 1.004)) ok = false; if (ok) { which[w] = map; for (let q = 0; q < 6; q++) uvs[w * 6 + q] = clamp(flat[q], 0, 1); } }
+        for (let j = 0; j < 3; j++) {
+          const o = w * 9 + j * 3, u = uv ? uv[t[j] * 2] : 0, v = uv ? uv[t[j] * 2 + 1] : 0;
+          sheen[w * 3 + j] = rimg && uv ? clamp(1.05 - 1.25 * rough * (rimg.data[(Math.min(rimg.height - 1, (wrap(v) * rimg.height) | 0) * rimg.width + Math.min(rimg.width - 1, (wrap(u) * rimg.width) | 0)) * 4 + 1] / 255), 0, 1) : shine;
+          let at = -1;
+          // etwas zur Dreiecksmitte hin gemessen, damit keine Nachbarfarben hineinlaufen
+          if (img && uv) at = (Math.min(img.height - 1, (wrap(v * 0.8 + cv * 0.2) * img.height) | 0) * img.width + Math.min(img.width - 1, (wrap(u * 0.8 + cu * 0.2) * img.width) | 0)) * 4;
+          for (let c = 0; c < 3; c++) {
+            let q = tone[c]; if (vc) q *= lin(vc.v[t[j] * vc.n + c]); if (at >= 0) q = (q * img.data[at + c]) / 255;
+            // Scheiben: dunkel getönt, sonst wären sie im Plan milchig weiß
+            if (clear && tinted) q = q * 0.12 + (c === 0 ? 0.05 : c === 1 ? 0.065 : 0.075);
+            col[o + c] = q;
+          }
+        }
+        w++;
+      }
+    }
+    if (!w) throw new Error("In der Datei steckt kein sichtbares Modell.");
+    if (w < room) return { pos: pos.subarray(0, w * 9), col: col.subarray(0, w * 9), gloss: gloss.subarray(0, w), maps, uvs: uvs.subarray(0, w * 6), which: which.subarray(0, w), sheen: sheen.subarray(0, w * 3) };
     return { pos, col, gloss, maps, uvs, which, sheen };
   }
 
@@ -1198,40 +1293,50 @@
   /** Lohnt es sich, das aufgeklebte Bild zu behalten? Ja, sobald es einen spürbaren Teil des Modells bedeckt. */
   const pictured = (raw) => { let n = 0; for (const w of raw.which ?? []) if (w >= 0) n++; return n > (raw.which?.length ?? 0) * 0.25; };
 
+  /** Leinwand als eingebettetes Bild, auch in einem Arbeiter ohne Dokument. */
+  async function packed(c, q = 0.85) {
+    if (c.toDataURL) { const url = c.toDataURL("image/webp", q); return /^data:image\/webp/.test(url) ? url : c.toDataURL("image/jpeg", q - 0.03); }
+    let blob = await c.convertToBlob({ type: "image/webp", quality: q }); if (blob.type !== "image/webp") blob = await c.convertToBlob({ type: "image/jpeg", quality: q - 0.03 });
+    return `data:${blob.type};base64,${b64(new Uint8Array(await blob.arrayBuffer()))}`;
+  }
   /**
    * Modell mit aufgeklebtem Bild (Meshy, Scans, Spiele): erst die Form vereinfachen, dann eine neue, passende
    * Bildtafel anlegen und die Farben Punkt für Punkt von der ursprünglichen Oberfläche übertragen.
    */
-  function skinModel({ pos, col, maps, uvs, which, sheen }, most = 32000, S = 2048, heavy = 9e5) {
+  async function skinModel({ pos, col, maps, uvs, which, sheen }, most = 32000, S = 2048, heavy = 9e5, say = async () => {}) {
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { const k = i % 3; if (pos[i] < lo[k]) lo[k] = pos[i]; if (pos[i] > hi[k]) hi[k] = pos[i]; }
-    const size = hi.map((v, k) => Math.max(1e-6, v - lo[k])), big = Math.max(...size), n = pos.length / 9, Q = new Float32Array(pos.length); for (let i = 0; i < pos.length; i++) Q[i] = (pos[i] - lo[i % 3]) / big;
+    const size = hi.map((v, k) => Math.max(1e-6, v - lo[k])), big = Math.max(...size), n = pos.length / 9, Q = pos; for (let i = 0; i < pos.length; i++) Q[i] = (pos[i] - lo[i % 3]) / big;
+    await say("Form wird vereinfacht", 0.2);
     // 1. Punkte verschweißen; sehr feine Netze dabei so weit vergröbern, dass etwa 700 000 Dreiecke bleiben
     const weld = (res) => {
-      const ids = new Map(), sum = [], T = [], dup = new Map(), v = [0, 0, 0];
+      const ids = new Map(), sum = [], T = [], v = [0, 0, 0], bits = Math.ceil(Math.log2(n * 2 + 16)), mask = 2 ** bits - 1, slot = new Int32Array(mask + 1), who = new Int32Array(n * 4), even = new Int8Array(n), dead = new Uint8Array(n); let m = 0;
       for (let t = 0; t < n; t++) {
         for (let j = 0; j < 3; j++) { const i = t * 9 + j * 3, key = (Math.round(Q[i] * res) * 16384 + Math.round(Q[i + 1] * res)) * 16384 + Math.round(Q[i + 2] * res); let id = ids.get(key); if (id === undefined) { ids.set(key, (id = sum.length / 4)); sum.push(0, 0, 0, 0); } const o = id * 4; sum[o] += Q[i]; sum[o + 1] += Q[i + 1]; sum[o + 2] += Q[i + 2]; sum[o + 3]++; v[j] = id; }
         if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) continue;
         // Fallen Vorder- und Rückseite aufeinander, verschwinden beide, sonst entstünden offene Ränder
-        const a = Math.min(...v), c = Math.max(...v), mid = v[0] + v[1] + v[2] - a - c, key = a * 16777216 + c, even = (v[0] < v[1]) + (v[1] < v[2]) + (v[2] < v[0]) === 2 ? 1 : -1;
-        const l = dup.get(key); let hit = -1; if (l) for (let i = 0; i < l.length; i += 3) if (l[i] === mid && l[i + 1]) { hit = i; break; }
-        if (hit >= 0) { if (l[hit + 1] !== even) { T[l[hit + 2]] = -1; l[hit + 1] = 0; } continue; }
-        if (l) l.push(mid, even, T.length); else dup.set(key, [mid, even, T.length]);
-        T.push(v[0], v[1], v[2]);
+        const a = Math.min(v[0], v[1], v[2]), c = Math.max(v[0], v[1], v[2]), mid = v[0] + v[1] + v[2] - a - c, turn = (v[0] < v[1]) + (v[1] < v[2]) + (v[2] < v[0]) === 2 ? 1 : -1;
+        let h = (Math.imul(a, 73856093) ^ Math.imul(mid, 19349663) ^ Math.imul(c, 83492791)) & mask, hit = -1;
+        for (; slot[h]; h = (h + 1) & mask) { const q = slot[h] - 1; if (who[q * 4] === a && who[q * 4 + 1] === mid && who[q * 4 + 2] === c && !dead[q]) { hit = q; break; } }
+        if (hit >= 0) { if (even[hit] !== turn) dead[hit] = 1; continue; }
+        who[m * 4] = a; who[m * 4 + 1] = mid; who[m * 4 + 2] = c; even[m] = turn; slot[h] = m + 1; m++; T.push(v[0], v[1], v[2]);
       }
       const P = new Float64Array((sum.length / 4) * 3); for (let i = 0; i < P.length / 3; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = sum[i * 4 + k] / sum[i * 4 + 3];
-      let w = 0; for (let i = 0; i < T.length; i += 3) if (T[i] >= 0) { T[w] = T[i]; T[w + 1] = T[i + 1]; T[w + 2] = T[i + 2]; w += 3; } T.length = w;
+      let w = 0; for (let i = 0; i < T.length; i += 3) if (!dead[i / 3]) { T[w] = T[i]; T[w + 1] = T[i + 1]; T[w + 2] = T[i + 2]; w += 3; } T.length = w;
       return { P, T };
     };
-    let res = n > 9e5 ? 600 : 9000, net = weld(res); for (let i = 0; i < 4 && net.T.length / 3 > 9e5; i++) net = weld((res = Math.min(res, 600) * Math.sqrt(7e5 / (net.T.length / 3))));
+    let res = n > 4.5e5 ? 600 : 9000, net = weld(res); for (let i = 0; i < 4 && net.T.length / 3 > 5e5; i++) net = weld((res = Math.min(res, 600) * Math.sqrt(4e5 / (net.T.length / 3))));
+    await say("Verdecktes wird entfernt", 0.3);
     // 2. Verdecktes weglassen
     { const { P, T } = net, flat = new Float32Array(T.length * 3); T.forEach((v, i) => { for (let k = 0; k < 3; k++) flat[i * 3 + k] = P[v * 3 + k]; }); const seen = seenFrom(flat, [0, 0, 0], 1, size.map((v) => v / big));
       if (seen) { const touch = new Uint8Array(P.length / 3); for (let t = 0; t < seen.length; t++) if (seen[t]) for (let j = 0; j < 3; j++) touch[T[t * 3 + j]] = 1; for (let r = 0; r < 5; r++) { const was = touch.slice(); for (let t = 0; t < T.length; t += 3) if (was[T[t]] || was[T[t + 1]] || was[T[t + 2]]) touch[T[t]] = touch[T[t + 1]] = touch[T[t + 2]] = 1; } const out = []; for (let t = 0; t < seen.length; t++) if (seen[t] || (touch[T[t * 3]] && touch[T[t * 3 + 1]] && touch[T[t * 3 + 2]])) out.push(T[t * 3], T[t * 3 + 1], T[t * 3 + 2]); if (out.length > 30) net.T = out; } }
     // 3. Form vereinfachen
+    await say("Form wird vereinfacht", 0.4);
     const P = net.P; let F = net.T; for (const loose of [false, true]) if (F.length / 3 > most * (loose ? 1.2 : 1)) F = decimate(P, Int32Array.from(F), new Uint8Array(F.length / 3), most, loose).T;
     { const ok = []; for (let t = 0; t < F.length; t += 3) { const [a, b, c] = [F[t] * 3, F[t + 1] * 3, F[t + 2] * 3], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]); if (Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) > 1e-11) ok.push(F[t], F[t + 1], F[t + 2]); } F = ok; }
     const m = F.length / 3;
     if (!m || m > 65000) throw new Error("Das Modell ist zu zerklüftet. Exportiere es mit weniger Dreiecken (bei Meshy: „Remesh“).");
     // 4. In flache Stücke zerlegen
+    await say("Oberfläche wird angelegt", 0.6);
     const N = new Float64Array(m * 3), area = new Float64Array(m), near = new Map(), nb = Array.from({ length: m }, () => []);
     for (let t = 0; t < m; t++) {
       const [a, b, c] = [F[t * 3] * 3, F[t * 3 + 1] * 3, F[t * 3 + 2] * 3], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]), f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...f) || 1e-30; for (let k = 0; k < 3; k++) N[t * 3 + k] = f[k] / l; area[t] = l / 2;
@@ -1286,18 +1391,18 @@
     };
     // 7. Farben übertragen
     const sheet = document.createElement("canvas"); sheet.width = sheet.height = S; const sg = sheet.getContext("2d"), im = sg.createImageData(S, S), px = im.data;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    for (let y = 0; y < S; y++) { if (y % 48 === 0) await say("Farben werden übertragen", 0.65 + (0.3 * y) / S); for (let x = 0; x < S; x++) {
       const i = y * S + x, o = own[i]; if (!o) continue; const t = Math.abs(o) - 1, [a, b, c] = own.last === t ? own.pts : (own.pts = corners((own.last = t))), d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) || 1e-9, X = x + 0.5, Y = y + 0.5, w1 = clamp(((X - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (Y - a[1])) / d, 0, 1), w2 = clamp(((b[0] - a[0]) * (Y - a[1]) - (X - a[0]) * (b[1] - a[1])) / d, 0, 1), w0 = Math.max(0, 1 - w1 - w2), A = F[t * 3] * 3, B = F[t * 3 + 1] * 3, C = F[t * 3 + 2] * 3;
       const s = find(P[A] * w0 + P[B] * w1 + P[C] * w2, P[A + 1] * w0 + P[B + 1] * w1 + P[C + 1] * w2, P[A + 2] * w0 + P[B + 2] * w1 + P[C + 2] * w2, N[t * 3], N[t * 3 + 1], N[t * 3 + 2]); if (s < 0) continue;
       const s0 = 1 - b1 - b2, M = which[s] >= 0 ? maps[which[s]] : null, e = i * 4; px[e + 3] = 255;
       if (M) { const im2 = M.img, u = clamp((uvs[s * 6] * s0 + uvs[s * 6 + 2] * b1 + uvs[s * 6 + 4] * b2) * im2.width - 0.5, 0, im2.width - 1.001), v = clamp((uvs[s * 6 + 1] * s0 + uvs[s * 6 + 3] * b1 + uvs[s * 6 + 5] * b2) * im2.height - 0.5, 0, im2.height - 1.001), u0 = u | 0, v0 = v | 0, fu = u - u0, fv = v - v0, at = (v0 * im2.width + u0) * 4, dn = im2.width * 4, D = im2.data; for (let q = 0; q < 3; q++) px[e + q] = ((D[at + q] * (1 - fu) + D[at + 4 + q] * fu) * (1 - fv) + (D[at + dn + q] * (1 - fu) + D[at + dn + 4 + q] * fu) * fv) * M.tone[q]; }
       else for (let q = 0; q < 3; q++) px[e + q] = (col[s * 9 + q] * s0 + col[s * 9 + 3 + q] * b1 + col[s * 9 + 6 + q] * b2) * 255;
-    }
+    } }
     sg.putImageData(im, 0, 0);
     // Lücken zwischen den Stücken mit den Nachbarfarben füllen
     const mk = (w) => { const c = document.createElement("canvas"); c.width = c.height = w; return c; }, all = mk(S), ag = all.getContext("2d"); ag.drawImage(sheet, 0, 0); ag.globalCompositeOperation = "destination-over"; { let low = sheet; for (let w = S; w > 2; ) { w = Math.max(1, Math.floor(w / 2)); const c = mk(w); c.getContext("2d").drawImage(low, 0, 0, w, w); low = c; ag.drawImage(c, 0, 0, S, S); if (w <= S / 8) ag.drawImage(c, 0, 0, S, S); } }
-    const save = (w) => { let c = all; if (w < S) { c = mk(w); const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(all, 0, 0, w, w); } const url = c.toDataURL("image/webp", 0.85); return /^data:image\/webp/.test(url) ? url : c.toDataURL("image/jpeg", 0.82); };
-    let x = save(S); for (let w = S; x.length > heavy && w > 700; ) x = save((w = Math.round(w * 0.8)));
+    const save = async (w) => { let c = all; if (w < S) { c = mk(w); const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(all, 0, 0, w, w); } return packed(c); };
+    let x = await save(S); for (let w = S; x.length > heavy && w > 380; ) x = await save((w = Math.round(w * (x.length > heavy * 2 ? 0.7 : 0.85))));
     // 8. Ablegen: ein Punkt je Ecke und Stück
     const use = new Map(); for (let t = 0; t < m; t++) for (let j = 0; j < 3; j++) { const key = F[t * 3 + j] * 65536 + part[t]; if (!use.has(key)) use.set(key, use.size); } if (use.size > 65535) throw new Error("Das Modell ist zu zerklüftet. Exportiere es mit weniger Dreiecken (bei Meshy: „Remesh“).");
     const p = new Int16Array(use.size * 3), u = new Uint16Array(use.size * 2), sh = new Uint8Array(use.size), idx = new Uint16Array(m * 3), clip = (v) => Math.round(clamp(v, -1, 1) * 32767);
@@ -1328,6 +1433,37 @@
     const n = out.sum.length, p = new Int16Array(n * 3), c = new Uint8Array(n * 3);
     out.sum.forEach((s, i) => { for (let k = 0; k < 3; k++) { p[i * 3 + k] = Math.round((((s[k] / s[6] - lo[k]) / size[k]) * 2 - 1) * 32767); c[i * 3 + k] = Math.round((s[k + 3] / s[6]) * 255); } });
     return { size, tris: out.tri.length / 3, data: { p: b64(new Uint8Array(p.buffer)), c: b64(c), i: b64(new Uint8Array(Uint16Array.from(out.tri).buffer)) } };
+  }
+
+  /** Von der Datei zum fertigen Modell. `how`: car (fein) oder Möbel, `heavy` = Platz für das Bild. */
+  async function cookModel({ buf, json, load }, how = {}, say = async () => {}) {
+    await say("Datei wird gelesen", 0.05);
+    let bin = null; if (buf) { if (new Uint8Array(buf, 0, 1)[0] === 123) json = JSON.parse(new TextDecoder().decode(buf)); else ({ json, bin } = openGlb(buf)); }
+    const raw = await readModel(json, bin, load, !!how.car, 2048); bin = buf = json = null; await say("Form wird vereinfacht", 0.15);
+    if (pictured(raw)) return how.car ? skinModel(raw, 32000, 2048, how.heavy ?? 9e5, say) : skinModel(raw, 12000, 1280, how.heavy ?? 2e5, say);
+    if (how.car) return fineModel(raw);
+    const few = new Set(); for (let i = 0; i < raw.col.length && few.size <= 60; i += 9) few.add([0, 1, 2].map((k) => Math.round(raw.col[i + k] * 24)).join());
+    return few.size <= 60 ? fineModel(raw, 12000) : shrinkModel(raw, 8000);
+  }
+  /** Rechnet in einem eigenen Arbeiter, damit die Oberfläche bedienbar bleibt. Geht das nicht, dann hier mit Pausen. */
+  async function cookAside(src, how, say) {
+    const slow = async (t, k) => { say(t, k); await new Promise((r) => setTimeout(r, 0)); };
+    if (!src.buf || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") return cookModel(src, how, slow);
+    let w, url;
+    try {
+      const code = [openGlb, readModel, seenFrom, decimate, fineModel, packed, skinModel, shrinkModel, cookModel].map(String).join("\n"), consts = Object.entries({ clamp, b64, pictured }).map(([k, f]) => `const ${k} = ${f};`).join("\n");
+      url = URL.createObjectURL(new Blob([`"use strict";\nconst document = { createElement: () => new OffscreenCanvas(1, 1) };\n${consts}\n${code}\nonmessage = async (e) => { try { const out = await cookModel(e.data.src, e.data.how, async (t, k) => postMessage({ t, k })); postMessage({ out }); } catch (err) { postMessage({ err: err?.message || String(err), eigen: err?.constructor === Error }); } };\npostMessage({ da: true });`], { type: "text/javascript" }));
+      w = new Worker(url);
+      // Meldet er sich nicht, ist er hier gesperrt
+      await new Promise((ok, no) => { const t = setTimeout(no, 5000); w.onmessage = () => { clearTimeout(t); ok(); }; w.onerror = (e) => { e.preventDefault?.(); clearTimeout(t); no(); }; });
+    } catch { w?.terminate(); if (url) URL.revokeObjectURL(url); return cookModel(src, how, slow); }
+    try {
+      return await new Promise((ok, no) => {
+        w.onmessage = ({ data: d }) => { if (d.out) ok(d.out); else if (d.err) no(new Error(d.eigen ? d.err : "Das Modell konnte nicht verarbeitet werden. Exportiere es mit weniger Dreiecken (bei Meshy: „Remesh“).")); else if (d.t) say(d.t, d.k); };
+        w.onerror = (e) => { e.preventDefault?.(); no(new Error("Für dieses Modell reicht der Speicher auf diesem Gerät nicht. Lade es am Computer oder exportiere es mit weniger Dreiecken.")); };
+        w.postMessage({ src, how }, [src.buf]);
+      });
+    } finally { w.terminate(); URL.revokeObjectURL(url); }
   }
 
   /**
@@ -2071,14 +2207,20 @@
       this.tell("Ziehe es an seinen Platz.", 3000);
     }
     showCatalog() { this.fill(this.head("Möbel hinzufügen"), this.el("div", { className: "wrap" }, this.btn("Modelle suchen", () => this.showSearch(), "go", "mdi:magnify"), this.btn("GLB-Datei laden", () => this.file(".glb,.gltf,model/gltf-binary", async (f) => {
-      this.tell("Modell wird gelesen …");
-      const buf = await f.arrayBuffer(), text = new Uint8Array(buf, 0, 1)[0] === 123, { json, bin } = text ? { json: JSON.parse(new TextDecoder().decode(buf)) } : openGlb(buf);
-      this.addModel(await readModel(json, bin), f.name.replace(/\.\w+$/, "").replace(/[_-]+/g, " "));
+      await this.cook({ buf: await f.arrayBuffer() }, {}, (out) => this.addModel(out, f.name.replace(/\.\w+$/, "").replace(/[_-]+/g, " ")), f.size);
     }), "", "mdi:file-import")), ...Object.entries(CATALOG).flatMap(([group, items]) => [this.el("h4", {}, group), this.el("div", { className: "wrap" }, ...Object.entries(items).map(([type, v]) => this.btn(v[0], () => this.add(type))))])); }
+    /** Bereitet ein Modell auf und zeigt dabei, wie weit es ist. */
+    async cook(src, how, done, bytes = 0) {
+      if (this.busy) return this.tell("Es wird schon ein Modell geladen. Einen Moment noch.", 4000);
+      this.busy = true;
+      try {
+        const out = await cookAside(src, { ...how, heavy: how.car ? CARPIC : PICTURE }, (t, k) => this.tell(`${t} … ${Math.round(k * 100)} %${bytes > 3e7 ? ". Große Dateien dauern etwas." : ""}`));
+        if (this.dlg.isConnected) done(out);
+      } finally { this.busy = false; }
+    }
     /** Setzt ein eingelesenes Modell in seiner echten Größe in den Plan. */
-    addModel(raw, name) {
-      const few = new Set(); for (let i = 0; i < raw.col.length && few.size <= 60; i += 9) few.add(raw.col.slice(i, i + 3).map((v) => Math.round(v * 24)).join());
-      const { size, tris, data } = pictured(raw) ? skinModel(raw, 16000, 1536, 5e5) : few.size <= 60 ? fineModel(raw, 14000) : shrinkModel(raw, 8000), big = Math.max(...size);
+    addModel({ size, tris, data }, name) {
+      const big = Math.max(...size);
       // glTF rechnet in Metern; manche Dateien stehen trotzdem in Zentimetern, Millimetern oder Zoll
       const k = big >= 0.04 && big <= 6 ? 1 : [0.01, 0.001, 0.0254].find((f) => big * f >= 0.15 && big * f <= 4) ?? 1 / big, key = uid();
       (this.doc.modelle ??= {})[key] = data;
@@ -2120,7 +2262,7 @@
         const files = await (await get(`https://api.polyhaven.com/files/${encodeURIComponent(id)}`)).json(), sizes = files.gltf ?? {}, best = (sizes["1k"] ?? Object.values(sizes)[0])?.gltf;
         if (!best) throw new Error("Für dieses Modell gibt es keine passende Datei.");
         const json = await (await get(best.url)).json();
-        this.addModel(await readModel(json, null, async (u) => { const f = best.include?.[u]; if (!f) throw new Error("Im Modell fehlt eine Datei."); return (await get(f.url)).arrayBuffer(); }), info.name ?? id);
+        this.busy = false; await this.cook({ json, load: async (u) => { const f = best.include?.[u]; if (!f) throw new Error("Im Modell fehlt eine Datei."); return (await get(f.url)).arrayBuffer(); } }, {}, (out) => this.addModel(out, info.name ?? id));
       } catch (err) { this.tell(err instanceof TypeError ? "Keine Verbindung zu Poly Haven." : err.message, 8000); }
       finally { this.busy = false; }
     }
@@ -2193,9 +2335,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         found.auto && wrap(this.btn("Von Hand drehen und verschieben", () => this.carStart(), "go", "mdi:rotate-3d-variant")),
         found.auto && this.select("Farbe", [["", "Weiß"], ["#2b2f33", "Schwarz"], ["#8d949a", "Grau"], ["#8f2430", "Rot"], ["#2d4a78", "Blau"]], () => c.autofarbe, (v) => { v ? (c.autofarbe = v) : delete c.autofarbe; }), found.auto && place("autoplatz", plan, "Auto"),
         found.auto && wrap(this.btn(c.automodell ? "Anderes 3D-Modell laden" : "Eigenes 3D-Modell laden", () => this.file(".glb,.gltf,model/gltf-binary", async (f) => {
-          this.tell("Modell wird aufbereitet. Das kann bis zu einer halben Minute dauern …"); await new Promise((r) => setTimeout(r, 60));
-          const buf = await f.arrayBuffer(), text = new Uint8Array(buf, 0, 1)[0] === 123, { json, bin: b2 } = text ? { json: JSON.parse(new TextDecoder().decode(buf)) } : openGlb(buf), raw = await readModel(json, b2, undefined, true, 2048), { size, data } = pictured(raw) ? skinModel(raw) : fineModel(raw), long = Math.max(size[0], size[2]), k = 4.85 / long, key = uid();
-          (this.doc.modelle ??= {})[key] = data; c.automodell = { modell: key, name: f.name, w: cm(size[0] * k), h: cm(size[1] * k), d: cm(size[2] * k) }; again(); this.tell("Modell geladen und auf 4,85 m Länge gebracht. Zeigt es in die falsche Richtung, tippe auf „Modell drehen“.", 7000);
+          await this.cook({ buf: await f.arrayBuffer() }, { car: true }, ({ size, data }) => { const long = Math.max(size[0], size[2]), k = 4.85 / long, key = uid();
+          (this.doc.modelle ??= {})[key] = data; c.automodell = { modell: key, name: f.name, w: cm(size[0] * k), h: cm(size[1] * k), d: cm(size[2] * k) }; again(); this.tell("Modell geladen und auf 4,85 m Länge gebracht. Zeigt es in die falsche Richtung, tippe auf „Modell drehen“.", 7000); }, f.size);
         }), "", "mdi:file-import"), c.automodell && this.btn("Modell drehen", () => { const m = c.automodell; m.dreh = ((m.dreh ?? (m.w > m.d ? 90 : 0)) + 90) % 360; again(); this.tell("Um 90 Grad gedreht. Der Stellplatz bleibt, wie er ist.", 3500); }, "", "mdi:rotate-right"), c.automodell && this.btn("Eingebautes Auto nehmen", () => { delete c.automodell; again(); }, "bad", "mdi:delete")),
         this.el("h4", {}, "Wärmepumpe"), found.pumpe ? this.el("p", {}, `Gefunden: ${[nm(found.pumpe.modus ?? found.pumpe.leistung), found.pumpe.strom && nm(found.pumpe.strom)].filter(Boolean).join(", ")}.`) : this.el("p", {}, "Keine Wärmepumpe gefunden."), ck("pumpe_an", "Wärmepumpe anzeigen"),
         found.pumpe && this.select("Eigener Stromzähler", [["", "keiner, Leistung schätzen"], ...watts.filter(([id]) => id !== found.pumpe.leistung)], () => c.pumpe_zaehler, (v) => { v ? (c.pumpe_zaehler = v) : delete c.pumpe_zaehler; }, true),
@@ -2258,8 +2399,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this.fill(this.head("Mehr"), this.el("h4", {}, "Stil der 3D-Ansicht"), this.el("div", { className: "wrap" }, ...Object.entries(STYLE_NAMES).map(([k, t]) => { const b = this.btn(t, () => { this.doc.stil = k; this.done(); this.showMore(); this.tell("Tippe auf „In 3D ansehen“, um den Stil zu prüfen. „Speichern“ übernimmt ihn.", 6000); }); b.setAttribute("aria-pressed", String(k === (this.doc.stil ?? "neon"))); return b; })), this.el("label", { className: "ck" }, this.el("input", { type: "checkbox", checked: !!this.doc.strom, onchange: (e) => { this.doc.strom = e.target.checked; this.done(); } }), "Stromverbrauch live anzeigen"), this.el("label", { className: "ck" }, this.el("input", { type: "checkbox", checked: this.doc.darunter !== false, onchange: (e) => { if (e.target.checked) delete this.doc.darunter; else this.doc.darunter = false; this.done(); } }), "Untere Etage leicht durchscheinen lassen"), this.btn("Plandatei laden", () => this.file(".json,application/json", async (f) => {
         const d = JSON.parse(await f.text()), b = d.building ?? d.haus ?? d;
         if (!Array.isArray(b.floors)) throw new Error("Das ist keine Plandatei von Raumblick oder NeonPlan.");
-        this.doc = tidyPlan(b); this.at = 0; this.view = null; this.done(); this.choose(null); this.resize(); this.tell("Plan geladen. Mit „Rückgängig“ kommst du zurück.", 5000);
+        this.doc = tidyPlan(await openPlan(b)); this.at = 0; this.view = null; this.done(); this.choose(null); this.resize(); this.tell("Plan geladen. Mit „Rückgängig“ kommst du zurück.", 5000);
       }), "", "mdi:file-import"), this.btn("Plan als Datei sichern", () => this.share(), "", "mdi:file-export"),
+        (() => { const p = this.el("p", {}, "Platz im Plan wird berechnet …"); packPlan(tidyPlan(this.doc)).then((q) => { const n = JSON.stringify(q).length / 1e6, z = (v) => v.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); p.textContent = `Der Plan braucht ${z(n)} MB von ${z(ROOM / 1e6)} MB. Wird es eng, rechnet Raumblick die Bilder der Modelle kleiner.`; }); return p; })(),
         this.el("p", {}, "Der gespeicherte Plan liegt in diesem Dashboard. Wer das Dashboard öffnen darf, kann ihn auch lesen."));
     }
     file(accept, use) {
@@ -2268,7 +2410,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this.dlg.append(i); i.click();
     }
     async share() {
-      const text = JSON.stringify({ format: "raumblick", version: 1, building: tidyPlan(this.doc) }), f = new File([text], "raumblick-plan.json", { type: "application/json" });
+      const text = JSON.stringify({ format: "raumblick", version: 1, building: await packPlan(tidyPlan(this.doc)) }), f = new File([text], "raumblick-plan.json", { type: "application/json" });
       try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] }); } catch (err) { if (err.name === "AbortError") return; }
       const a = this.el("a", { href: URL.createObjectURL(f), download: f.name }); this.dlg.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }
@@ -2777,7 +2919,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const hit = cars.find(([id]) => id === own.auto) ?? cars[0];
       if (hit) {
         const [id, l] = hit, find = (d, c, re) => l.find((s) => is(s, d, c) && (!re || re.test(text(s))))?.entity_id ?? null, name = devices[id]?.name_by_user ?? devices[id]?.name ?? "Auto";
-        out.auto = { device: id, name, area: devices[id]?.area_id ?? entities[l[0].entity_id]?.area_id ?? null, soc: find("sensor", "battery"), range: find("sensor", null, /reichweite|range/i), lock: find("lock"), climate: find("climate"), charging: find("binary_sensor", "battery_charging"), plug: find("binary_sensor", "plug"),
+        out.auto = { device: id, name, area: devices[id]?.area_id ?? entities[l[0].entity_id]?.area_id ?? null, soc: find("sensor", "battery"), range: find("sensor", null, /reichweite|range/i), lock: find("lock"), climate: find("climate"), charging: find("binary_sensor", "battery_charging"), plug: find("binary_sensor", "plug", { test: (q) => !/(^|[^a-z])dc([^a-z]|$)/i.test(q) }) ?? find("binary_sensor", "plug"),
           state: find("sensor", null, /fahrzeugzustand|vehicle.?state|zustand/i), rest: find("sensor", "duration", /restlade|remaining|verbleib/i), limit: find("sensor", null, /ladelimit|charge.?limit/i), odo: find("sensor", null, /kilometerstand|odometer/i), inside: find("sensor", "temperature", /innen|inside|cabin/i), tracker: find("device_tracker"), last: find("sensor", "timestamp", /letzte|last/i),
           open: l.filter((s) => is(s, "binary_sensor") && ["door", "window", "opening"].includes(cls(s))).map((s) => s.entity_id) };
       }
@@ -3058,7 +3200,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const job = (this._job = {});
       let floors = null, source = "plan";
       if (this._config.grundriss) floors = this._fromConfig(this._config.grundriss);
-      else if (this._config.haus?.floors?.length) { this._raw = this._config.haus; floors = this._fromNeonPlan(this._raw); source = "haus"; }
+      else if (this._config.haus?.floors?.length) { const plan = await openPlan(this._config.haus); if (job !== this._job) return; this._raw = plan; floors = this._fromNeonPlan(this._raw); source = "haus"; }
       else {
         try {
           const plan = this._config.plan;
@@ -3253,8 +3395,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     /** Legt den Plan in der Konfiguration dieser Karte ab, also im Dashboard. */
     async _savePlan(doc) {
-      const haus = tidyPlan(doc);
-      if (JSON.stringify(haus).length > 3e6) throw new Error("Der Plan ist mit den Fotos zu groß geworden. Entferne ein paar Fotos oder Modelle.");
+      const haus = await packPlan(tidyPlan(doc), ROOM);
+      if (JSON.stringify(haus).length > ROOM) throw new Error("Der Plan ist zu groß: Home Assistant nimmt höchstens 4 MB an. Entferne ein paar Modelle oder Fotos.");
       const first = location.pathname.split("/")[1], url_path = !first || first === "lovelace" ? null : first, found = [];
       let config;
       try { config = copy(await this._hass.callWS({ type: "lovelace/config", url_path, force: true })); } catch { throw new Error("Dieses Dashboard lässt sich nicht lesen. Sichere den Plan unter „Mehr“ als Datei."); }
@@ -3265,6 +3407,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       mine.haus = haus;
       if (haus.strom !== undefined) delete mine.strom; // was im Editor eingestellt ist, gilt
       if (haus.stil) delete mine.stil;
+      if (new Blob([JSON.stringify(config)]).size > 4.15e6) throw new Error("Dieses Dashboard ist zusammen mit dem Plan zu groß: Home Assistant nimmt höchstens 4 MB an. Entferne ein paar Modelle oder lege Raumblick in ein eigenes Dashboard.");
       try { await this._hass.callWS({ type: "lovelace/config/save", url_path, config }); } catch (err) { throw new Error(`Home Assistant hat das Speichern abgelehnt: ${err.message ?? err.code ?? "unbekannter Grund"}`); }
       this._config = { ...this._config, haus };
       if (haus.strom !== undefined) delete this._config.strom;
@@ -4592,13 +4735,19 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (!old) this._runs();
     },
 
+    /** Auto und Wallbox melden beide ein angestecktes Kabel: Dann steht das Auto sicher zu Hause. */
+    _carPlugged() {
+      const L = this._live, st = this._hass.states;
+      return !!L?.auto && st[L.auto.plug]?.state === "on" && st[L.box?.plug]?.state === "on";
+    },
+
     /** Steht das Auto zu Hause? Ohne Standort gilt „geparkt“ als zu Hause. */
     _carHome() {
       const a = this._live?.auto, st = this._hass.states, t = st[a?.tracker], s = st[a?.state];
       if (!a) return false;
       if (ok(t)) return t.state === "home";
       if (ok(s) && /driv|fahr|moving|unterwegs/i.test(s.state)) return false;
-      if (st[a.plug]?.state === "on" && st[this._live.box?.plug]?.state === "on") return true;
+      if (this._carPlugged()) return true;
       const p = this._live.fahrt, own = this._seen("auto-ort");
       if (own && own.t === (p?.ende ?? 0)) return own.da;
       return p?.da ?? true;
@@ -4891,9 +5040,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this._fact(el, "Kilometerstand", () => this._say(a.odo), a.odo, "mdi:counter");
       this._fact(el, "Letzte Meldung", () => (ok(st()[a.last]) ? new Date(st()[a.last].state).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null), a.last, "mdi:clock-outline");
       if (a.state && !a.tracker) {
-        const f = this._fact(el, "Steht", () => (/driv|fahr/i.test(st()[a.state]?.state ?? "") ? "unterwegs" : `${this._carHome() ? "zu Hause" : "woanders"} (vermutet)`), null, "mdi:map-marker");
+        const f = this._fact(el, "Steht", () => (/driv|fahr/i.test(st()[a.state]?.state ?? "") ? "unterwegs" : this._carPlugged() ? "zu Hause" : `${this._carHome() ? "zu Hause" : "woanders"} (vermutet)`), null, "mdi:map-marker");
         const fix = el("button", "done", "Stimmt nicht"); fix.onclick = () => { this._seen("auto-ort", { t: this._live.fahrt?.ende ?? 0, da: !this._carHome() }); this._refresh(); }; f.append(fix);
-        this._rows.push(() => { fix.hidden = /driv|fahr/i.test(st()[a.state]?.state ?? ""); });
+        this._rows.push(() => { fix.hidden = this._carPlugged() || /driv|fahr/i.test(st()[a.state]?.state ?? ""); });
       }
       if (a.tracker) this._fact(el, "Standort", () => this._say(a.tracker), a.tracker, "mdi:map-marker");
     },

@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.25.1";
+  const VERSION = "6.26.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   /** Kurzform einer Etage für schmale Bildschirme. */
@@ -471,6 +471,7 @@
 
     furniture(m) {
       if (m.modell) return this.model(m);
+      if (m.modell === null) return; // wird noch geholt
       const { w, d, h, type } = m, Z = m.flaechen ?? {}, zones = ZONES[type] ?? ZONES.eins, tones = { table: 0, desk: 0, coffee_table: 0 },
         // Welcher Bereich ist gemeint? Das ergibt sich aus Möbel und Grundton des Teils
         zone = (t) => (typeof t !== "string" ? null : /^(sofa|sofa_l|armchair)$/.test(type) ? (t === "pale" ? "o" : "k") : type === "bed" ? (t === "wood" ? "k" : "o") : type in tones ? "o" : type === "chair" || type === "office_chair" ? (t === "soft" ? "o" : "k") : /^(shelf|bookcase)$/.test(type) ? (t === "front" ? "o" : "k") : /^(kitchen|kitchen_island|sink)$/.test(type) && t === "wood" ? "o" : ["dark", "water"].includes(t) || (t === "metal" && type !== "fridge") ? null : "k"),
@@ -1044,7 +1045,7 @@
     } catch { return x; }
   }
   /** Bild je Modell: ein Auto sieht man näher an als Möbel. */
-  const PICTURE = 1.8e5, CARPIC = 3.6e5;
+  const PICTURE = 2.4e5, CARPIC = 5e5;
   /** Der Plan, wie er gespeichert wird: Modelle gepackt, bei Platznot mit kleineren Bildern. */
   async function packPlan(plan, goal = Infinity) {
     if (!plan.modelle || typeof CompressionStream === "undefined") return plan;
@@ -1054,6 +1055,72 @@
     return out;
   }
   const openPlan = async (plan) => (Object.values(plan?.modelle ?? {}).some((m) => m.v === 4) ? { ...plan, modelle: Object.fromEntries(await Promise.all(Object.entries(plan.modelle).map(async ([k, m]) => { try { return [k, await openModel(m)]; } catch { return [k, m]; } }))) } : plan);
+
+  /**
+   * Ablage für Modelle: Jedes liegt einzeln im Speicher von Home Assistant (frontend/…_system_data) statt im Dashboard.
+   * Der Plan enthält nur den Verweis { v: 5, ref }. Der Name ergibt sich aus dem Inhalt, ein Eintrag ändert sich also nie.
+   */
+  const STORE = "raumblick_modell_", INDEX = "raumblick_modelle";
+  const refs = new WeakMap(), fetched = new Map();
+  const isOpen = (m) => !!m && (m.v ?? 1) <= 3;
+  const refName = (t) => { let a = 0xdeadbeef ^ t.length, b = 0x41c6ce57 ^ t.length, c = 0x9e3779b9; for (let i = 0; i < t.length; i++) { const k = t.charCodeAt(i); a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); c = Math.imul(c ^ k, 3266489917) ^ (c >>> 15); } return [a ^ (b >>> 16), b ^ (a >>> 13), c].map((v) => (v >>> 0).toString(36)).join("") + t.length.toString(36); };
+  const getData = async (hass, key) => (await hass.callWS({ type: "frontend/get_system_data", key }))?.value ?? null;
+  const setData = (hass, key, value) => hass.callWS({ type: "frontend/set_system_data", key, value });
+  /** Zwischenspeicher im Browser, damit Modelle nicht bei jedem Öffnen neu übertragen werden. Fehlt er, geht es auch ohne. */
+  const shelf = {
+    open() { return (this.db ??= new Promise((ok) => { try { const q = indexedDB.open("raumblick", 1); q.onupgradeneeded = () => q.result.createObjectStore("modelle"); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => ok(null); setTimeout(() => ok(null), 1500); } catch { ok(null); } })); },
+    async run(mode, job) { const db = await this.open(); if (!db) return null; return new Promise((ok) => { try { const q = job(db.transaction("modelle", mode).objectStore("modelle")); q.onsuccess = () => ok(q.result ?? null); q.onerror = () => ok(null); } catch { ok(null); } }); },
+    get(ref) { return this.run("readonly", (t) => t.get(ref)); },
+    put(ref, m) { return this.run("readwrite", (t) => t.put(m, ref)); },
+    /** Behält nur, was der Plan noch braucht. */
+    async tidy(keep) { for (const k of (await this.run("readonly", (t) => t.getAllKeys())) ?? []) if (!keep.has(k)) this.run("readwrite", (t) => t.delete(k)); },
+  };
+  /** Holt ein ausgelagertes Modell; gleichzeitige Anfragen teilen sich eine Übertragung. */
+  function fetchStored(hass, m) {
+    if (!fetched.has(m.ref)) fetched.set(m.ref, (async () => {
+      let d = await shelf.get(m.ref); if (!d?.z) { d = await getData(hass, STORE + m.ref); if (!d?.z) throw new Error("fehlt"); shelf.put(m.ref, d); }
+      const out = await openModel(d); refs.set(d, m); return out;
+    })().catch((err) => { fetched.delete(m.ref); throw err; }));
+    return fetched.get(m.ref);
+  }
+  /** Ersetzt Verweise durch die Modelle. Was nicht kommt, bleibt als Verweis stehen und geht so nie verloren. */
+  async function openStored(hass, plan) {
+    const list = Object.entries(plan?.modelle ?? {}).filter(([, m]) => m.v === 5); if (!list.length) return { plan, missing: 0 };
+    const modelle = { ...plan.modelle }; let missing = 0;
+    await Promise.all([0, 1, 2, 3].map(async () => { for (let e; (e = list.shift()); ) { try { modelle[e[0]] = await fetchStored(hass, e[1]); } catch { missing++; } } }));
+    return { plan: { ...plan, modelle }, missing };
+  }
+  /** Legt die Modelle eines gepackten Plans einzeln ab. Liefert null, wenn dieses Home Assistant das nicht kann oder die Rechte fehlen. */
+  async function storeModels(hass, plan, say = () => {}) {
+    const list = Object.entries(plan.modelle ?? {}); if (!list.length) return { plan, used: [] };
+    try {
+      const modelle = {}, used = []; let n = 0;
+      for (const [key, m] of list) {
+        n++; if (m.v === 5) { modelle[key] = m; used.push(m); continue; } if (m.v !== 4) return null;
+        let r = refs.get(m);
+        if (!r) {
+          const text = JSON.stringify(m), ref = refName(text); say(`Modelle werden gespeichert … ${n} von ${list.length}`);
+          if (!(await getData(hass, STORE + ref))?.z) { await setData(hass, STORE + ref, m); if (!(await getData(hass, STORE + ref))?.z) return null; }
+          r = { v: 5, ref, n: text.length }; refs.set(m, r); shelf.put(ref, m);
+        }
+        modelle[key] = r; used.push(r);
+      }
+      return { plan: { ...plan, modelle }, used };
+    } catch (err) { console.info("Raumblick: Modelle bleiben im Dashboard.", err?.message ?? err?.code ?? err); return null; }
+  }
+  /** Merkt sich, welches Dashboard welche Modelle braucht. Was 30 Tage niemand braucht, wird geleert. */
+  async function sweepModels(hass, where, used) {
+    try {
+      const all = { ...((await getData(hass, INDEX)) ?? {}) }, now = Date.now(), need = new Set(used.map((m) => m.ref));
+      for (const m of used) { const e = all[m.ref]; all[m.ref] = { n: m.n, wo: [...new Set([...(e?.wo ?? []), where])] }; }
+      for (const [ref, e] of Object.entries(all)) {
+        if (need.has(ref)) continue;
+        const wo = (e.wo ?? []).filter((w) => w !== where), frei = wo.length ? undefined : e.frei ?? now;
+        if (frei && now - frei > 30 * 864e5) { await setData(hass, STORE + ref, null); delete all[ref]; } else all[ref] = { n: e.n, wo, ...(frei ? { frei } : {}) };
+      }
+      await setData(hass, INDEX, all);
+    } catch { /* nur Aufräumen, beim nächsten Speichern wieder */ }
+  }
 
   /** So groß darf der Plan werden: Home Assistant nimmt höchstens 4 MB auf einmal an, darin steckt auch das übrige Dashboard. */
   const ROOM = 3.7e6;
@@ -2209,6 +2276,8 @@
     showCatalog() { this.fill(this.head("Möbel hinzufügen"), this.el("div", { className: "wrap" }, this.btn("Modelle suchen", () => this.showSearch(), "go", "mdi:magnify"), this.btn("GLB-Datei laden", () => this.file(".glb,.gltf,model/gltf-binary", async (f) => {
       await this.cook({ buf: await f.arrayBuffer() }, {}, (out) => this.addModel(out, f.name.replace(/\.\w+$/, "").replace(/[_-]+/g, " ")), f.size);
     }), "", "mdi:file-import")), ...Object.entries(CATALOG).flatMap(([group, items]) => [this.el("h4", {}, group), this.el("div", { className: "wrap" }, ...Object.entries(items).map(([type, v]) => this.btn(v[0], () => this.add(type))))])); }
+    /** Nachgereichte Modelle in den Entwurf und in alle Schritte für „Rückgängig“ einsetzen. */
+    late(plan) { for (const d of [this.doc, ...this.hist]) for (const [k, m] of Object.entries(d.modelle ?? {})) if (m.v === 5 && isOpen(plan.modelle?.[k])) d.modelle[k] = plan.modelle[k]; if (!this.showing) this.draw(); else if (!this.card._brush && !this.card._werk) this.card._preview(this.doc, this.card._floor?.id); }
     /** Bereitet ein Modell auf und zeigt dabei, wie weit es ist. */
     async cook(src, how, done, bytes = 0) {
       if (this.busy) return this.tell("Es wird schon ein Modell geladen. Einen Moment noch.", 4000);
@@ -2401,7 +2470,15 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (!Array.isArray(b.floors)) throw new Error("Das ist keine Plandatei von Raumblick oder NeonPlan.");
         this.doc = tidyPlan(await openPlan(b)); this.at = 0; this.view = null; this.done(); this.choose(null); this.resize(); this.tell("Plan geladen. Mit „Rückgängig“ kommst du zurück.", 5000);
       }), "", "mdi:file-import"), this.btn("Plan als Datei sichern", () => this.share(), "", "mdi:file-export"),
-        (() => { const p = this.el("p", {}, "Platz im Plan wird berechnet …"); packPlan(tidyPlan(this.doc)).then((q) => { const n = JSON.stringify(q).length / 1e6, z = (v) => v.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); p.textContent = `Der Plan braucht ${z(n)} MB von ${z(ROOM / 1e6)} MB. Wird es eng, rechnet Raumblick die Bilder der Modelle kleiner.`; }); return p; })(),
+        (() => {
+          const p = this.el("p", {}, "Platz wird berechnet …"), z = (v) => (v / 1e6).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+          (async () => {
+            const q = await packPlan(tidyPlan(this.doc)), list = Object.values(q.modelle ?? {}), big = list.reduce((n, m) => n + (m.v === 5 ? m.n : JSON.stringify(m).length), 0), rest = JSON.stringify({ ...q, modelle: undefined }).length; let apart = false;
+            try { await getData(this.card._hass, INDEX); apart = this.card._hass.user?.is_admin !== false; } catch { /* älteres Home Assistant */ }
+            p.textContent = apart ? `Der Plan selbst braucht ${z(rest)} MB von ${z(ROOM)} MB. Dazu kommen ${list.length} ${list.length === 1 ? "Modell" : "Modelle"} mit zusammen ${z(big)} MB, die Home Assistant getrennt speichert.` : `Der Plan braucht ${z(rest + big)} MB von ${z(ROOM)} MB. Wird es eng, rechnet Raumblick die Bilder der Modelle kleiner.`;
+          })();
+          return p;
+        })(),
         this.el("p", {}, "Der gespeicherte Plan liegt in diesem Dashboard. Wer das Dashboard öffnen darf, kann ihn auch lesen."));
     }
     file(accept, use) {
@@ -2410,7 +2487,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       this.dlg.append(i); i.click();
     }
     async share() {
-      const text = JSON.stringify({ format: "raumblick", version: 1, building: await packPlan(tidyPlan(this.doc)) }), f = new File([text], "raumblick-plan.json", { type: "application/json" });
+      const all = await openStored(this.card._hass, tidyPlan(this.doc)); if (all.missing) return this.tell("Ein Teil der Modelle ist gerade nicht erreichbar. Versuche es gleich noch einmal.", 5000);
+      const text = JSON.stringify({ format: "raumblick", version: 1, building: await packPlan(all.plan) }), f = new File([text], "raumblick-plan.json", { type: "application/json" });
       try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] }); } catch (err) { if (err.name === "AbortError") return; }
       const a = this.el("a", { href: URL.createObjectURL(f), download: f.name }); this.dlg.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }
@@ -3196,11 +3274,22 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       return { yaw: best.yaw, pitch };
     }
 
+    /** Nachgereichte Modelle einsetzen, ohne Ansicht oder geöffneten Raum zu ändern. */
+    _reload() { const plan = this._raw; this._loads = (this._loads ?? 0) + 1; this._floors = this._withHouse(this._fromNeonPlan(plan), true); this._floor = this._floors.find((f) => f.id === this._floor?.id) ?? this._floors[0]; this._room = this._floor?.rooms.find((r) => r.id === this._room?.id) ?? null; this._link(); this._tabs(); this._built = null; this._refresh(); this._resize(); }
+    /** Ließ sich ein Modell nicht holen, nach kurzer Zeit noch einmal versuchen. */
+    _lost(n) { clearTimeout(this._lostT); if (!n) { this._tries = 0; return; } if ((this._tries = (this._tries ?? 0) + 1) > 4) return; this._lostT = setTimeout(() => this.isConnected && !this._editor && this._load(), 4000 * this._tries); }
+
     async _load() {
       const job = (this._job = {});
       let floors = null, source = "plan";
       if (this._config.grundriss) floors = this._fromConfig(this._config.grundriss);
-      else if (this._config.haus?.floors?.length) { const plan = await openPlan(this._config.haus); if (job !== this._job) return; this._raw = plan; floors = this._fromNeonPlan(this._raw); source = "haus"; }
+      else if (this._config.haus?.floors?.length) { let plan = await openPlan(this._config.haus); if (job !== this._job) return;
+        if (Object.values(plan.modelle ?? {}).some((m) => m.v === 5)) {
+          const more = openStored(this._hass, plan), fast = await Promise.race([more, new Promise((ok) => setTimeout(ok, 500))]); if (job !== this._job) return;
+          if (fast) { plan = fast.plan; this._lost(fast.missing); }
+          else more.then((r) => { if (job !== this._job) return; this._lost(r.missing); if (this._editor) return this._editor.late?.(r.plan); this._raw = r.plan; this._reload(); });
+        }
+        this._raw = plan; floors = this._fromNeonPlan(this._raw); source = "haus"; }
       else {
         try {
           const plan = this._config.plan;
@@ -3395,7 +3484,10 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     /** Legt den Plan in der Konfiguration dieser Karte ab, also im Dashboard. */
     async _savePlan(doc) {
-      const haus = await packPlan(tidyPlan(doc), ROOM);
+      let haus = await packPlan(tidyPlan(doc)); const kept = await storeModels(this._hass, haus, (t) => this._editor?.tell(t));
+      if (kept) haus = kept.plan;
+      else if (Object.values(haus.modelle ?? {}).some((m) => m.v === 5)) throw new Error("Ein Teil der Modelle ist gerade nicht erreichbar. Warte kurz und speichere noch einmal.");
+      else haus = await packPlan(haus, ROOM);
       if (JSON.stringify(haus).length > ROOM) throw new Error("Der Plan ist zu groß: Home Assistant nimmt höchstens 4 MB an. Entferne ein paar Modelle oder Fotos.");
       const first = location.pathname.split("/")[1], url_path = !first || first === "lovelace" ? null : first, found = [];
       let config;
@@ -3409,6 +3501,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (haus.stil) delete mine.stil;
       if (new Blob([JSON.stringify(config)]).size > 4.15e6) throw new Error("Dieses Dashboard ist zusammen mit dem Plan zu groß: Home Assistant nimmt höchstens 4 MB an. Entferne ein paar Modelle oder lege Raumblick in ein eigenes Dashboard.");
       try { await this._hass.callWS({ type: "lovelace/config/save", url_path, config }); } catch (err) { throw new Error(`Home Assistant hat das Speichern abgelehnt: ${err.message ?? err.code ?? "unbekannter Grund"}`); }
+      if (kept) { sweepModels(this._hass, url_path ?? "lovelace", kept.used); shelf.tidy(new Set(kept.used.map((m) => m.ref))); }
       this._config = { ...this._config, haus };
       if (haus.strom !== undefined) delete this._config.strom;
       if (haus.stil) delete this._config.stil;
@@ -3512,7 +3605,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
           ],
           marks: (f.placements ?? []).filter((p) => p.entity_id && !p.entity_id.startsWith("light.")).map((p) => ({ id: p.entity_id, x: p.x, y: p.y ?? undefined, z: p.z, name: p.name, strom: p.strom, room: rooms.find((r) => inside([p.x, p.z], r.pts)) ?? rooms.find((r) => [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([a, c]) => inside([p.x + a, p.z + c], r.pts))) ?? null })).concat((f.furniture ?? []).filter((m) => m.strom).map((m) => ({ id: m.strom, strom: m.strom, thing: true, name: m.name || KIND[m.type]?.[0], x: m.x, y: (m.mount_y ?? 0) + Math.min(m.h, 2.2) + 0.15, z: m.z, room: rooms.find((r) => inside([m.x, m.z], r.pts)) ?? null }))),
           boxes: (f.furniture ?? []).filter((m) => m.w > 0 && m.d > 0 && m.h > 0 && !m.show_if && !/^(lamp_|led_)/.test(m.type) && rooms.some((r) => inside([m.x, m.z], r.pts)))
-            .map((m) => ({ type: m.type, geraet: m.geraet, x: m.x, y: m.mount_y ?? 0, z: m.z, w: m.w, d: m.d, h: m.h, rot: ((m.rotation || 0) * Math.PI) / 180, ...(m.neigung ? { tilt: (m.neigung * Math.PI) / 180 } : {}), farbe: m.farbe ?? m.foto?.farbe, flaechen: m.flaechen, foto: m.foto, modell: b.modelle?.[m.modell] })),
+            .map((m) => ({ type: m.type, geraet: m.geraet, x: m.x, y: m.mount_y ?? 0, z: m.z, w: m.w, d: m.d, h: m.h, rot: ((m.rotation || 0) * Math.PI) / 180, ...(m.neigung ? { tilt: (m.neigung * Math.PI) / 180 } : {}), farbe: m.farbe ?? m.foto?.farbe, flaechen: m.flaechen, foto: m.foto, modell: isOpen(b.modelle?.[m.modell]) ? b.modelle[m.modell] : b.modelle?.[m.modell]?.v === 5 ? null : b.modelle?.[m.modell] })),
         };
       }).filter((f) => f.rooms.length);
     }
@@ -4682,7 +4775,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         if (spot || at) {
           const pts = spot?.r.pts ?? [], len = [0, 1].map((k) => Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k])));
           L.platz = at ? { x: at.x, z: at.z, rot: ((at.rot ?? 0) * Math.PI) / 180 } : { x: spot.r.mid[0], z: spot.r.mid[1], rot: len[0] > len[1] ? -Math.PI / 2 : 0 };
-          const mod = conf.automodell, plan = (this._editor?.showing ? this._editor.doc : this._raw)?.modelle; if (mod && plan?.[mod.modell]) L.platz.modell = { modell: plan[mod.modell], w: mod.w, d: mod.d, h: mod.h, dreh: mod.dreh ?? (mod.w > mod.d ? 90 : 0) };
+          const mod = conf.automodell, plan = (this._editor?.showing ? this._editor.doc : this._raw)?.modelle; if (mod && isOpen(plan?.[mod.modell])) L.platz.modell = { modell: plan[mod.modell], w: mod.w, d: mod.d, h: mod.h, dreh: mod.dreh ?? (mod.w > mod.d ? 90 : 0) };
           L.platz.farbe = conf.autofarbe;
           L.platz.y = spot ? spot.f.elevation : -0.2; L.platz.floor = spot?.f ?? null; L.platz.r = spot?.r ?? null;
         }
@@ -5650,7 +5743,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
     /** Farben und Material: Bereich wählen, dann Farbe und Oberfläche. */
     _lookPanel(m, box, hint) {
       const E = this._werk, ed = this._editor, el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; if (tag === "button") n.type = "button"; return n; };
-      const model = m.modell ? ed.doc.modelle?.[m.modell] : null, zones = zonesOf(m, model); if (!zones.some(([k]) => k === E.zone)) E.zone = zones[0]?.[0];
+      const model = m.modell && isOpen(ed.doc.modelle?.[m.modell]) ? ed.doc.modelle[m.modell] : null, zones = zonesOf(m, model); if (!zones.some(([k]) => k === E.zone)) E.zone = zones[0]?.[0];
       const now = () => m.flaechen?.[E.zone] ?? {}, usual = () => zones.find(([k]) => k === E.zone)?.[2], later = () => { clearTimeout(this._editT); this._editT = setTimeout(() => { ed.done(); this._repaint(); }, 160); };
       const put = (v) => { const z = { ...now(), ...v }; for (const k of Object.keys(z)) if (z[k] == null) delete z[k]; const all = { ...(m.flaechen ?? {}) }; if (Object.keys(z).length) all[E.zone] = z; else delete all[E.zone]; if (Object.keys(all).length) m.flaechen = all; else delete m.flaechen; later(); sync(); };
       const parts = el("div", "zeile"), colors = el("div", "farben"), mats = el("div", "zeile"), mix = el("div", "mixer"), foot = el("div", "zeile"), wheel = el("button", "eigen"), plain = el("button", "natur", "Original"), dots = [];

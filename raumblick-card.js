@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.27.0";
+  const VERSION = "6.29.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   /** Kurzform einer Etage für schmale Bildschirme. */
@@ -187,6 +187,7 @@
     .slim .luft:not(.rot),.quer .luft:not(.rot){order:2}.slim .luft:not(.auf) .kurve,.quer .luft:not(.auf) .kurve{display:none}
     .slim .head{position:relative;touch-action:none;padding-top:16px;cursor:grab}.slim .head::before{content:"";position:absolute;left:50%;top:7px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:#5b6f7e}.slim .panel.zug{transition:none}
     .ziel{display:flex;align-items:center;gap:12px;min-height:58px;padding:6px 10px 6px 14px;border-radius:16px;background:#1b2833;box-sizing:border-box;--mdc-icon-size:24px}.ziel ha-icon{color:#8ea3b4;flex:none}.ziel.on ha-icon{color:#ffc871}.ziel .txt{flex:1;min-width:0}.ziel select{appearance:none;-webkit-appearance:none;font:inherit;font-size:16px;font-weight:600;color:#e8eff5;min-height:44px;min-width:92px;padding:0 32px 0 14px;border:0;border-radius:14px;background:#2a3b49 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a9bac8' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}.ziel.on select{background-color:#ffc871;color:#281800}.ziel select:focus-visible{outline:2px solid #8fd3ff}.ziel option{color:#111;background:#fff}
+    .kino:not(.slim):not(.hoch) .panel{width:min(640px, calc(100% - 24px))!important}.kino.rand .panel{bottom:auto!important;max-height:calc(100% - 24px)!important}.slim.kino .panel{max-height:88%}.hoch.kino .panel{max-height:70%!important}.kino.rand .top{right:min(664px, calc(100% - 200px))}.kino.rand.links .top{left:min(664px, calc(100% - 200px));right:12px}.kino .wall img{width:100%}.kino figcaption button{min-height:48px;font-size:16px}
     .rooms{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     @media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
   `;
@@ -3950,7 +3951,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
 
     _enter(room) {
       this._choice(false);
-      this._room = room; this._topic = null; this._card.classList.remove("topic", "pick");
+      this._room = room; this._topic = null; this._card.classList.remove("topic", "pick", "kino");
       this._openPanel();
       this._refresh();
       this._fly();
@@ -3960,7 +3961,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (!this._room && !this._topic) return;
       const light = this._topic === "geraet";
       this._room = this._topic = null; this._sheet = null; this._panel.style.height = this._panel.style.maxHeight = "";
-      this._card.classList.remove("open", "topic", "pick");
+      this._card.classList.remove("open", "topic", "pick", "kino");
       if (light) { this._refresh(); return; }
       this._cam.yaw = ((this._cam.yaw + Math.PI) % (2 * Math.PI)) - Math.PI;
       this._refresh();
@@ -3981,7 +3982,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
         const kurz = shortFloor(f.name), voll = document.createElement("span"); voll.className = "lang"; voll.textContent = f.name; b.append(voll);
         if (kurz) { const k = document.createElement("span"); k.className = "kurz"; k.textContent = kurz; k.setAttribute("aria-hidden", "true"); b.classList.add("hat-kurz"); b.setAttribute("aria-label", f.name); b.append(k); }
         b.append(n);
-        b.onclick = () => { this._floor = f; this._room = this._topic = null; if (this._brush) { const q = this._card.querySelector(".draft [aria-pressed]"); setTimeout(() => this._paintMode(true, q)); } if (this._werk) { const k = this._werk.kind; setTimeout(() => this._editMode(k)); } this._card.classList.remove("open", "topic"); this._roomNav(); this._refresh(); this._fly(this._home(), true); };
+        b.onclick = () => { this._floor = f; this._room = this._topic = null; this._card.classList.remove("kino"); if (this._brush) { const q = this._card.querySelector(".draft [aria-pressed]"); setTimeout(() => this._paintMode(true, q)); } if (this._werk) { const k = this._werk.kind; setTimeout(() => this._editMode(k)); } this._card.classList.remove("open", "topic"); this._roomNav(); this._refresh(); this._fly(this._home(), true); };
         if (f.outside) { b.classList.add("whole"); b.setAttribute("aria-label", "Haus von außen"); this._holdable(b, () => this._dark()); b.replaceChildren(this._icon("mdi:home"), n); }
         top.append(b);
         return { f, b, n };
@@ -4367,7 +4368,9 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (this._paintBox) { if (this._paintBox.classList.contains("seite")) { box.r = 406; box.b = 84; } else box.b = this._paintBox.offsetHeight + 82; }
       const rail = lay === "rand" && !this._card.querySelector(".draft");
       if (lay === "quer") { box.t = 10; box.b = this._paintBox ? this._paintBox.offsetHeight + 72 : this._floor.outside ? 34 : 10; box.l = 72; if (!this._paintBox) box.r = panel ? 14 : 100; }
+      const kino = panel && this._topic === "kamera", breit = Math.min(640, this._w - 24) + 24;
       if (panel && (slim || lay === "hoch")) box.b = Math.min(this._h * (this._sheet === 0.3 && slim ? 0.3 : lay === "hoch" ? 0.44 : open ? 0.52 : 0.58), this._panel.offsetHeight || this._h * 0.45) + 14;
+      else if (kino) { if (this._w - breit > 220) box[this._side] = breit; box.b = 24; }
       else if (rail) { box[this._side] += this._railW + 10; box.b = panel ? 24 : 38; }
       else if (panel) box[this._side] += 312;
       const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
@@ -4826,7 +4829,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const screens = new Set(plans.flatMap((f) => f.schirme.map((b) => b.schirm)));
       for (const f of plans) for (const r of f.rooms) { const id = r.items?.find((i) => domainOf(i) === "media_player" && !screens.has(i)); if (id && !(f.marks ?? []).some((m) => domainOf(m.id) === "media_player" && m.room === r)) f.autos.push({ kind: "musik", id, room: r, x: r.mid[0], y: 1.9, z: r.mid[1] - 0.5, spielt: true }); }
       void areas;
-      this._watch.push(...[L.wetter, L.pv, L.netz, L.akku, L.soc, L.mode, L.ziel, L.post, ...Object.values(L.auto ?? {}), ...(L.auto?.open ?? []), ...Object.values(L.box ?? {}), ...L.tonnen.map((t) => t.id), ...L.geraete.map((g) => g.id), ...L.warn, ...L.musik, ...L.kamera.map((k) => k.id), ...Object.values(L.pumpe ?? {})].filter((v) => typeof v === "string" && v.includes(".")));
+      this._watch.push(...[L.wetter, L.pv, L.netz, L.akku, "input_text.raumblick_erledigt", L.soc, L.mode, L.ziel, L.post, ...Object.values(L.auto ?? {}), ...(L.auto?.open ?? []), ...Object.values(L.box ?? {}), ...L.tonnen.map((t) => t.id), ...L.geraete.map((g) => g.id), ...L.warn, ...L.musik, ...L.kamera.map((k) => k.id), ...Object.values(L.pumpe ?? {})].filter((v) => typeof v === "string" && v.includes(".")));
       this._marksOf = null;
       if (!old) this._runs();
     },
@@ -4845,7 +4848,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       if (ok(s) && /driv|fahr|moving|unterwegs/i.test(s.state)) return false;
       if (this._carPlugged()) return true;
       const p = this._live.fahrt, own = this._seen("auto-ort");
-      if (own && own.t === (p?.ende ?? 0)) return own.da;
+      if (own && Math.abs(own.t - (p?.ende ?? 0)) < 2) return own.da;
       return p?.da ?? true;
     },
 
@@ -4891,7 +4894,25 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       } catch { /* ohne Verlauf bleibt es bei der aktuellen Leistung */ }
     },
 
-    _seen(key, at) { try { const v = JSON.parse(localStorage.getItem("raumblick-gesehen") ?? "{}"); if (at === undefined) return v[key] ?? 0; v[key] = at; localStorage.setItem("raumblick-gesehen", JSON.stringify(v)); } catch { (this._seenHere ??= {})[key] = at ?? this._seenHere?.[key] ?? 0; } return this._seenHere?.[key] ?? 0; },
+    /**
+     * Was erledigt ist, gilt für alle: Es steht im Helfer input_text.raumblick_erledigt, kurz als „Name:Zeit;Name:Zeit“.
+     * Ohne den Helfer merkt es sich jedes Gerät für sich.
+     */
+    _seen(key, at) {
+      const id = "input_text.raumblick_erledigt", s = this._hass.states[id];
+      if (!s || s.state === "unavailable") return this._seenOwn(key, at);
+      if (this._seenAll?.raw !== s.state) this._seenAll = { raw: s.state, map: new Map((s.state.match(/[^;]+/g) ?? []).map((p) => p.split(":")).filter((p) => p.length === 2)) };
+      let h = 7; for (const c of key) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0; const name = h.toString(36), map = this._seenAll.map;
+      const read = () => { const v = map.get(name); if (v === undefined) return 0; return /^[jn]/.test(v) && key === "auto-ort" ? { t: parseInt(v.slice(1), 36), da: v[0] === "j" } : parseInt(v, 36) || 0; };
+      if (at !== undefined) {
+        // Zeitpunkt des Tippens: Jedes Gerät errechnet das Ende eines Laufs leicht anders
+        map.delete(name); map.set(name, typeof at === "object" ? (at.da ? "j" : "n") + Math.round(at.t).toString(36) : Math.ceil(Math.max(at, Date.now() / 1000)).toString(36));
+        let text; while ((text = [...map].map((p) => p.join(":")).join(";")).length > 250) map.delete(map.keys().next().value);
+        this._call("input_text", "set_value", id, { value: text });
+      }
+      const v = read(), own = this._seenOwn(key); return typeof v === "number" && typeof own === "number" ? Math.max(v, own) : v || own;
+    },
+    _seenOwn(key, at) { try { const v = JSON.parse(localStorage.getItem("raumblick-gesehen") ?? "{}"); if (at === undefined) return v[key] ?? 0; v[key] = at; localStorage.setItem("raumblick-gesehen", JSON.stringify(v)); } catch { (this._seenHere ??= {})[key] = at ?? this._seenHere?.[key] ?? 0; } return this._seenHere?.[key] ?? 0; },
 
     /** Was im Haushalt gerade zu tun ist: { text, sub, icon, art, key, at }. */
     _todo() {
@@ -5044,7 +5065,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
       const one = kind === "geraet", same = this._topic === kind, top = same ? this._list.scrollTop : 0;
       this._room = null; this._topic = kind; this._shown = null; this._rows = [];
-      if (this._lay === "slim") this._sheetPut(); this._card.classList.add("open", "topic"); this._card.classList.toggle("pick", one);
+      if (this._lay === "slim") this._sheetPut(); this._card.classList.add("open", "topic"); this._card.classList.toggle("kino", kind === "kamera"); this._card.classList.toggle("pick", one);
       this.shadowRoot.querySelector(".head h2").textContent = one ? this._one.room?.label ?? "Gerät" : kind === "haushalt" ? "Heute im Haushalt" : kind === "auto" ? this._live.auto?.name ?? "Auto" : LIVE[kind][0];
       this.shadowRoot.querySelector(".head span").textContent = "";
       this._list.replaceChildren();
@@ -5123,9 +5144,12 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       }]);
       const climateOn = () => ok(st()[a.climate]) && st()[a.climate].state !== "off";
       if (a.climate) bars.push(["Klima an", () => { const s = st()[a.climate], f = s.attributes.supported_features ?? 0, on = climateOn(); if (f & (on ? 128 : 256)) this._call("climate", on ? "turn_off" : "turn_on", a.climate); else this._call("climate", "set_hvac_mode", a.climate, { hvac_mode: on ? "off" : (s.attributes.hvac_modes ?? []).find((m) => m !== "off") ?? "heat_cool" }); }]);
-      if (x?.start && x?.stop) bars.push(["Laden", () => this._call("button", "press", loads() ? x.stop : x.start)]);
+      // Gibt es einen Lademodus (evcc), läuft alles darüber. Die Wallbox direkt zu schalten würde evcc in die Quere kommen
+      const modes = st()[L.mode]?.attributes.options ?? [], off = modes.find((o) => /^(aus|off|stopp?|gestoppt)$/i.test(o)), fast = modes.find((o) => /schnell|sofort|^now$|fast/i.test(o));
+      if (L.mode) { if (off && fast) bars.push(["Laden", () => this._call(domainOf(L.mode), "select_option", L.mode, { option: loads() ? off : fast })]); }
+      else if (x?.start && x?.stop) bars.push(["Laden", () => this._call("button", "press", loads() ? x.stop : x.start)]);
       const row = bars.length ? this._chips(el, bars) : null;
-      this._rows.push(() => { for (const c of row?.children ?? []) { if (c.sure) continue; const i = [...row.children].indexOf(c), k = bars[i][0]; if (k === "Verriegeln") c.textContent = st()[a.lock]?.state === "unlocked" ? "Verriegeln" : "Entriegeln"; if (k === "Klima an") c.textContent = climateOn() ? "Klima aus" : "Klima an"; if (k === "Laden") { c.textContent = loads() ? "Laden stoppen" : "Laden starten"; c.hidden = !loads() && st()[x.plug]?.state === "off"; } } });
+      this._rows.push(() => { for (const c of row?.children ?? []) { if (c.sure) continue; const i = [...row.children].indexOf(c), k = bars[i][0]; if (k === "Verriegeln") c.textContent = st()[a.lock]?.state === "unlocked" ? "Verriegeln" : "Entriegeln"; if (k === "Klima an") c.textContent = climateOn() ? "Klima aus" : "Klima an"; if (k === "Laden") { c.textContent = loads() ? "Laden stoppen" : "Laden starten"; c.hidden = !loads() && st()[x?.plug]?.state === "off"; } } });
       if (L.mode) { const s = st()[L.mode]; this._list.append(el("p", "note", titleOf(s))); const m = this._chips(el, (s.attributes.options ?? []).map((o) => [o, () => this._call(domainOf(L.mode), "select_option", L.mode, { option: o })])); this._rows.push(() => { for (const c of m.children) c.setAttribute("aria-pressed", String(c.textContent === st()[L.mode]?.state)); }); }
       if (L.ziel) {
         const row = el("label", "ziel"), name = el("span", "txt"), n1 = el("b", "", "Schnell laden bis"), n2 = el("small"), pick = el("select"); name.append(n1, n2); row.append(this._icon("mdi:battery-charging-high"), name, pick);

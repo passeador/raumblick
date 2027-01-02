@@ -28,7 +28,7 @@
  *     - { bereich: kuche, etage: Erdgeschoss, x: 0, y: 0, breite: 4, tiefe: 3 }
  */
 (() => {
-  const VERSION = "6.26.0";
+  const VERSION = "6.27.0";
   const DOMAINS = ["light", "cover", "climate", "fan", "media_player", "lock"];
   const OFF = ["unavailable", "unknown"];
   /** Kurzform einer Etage für schmale Bildschirme. */
@@ -186,6 +186,7 @@
     .slim .mark:not(.tap):not(.still){height:23px;font-size:11.5px;padding:0 4px;--mdc-icon-size:14px}
     .slim .luft:not(.rot),.quer .luft:not(.rot){order:2}.slim .luft:not(.auf) .kurve,.quer .luft:not(.auf) .kurve{display:none}
     .slim .head{position:relative;touch-action:none;padding-top:16px;cursor:grab}.slim .head::before{content:"";position:absolute;left:50%;top:7px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:#5b6f7e}.slim .panel.zug{transition:none}
+    .ziel{display:flex;align-items:center;gap:12px;min-height:58px;padding:6px 10px 6px 14px;border-radius:16px;background:#1b2833;box-sizing:border-box;--mdc-icon-size:24px}.ziel ha-icon{color:#8ea3b4;flex:none}.ziel.on ha-icon{color:#ffc871}.ziel .txt{flex:1;min-width:0}.ziel select{appearance:none;-webkit-appearance:none;font:inherit;font-size:16px;font-weight:600;color:#e8eff5;min-height:44px;min-width:92px;padding:0 32px 0 14px;border:0;border-radius:14px;background:#2a3b49 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a9bac8' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}.ziel.on select{background-color:#ffc871;color:#281800}.ziel select:focus-visible{outline:2px solid #8fd3ff}.ziel option{color:#111;background:#fff}
     .rooms{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
     @media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
   `;
@@ -3004,6 +3005,8 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const box = [...dev].filter(([id, l]) => id !== out.auto?.device && l.some((s) => is(s, "binary_sensor", "battery_charging")) && l.some((s) => is(s, "sensor", "power"))).sort((a, b) => b[1].filter(ok).length / b[1].length - a[1].filter(ok).length / a[1].length)[0];
       if (box) { const l = box[1], find = (d, c, re) => l.find((s) => is(s, d, c) && ok(s) && (!re || re.test(text(s))))?.entity_id ?? null; out.box = { power: find("sensor", "power"), charging: find("binary_sensor", "battery_charging"), plug: find("binary_sensor", "plug"), start: l.find((s) => is(s, "button") && /start/i.test(text(s)) && !/neu ?start|restart/i.test(text(s)))?.entity_id, stop: l.find((s) => is(s, "button") && /stop/i.test(text(s)))?.entity_id }; }
       out.mode = all.find((s) => ["input_select", "select"].includes(domainOf(s.entity_id)) && /lademodus|charge.?mode/i.test(text(s)) && ok(s))?.entity_id ?? null;
+      // Auswahl „Schnellladen bis …“: ein Helfer mit Prozentwerten, das Zurückschalten übernimmt eine Automation in Home Assistant
+      out.ziel = all.find((s) => ["input_select", "select"].includes(domainOf(s.entity_id)) && /schnell.?laden.?bis|ladeziel/i.test(text(s)) && (s.attributes.options ?? []).some((o) => /^\d+ ?%$/.test(o)))?.entity_id ?? null;
     }
     if (!off("energie")) {
       const watts = all.filter((s) => is(s, "sensor", "power")), pick1 = (...res) => { for (const re of res) { const q = watts.filter((s) => re.test(s.entity_id) || re.test(titleOf(s))), l = q.find(ok) ?? null; if (l) return l.entity_id; } return null; };
@@ -4823,7 +4826,7 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const screens = new Set(plans.flatMap((f) => f.schirme.map((b) => b.schirm)));
       for (const f of plans) for (const r of f.rooms) { const id = r.items?.find((i) => domainOf(i) === "media_player" && !screens.has(i)); if (id && !(f.marks ?? []).some((m) => domainOf(m.id) === "media_player" && m.room === r)) f.autos.push({ kind: "musik", id, room: r, x: r.mid[0], y: 1.9, z: r.mid[1] - 0.5, spielt: true }); }
       void areas;
-      this._watch.push(...[L.wetter, L.pv, L.netz, L.akku, L.soc, L.mode, L.post, ...Object.values(L.auto ?? {}), ...(L.auto?.open ?? []), ...Object.values(L.box ?? {}), ...L.tonnen.map((t) => t.id), ...L.geraete.map((g) => g.id), ...L.warn, ...L.musik, ...L.kamera.map((k) => k.id), ...Object.values(L.pumpe ?? {})].filter((v) => typeof v === "string" && v.includes(".")));
+      this._watch.push(...[L.wetter, L.pv, L.netz, L.akku, L.soc, L.mode, L.ziel, L.post, ...Object.values(L.auto ?? {}), ...(L.auto?.open ?? []), ...Object.values(L.box ?? {}), ...L.tonnen.map((t) => t.id), ...L.geraete.map((g) => g.id), ...L.warn, ...L.musik, ...L.kamera.map((k) => k.id), ...Object.values(L.pumpe ?? {})].filter((v) => typeof v === "string" && v.includes(".")));
       this._marksOf = null;
       if (!old) this._runs();
     },
@@ -5124,6 +5127,17 @@ this.el("p", {}, "Welche Leistung angezeigt wird, stellst du unter „Live-Daten
       const row = bars.length ? this._chips(el, bars) : null;
       this._rows.push(() => { for (const c of row?.children ?? []) { if (c.sure) continue; const i = [...row.children].indexOf(c), k = bars[i][0]; if (k === "Verriegeln") c.textContent = st()[a.lock]?.state === "unlocked" ? "Verriegeln" : "Entriegeln"; if (k === "Klima an") c.textContent = climateOn() ? "Klima aus" : "Klima an"; if (k === "Laden") { c.textContent = loads() ? "Laden stoppen" : "Laden starten"; c.hidden = !loads() && st()[x.plug]?.state === "off"; } } });
       if (L.mode) { const s = st()[L.mode]; this._list.append(el("p", "note", titleOf(s))); const m = this._chips(el, (s.attributes.options ?? []).map((o) => [o, () => this._call(domainOf(L.mode), "select_option", L.mode, { option: o })])); this._rows.push(() => { for (const c of m.children) c.setAttribute("aria-pressed", String(c.textContent === st()[L.mode]?.state)); }); }
+      if (L.ziel) {
+        const row = el("label", "ziel"), name = el("span", "txt"), n1 = el("b", "", "Schnell laden bis"), n2 = el("small"), pick = el("select"); name.append(n1, n2); row.append(this._icon("mdi:battery-charging-high"), name, pick);
+        for (const o of st()[L.ziel].attributes.options ?? []) pick.append(Object.assign(el("option", "", /\d/.test(o) ? o : "–"), { value: o }));
+        pick.setAttribute("aria-label", "Schnell laden bis"); pick.onchange = () => this._call(domainOf(L.ziel), "select_option", L.ziel, { option: pick.value }); this._list.append(row);
+        this._rows.push(() => {
+          const s = st()[L.ziel], to = parseFloat(s?.state), soc = parseFloat(st()[a.soc]?.state), w = this._power().auto, kwh = parseFloat(Object.values(st()).find((q) => /vehicle_capacity$/.test(q.entity_id))?.state);
+          if (this.shadowRoot.activeElement !== pick) pick.value = s?.state ?? ""; pick.disabled = !ok(s); row.classList.toggle("on", to > 0);
+          const h = to > soc && w > 500 && kwh > 10 ? ((to - soc) / 100) * kwh * 1000 / w : 0, min = Math.round((h * 60) / 5) * 5;
+          n2.textContent = !(to > 0) ? "Sonst nur mit Sonnenstrom" : h ? `noch etwa ${min >= 60 ? `${Math.floor(min / 60)} Std. ` : ""}${min % 60 || min < 60 ? `${Math.max(5, min % 60)} Min.` : ""}` : "danach wieder PV-Überschuss";
+        });
+      }
       this._fact(el, "Türen", () => (ok(st()[a.lock]) ? (st()[a.lock].state === "locked" ? "verriegelt" : "nicht verriegelt") : null), a.lock, "mdi:lock");
       this._fact(el, "Offen", () => { const l = a.open.filter((id) => st()[id]?.state === "on").map((id) => titleOf(st()[id]).replace(a.name, "").trim()); const fine = l.filter((n) => !/^(Türen|Fenster)$/i.test(n)); return (fine.length ? fine : l).join(", ") || null; }, null, "mdi:car-door");
       this._fact(el, "Ladeleistung", () => { const w = this._power().auto; return w > 5 ? wattText(w) : null; }, x?.power, "mdi:flash");
